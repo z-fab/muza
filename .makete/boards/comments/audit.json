@@ -2,40 +2,25 @@
   "audits": [
     {
       "screen": "new",
-      "at": "2026-12-26T20:35:07Z",
+      "at": "2026-12-26T20:52:59Z",
       "app": "makete open",
       "differences": []
     },
     {
       "screen": "conversation",
-      "at": "2026-12-26T20:35:07Z",
+      "at": "2026-12-26T20:52:59Z",
       "app": "makete open",
-      "differences": [
-        {
-          "anchor": "box.text",
-          "title": "Altura do campo",
-          "expected": "34px, e 72px ao clicar",
-          "found": "36px, e 72px ao clicar",
-          "decision": "app"
-        },
-        {
-          "anchor": "box.resolve",
-          "title": "Pino depois de resolver",
-          "expected": "Fica apagado na tela",
-          "found": "Sai da tela quando a conversa fecha; só aparece com \"Mostrar resolvidos no canvas\"",
-          "decision": "app"
-        }
-      ]
+      "differences": []
     },
     {
       "screen": "list",
-      "at": "2026-12-26T20:35:07Z",
+      "at": "2026-12-26T20:52:59Z",
       "app": "makete open",
       "differences": []
     },
     {
       "screen": "lost",
-      "at": "2026-12-26T20:35:07Z",
+      "at": "2026-12-26T20:52:59Z",
       "app": "makete open",
       "differences": []
     }

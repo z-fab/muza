@@ -42,7 +42,7 @@ let opened = null; // The box on the canvas: { kind: "new", frame, anchor, at },
 let side = { kind: "", frame: "", item: -1 }; // The panel: "comments", "audit" or "notes", and the item chosen in it.
 let filter = "open";
 let search = "";
-let showDone = stored("makete-resolved") === "yes"; // The pins of what was resolved.
+let showDone = stored("makete-resolved") !== "no"; // The faded pins of what was resolved.
 let flyTo = ""; // The comment that waits for its screen to say where the element is.
 const drafts = new Map(); // What was typed and not sent yet, by box.
 const heights = new Map(); // By target: what each screen said, kept while it is out of the canvas.
@@ -548,7 +548,7 @@ const found = () => list(filtered(data.comments, filter, search), T, search, ope
 panel.addEventListener("input", (e) => {
   if (e.target.id === "show-done") {
     showDone = e.target.checked;
-    store("makete-resolved", showDone ? "yes" : "");
+    store("makete-resolved", showDone ? "" : "no");
     labels();
     return draw();
   }

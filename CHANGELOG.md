@@ -1,5 +1,10 @@
 # makete plugin changelog
 
+## 0.1.1 - 2026-12-26
+
+- The pin of a resolved comment stays on the canvas, faded. The option to hide these pins is still in the list of comments.
+- The field to answer a comment has 34px, as in the design.
+
 ## 0.1.0 - 2026-12-26
 
 - The format of `.makete/`: Design System, boards, notes of behavior, comments, approvals and audits.

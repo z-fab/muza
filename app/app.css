@@ -169,7 +169,7 @@ body.no-side .side{display:none}
 .turn{margin:0;padding:4px 16px 0;font-size:12px}
 .lost{color:var(--pin)}
 #pop footer{padding:8px;display:grid;gap:8px}
-textarea{font:inherit;color:inherit;width:100%;height:36px;resize:none;border:1px solid var(--line2);border-radius:6px;padding:8px;background:var(--bg);line-height:18px;display:block}
+textarea{font:inherit;color:inherit;width:100%;height:34px;resize:none;border:1px solid var(--line2);border-radius:6px;padding:7px 8px;background:var(--bg);line-height:18px;display:block}
 .writing textarea{height:72px}
 #pop:not(.writing) footer .act{display:none}
 textarea:focus{outline:2px solid var(--focus);outline-offset:-1px}
