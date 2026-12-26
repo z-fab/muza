@@ -1101,7 +1101,6 @@ function theme(name) {
 }
 function start() {
   document.documentElement.lang = data.lang === "pt" ? "pt-BR" : "en";
-  $(".project i").textContent = data.name.slice(0, 1);
   $(".project b").textContent = data.name;
   $("#boards").setAttribute("aria-label", T.boards);
   stage.setAttribute("aria-label", T.canvas);

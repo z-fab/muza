@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## 0.2.1 - 2026-12-26
+
+- The canvas shows the icon of Muza next to the name of the project, without a box, in the place of the first letter.
+- The icon is only the head of the star projector, without the stand.
+
 ## 0.2.0 - 2026-12-26
 
 - The plugin is now called Muza. It was Makete until 0.1.1. The skill, the command and the folder of the project have the new name: `muza` and `.muza/`.

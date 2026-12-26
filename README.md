@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/mark-dark.svg">
-    <img src="assets/mark-light.svg" alt="Muza: a star projector, two spheres on a stand" width="140">
+    <img src="assets/mark-light.svg" alt="Muza: a star projector, two spheres full of holes" width="140">
   </picture>
 </p>
 
