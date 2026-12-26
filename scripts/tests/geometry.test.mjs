@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GAP, HEAD, LINE, actionsAt, apart, areaAt, beside, center, elementAt, fit, near, partOf, place, pointOf, roomOf, seenOf, spread, toWorld, zoomAt } from "../../app/geometry.mjs";
+import { GAP, HEAD, LINE, actionsAt, apart, areaAt, beside, center, elementAt, fit, isMissing, near, partOf, place, pointOf, roomOf, seenOf, spread, toWorld, zoomAt } from "../../app/geometry.mjs";
 
 const frame = (id, width, height, alternativeOf = "") => ({ id, width, height, alternativeOf });
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -171,4 +171,12 @@ test("a box opens beside its point and never leaves the window", () => {
     const at = beside(p, { width: 300, height: 200 }, { width: 330, height: 700 });
     assert.ok(at.x >= 8 && at.x + 300 <= 330 && at.y >= 8 && at.y + 200 <= 700, JSON.stringify(at));
   }
+});
+test("an element is only missing after the screen finished entering", () => {
+  const places = [["title", 0, 0, 10, 10]];
+  assert.equal(isMissing(places, "late", true), false, "it may still appear");
+  assert.equal(isMissing(places, "late", false), true);
+  assert.equal(isMissing(places, "title", false), false);
+  assert.equal(isMissing(undefined, "late", false), false, "the screen did not say anything yet");
+  assert.equal(isMissing(places, "", false), false, "a comment on the whole screen always has a place");
 });

@@ -1,4 +1,4 @@
-import { GAP, actionsAt, apart, areaAt, beside, center, elementAt, fit, near, over, partOf, place, pointOf, roomOf, seenOf, spread, toWorld, zoomAt } from "./geometry.mjs";
+import { GAP, actionsAt, apart, areaAt, beside, center, elementAt, fit, isMissing, near, over, partOf, place, pointOf, roomOf, seenOf, spread, toWorld, zoomAt } from "./geometry.mjs";
 import { audit, compose, count, day, dot, esc, filtered, hint, icon, list, mark, notes, thread } from "./views.mjs";
 import { WORDS } from "./words.mjs";
 
@@ -47,6 +47,7 @@ let flyTo = ""; // The comment that waits for its screen to say where the elemen
 const drafts = new Map(); // What was typed and not sent yet, by box.
 const heights = new Map(); // By target: what each screen said, kept while it is out of the canvas.
 const spots = new Map(); // By target: where its elements are.
+const entering = new Set(); // The targets that are still entering: what is not seen may still appear.
 const frames = new Map(); // By id: { info, element, iframe, version, error }
 let drawn = []; // What follows the camera: { element, at() }
 let names = []; // The name over each screen: { element, need }, with the width it asks for.
@@ -107,14 +108,17 @@ addEventListener("message", (e) => {
     const list = said.list.slice(0, 5000).filter((o) => Array.isArray(o) && typeof o[0] === "string" && (o.length === 5 || o.length === 9) && o.slice(1).every(Number.isFinite));
     const names = (l) => l && JSON.stringify(l.map((o) => o[0]));
     const before = spots.get(f.info.target);
+    const waited = entering.has(f.info.target);
     spots.set(f.info.target, list);
-    if (names(before) !== names(list)) {
+    if (said.entering === true) entering.add(f.info.target);
+    else entering.delete(f.info.target);
+    if (names(before) !== names(list) || waited !== entering.has(f.info.target)) {
       labels();
       if (opened?.kind === "thread") box();
     }
     draw();
     const waiting = data.comments.find((c) => c.id === flyTo);
-    if (waiting?.frame === f.info.id && waiting.board === board.id) toPin(waiting);
+    if (waiting?.frame === f.info.id && waiting.board === board.id && isKnown(waiting)) toPin(waiting);
   } else if (said.muza === "top" && typeof said.name === "string") {
     top = { frame: f.info.id, x: said.x, y: said.y, name: said.name };
     answered();
@@ -279,7 +283,8 @@ const pinPoint = (c) => {
   return p ? onScreen(p) : null;
 };
 // The element is not there, or is not visible in this state of the screen: the pin stays next to the name.
-const isLoose = (c) => !c.placed || (c.anchor !== "" && spotsOf(c.frame)?.every((o) => o[0] !== c.anchor));
+const isLoose = (c) => !c.placed || isMissing(spotsOf(c.frame), c.anchor, entering.has(frames.get(c.frame)?.info.target));
+const isKnown = (c) => isLoose(c) || !c.anchor || !!spotsOf(c.frame)?.some((o) => o[0] === c.anchor);
 const ownComments = () => (board ? data.comments.filter((c) => c.board === board.id) : []);
 const noteList = () => board.frames.flatMap((f) => f.notes.map((n) => ({ ...n, frame: f.id, frameName: f.name })));
 const items = () => (side.kind === "audit" ? frames.get(side.frame)?.info.audit?.differences.map((d) => ({ ...d, frame: side.frame })) || [] : side.kind === "notes" ? noteList() : []);
@@ -591,7 +596,7 @@ function goComment(id) {
   if (home && home !== board) show(home);
   openBox({ kind: "thread", id });
   if (!frames.has(c.frame) || !home) return;
-  if (isLoose(c) || !c.anchor || spotsOf(c.frame)) return toPin(c);
+  if (isKnown(c)) return toPin(c);
   flyTo = id;
   goTo(c.frame);
 }

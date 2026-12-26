@@ -123,6 +123,8 @@ export function seenOf(places, box, name) {
   const [x, y, width, height] = seen(p);
   return { x: box.x + x, y: box.y + y, width, height };
 }
+// An element that is not in the list is only missing when the screen has finished entering.
+export const isMissing = (places, name, entering) => name !== "" && !entering && !!places?.every((o) => o[0] !== name);
 // A comment keeps its point as a part of the element, so that it follows the element at any size.
 export function partOf(places, box, name, x, y) {
   const o = boxOf(places, { ...box, x: 0, y: 0 }, name);

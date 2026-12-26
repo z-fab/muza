@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## 0.2.2 - 2026-12-26
+
+- A pin no longer looks as if its comment had lost its place while the screen is still entering. The canvas waits for the entrance to end.
+- A comment opened from the list goes to its element, and not to the top of the screen, when the element enters with an animation.
+
 ## 0.2.1 - 2026-12-26
 
 - The canvas shows the icon of Muza next to the name of the project, without a box, in the place of the first letter.

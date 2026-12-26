@@ -45,6 +45,10 @@
     known.set(e, cut);
     return cut;
   };
+  // Until the screen loads, has a size and ends its entrance, an element that is not seen may still appear.
+  let loaded = false;
+  let entering = true;
+  const enters = (a) => a.playState === "running" && a.effect?.getComputedTiming().endTime < 10000;
   let named = new Map(); // By name: the element that the canvas knows.
   const round = (n) => Math.round(n * 10) / 10;
   const places = () => {
@@ -66,10 +70,12 @@
       list.push([name, ...whole, ...(visiblePart.every((n, i) => n === whole[i]) ? [] : visiblePart)]);
     }
     named = seen;
-    const text = JSON.stringify(list);
+    entering &&= !loaded || !innerHeight || document.getAnimations().some(enters);
+    if (entering && loaded) look(); // Not every animation tells when it ends.
+    const text = JSON.stringify([list, entering]);
     if (text === last) return;
     last = text;
-    say("places", { list });
+    say("places", { list, entering });
   };
   const look = () => {
     soon ||= setTimeout(() => {
@@ -160,6 +166,7 @@
   });
   for (const type of ["scroll", "transitionend", "transitioncancel", "animationend", "animationcancel", "load"]) every(type, look);
   addEventListener("load", () => {
+    loaded = true;
     measure();
     places();
     say("ready", {});

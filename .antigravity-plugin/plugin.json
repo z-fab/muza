@@ -1,5 +1,5 @@
 {
   "name": "muza",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Keeps the design of a project inside its repository: a Design System and high fidelity screens in plain HTML, made by the agent, seen on a local canvas, commented and approved by the user."
 }
