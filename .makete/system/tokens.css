@@ -1,0 +1,87 @@
+:root {
+  color-scheme: light;
+
+  /* Superfícies */
+  --bg: #fff;
+  --bg2: #f4f4f6;
+  --bg3: #e9e9ed;
+  --canvas: #e6e6ea;
+
+  /* Texto */
+  --ink: #1a1a1e;
+  --ink2: #5c5c66;
+  --ink3: #6f6f7a;
+
+  /* Linhas */
+  --line: #e2e2e7;
+  --line2: #cdcdd4;
+
+  /* Marcas */
+  --pin: #d42a6b;
+  --warn: #a34800;
+  --warn-bg: #fbeedd;
+  --ok: #1f7a49;
+  --focus: #2b6be6;
+
+  /* Elevação */
+  --shadow: 0 1px 2px rgba(0,0,0,.06),0 8px 28px rgba(0,0,0,.14);
+
+  /* Tipografia */
+  --mono: ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+
+  /* Tamanhos de texto */
+  --text-xs: 11px;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-l: 15px;
+
+  /* Cantos */
+  --radius-s: 4px;
+  --radius-m: 6px;
+  --radius-l: 10px;
+
+  /* Espaço */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  /* Altura dos controles */
+  --control: 28px;
+
+  /* Área de alternativas */
+  --area: #6f55c4;
+}
+
+:root[data-theme=dark] {
+  color-scheme: dark;
+
+  /* Superfícies */
+  --bg: #1d1d20;
+  --bg2: #27272b;
+  --bg3: #323237;
+  --canvas: #101012;
+
+  /* Texto */
+  --ink: #ececf0;
+  --ink2: #a5a5b0;
+  --ink3: #8d8d98;
+
+  /* Linhas */
+  --line: #2e2e33;
+  --line2: #414149;
+
+  /* Marcas */
+  --pin: #f0558f;
+  --warn: #f0a257;
+  --warn-bg: #3a2a17;
+  --ok: #52c088;
+  --focus: #78a6ff;
+
+  /* Elevação */
+  --shadow: 0 1px 2px rgba(0,0,0,.4),0 10px 32px rgba(0,0,0,.55);
+
+  /* Área de alternativas */
+  --area: #ab98f2;
+}

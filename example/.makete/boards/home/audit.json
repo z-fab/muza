@@ -1,0 +1,29 @@
+{
+  "audits": [
+    {
+      "screen": "desktop",
+      "at": "2026-12-20T14:00:00Z",
+      "app": "localhost:3000",
+      "differences": [
+        {
+          "anchor": "hero.book",
+          "title": "Height of the button",
+          "expected": "52px, with a radius of 10px",
+          "found": "44px, with a radius of 6px"
+        },
+        {
+          "anchor": "today.list",
+          "title": "Entrance of the departures",
+          "expected": "One row after the other, 700ms",
+          "found": "All at once, with no animation"
+        }
+      ]
+    },
+    {
+      "screen": "mobile",
+      "at": "2026-12-20T14:00:00Z",
+      "app": "localhost:3000",
+      "differences": []
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "comments": [
+    {
+      "id": "a0a703",
+      "screen": "desktop",
+      "anchor": "summary",
+      "at": [
+        0.7,
+        0.8
+      ],
+      "text": "Show the total here too, not only on the button.",
+      "status": "open",
+      "created": "2026-12-26T00:24:33.625Z",
+      "replies": []
+    },
+    {
+      "id": "d2b55e",
+      "screen": "mobile",
+      "anchor": "field.email",
+      "at": [
+        0.5,
+        0.2
+      ],
+      "text": "Say why we ask for the email.",
+      "status": "resolved",
+      "created": "2026-12-26T00:24:33.635Z",
+      "replies": [
+        {
+          "by": "agent",
+          "at": "2026-12-26T00:24:33.645Z",
+          "text": "The label now says it is for the ticket."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "audits": [
+    {
+      "screen": "open",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "selected",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "dark",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "interact",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "narrow",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "shortcuts",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    }
+  ]
+}

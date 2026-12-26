@@ -1,0 +1,46 @@
+{
+  "name": "Vazios e problemas",
+  "screens": [
+    {
+      "id": "no-boards",
+      "name": "Sem nenhum board",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "empty.request",
+          "title": "Copiar pedido",
+          "trigger": "Clique",
+          "effect": "O texto vai para a área de transferência e um aviso confirma",
+          "duration": "aviso por 3,6s"
+        }
+      ]
+    },
+    {
+      "id": "empty-board",
+      "name": "Board vazio",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "broken",
+      "name": "Tela que não abre",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "offline",
+      "name": "Sem conexão",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "notice",
+          "title": "Conexão perdida",
+          "trigger": "O servidor para",
+          "effect": "O aviso fica até a conexão voltar"
+        }
+      ]
+    }
+  ]
+}

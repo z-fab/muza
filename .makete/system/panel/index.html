@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel lateral</title>
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../button/style.css">
+<link rel="stylesheet" href="../status/style.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../sheet.css">
+</head>
+<body class="sheet">
+<section><h2 class="title">Comentários e auditoria</h2><div class="stand row"><section data-kind="comments" data-mk="panel.comments" id="panel" style="--height:480px">
+<header>
+<h2>Comentários</h2><button aria-label="Fechar painel" class="icon" data-close-panel><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header><div class="tools"><label class="search"><svg aria-hidden="true" viewbox="0 0 16 16"><circle cx="7" cy="7" r="3.5"/><path d="M10 10l3 3"/></svg><input aria-label="Buscar comentários" placeholder="Buscar em todos os boards" type="search" value></label><div aria-label="Filtro" class="seg" role="group"><button aria-pressed="true" data-filter="open">Abertos 3</button><button aria-pressed="false" data-filter="resolved">Resolvidos 1</button><button aria-pressed="false" data-filter="all">Todos 4</button></div><label class="check"><input id="show-done" type="checkbox">Mostrar resolvidos no canvas</label></div><div class="body">
+<h3 class="group">Reserva</h3>
+<button class="entry" data-go="a0a703"><span class="num">1</span><span class="words">Mostre o total aqui também, não só no botão.</span><span class="meta"><span>Desktop</span><span>25 de dez., 21:24</span></span></button>
+<h3 class="group">Home</h3>
+<button class="entry" data-go="eb942a"><span class="num">1</span><span class="words">Gostei do horário aqui em cima. O que aparece depois da última balsa?</span><span class="meta"><span>Desktop, horários primeiro</span><span>agente respondeu 25 de dez., 21:24</span></span></button>
+<button class="entry" data-go="96fc8f"><span class="num">2</span><span class="words">Uma balsa atrasada precisa chamar mais atenção do que isso.</span><span class="meta"><span>Desktop, horários primeiro</span><span>25 de dez., 21:24</span></span></button></div></section><section data-kind="audit" data-mk="panel.audit" id="panel" style="--height:480px">
+<header>
+<h2>Auditoria: Desktop</h2><button aria-label="Fechar painel" class="icon" data-close-panel><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header><div class="body"><div class="about"><span>2 diferenças</span><span>20 de dez., 11:00</span><span class="mono">localhost:3000</span></div>
+<div class="fact" data-item="0" tabindex="0"><span class="num">1</span>
+<h3>Altura do botão</h3><dl><dt>Previsto</dt><dd>52px, com raio de 10px</dd><dt>Encontrado</dt><dd>44px, com raio de 6px</dd><dt>Ponto</dt><dd><span class="mono">hero.book</span></dd></dl><div aria-label="Decisão" class="seg" role="group"><button aria-pressed="true" data-decision="app">Corrigir o app</button><button aria-pressed="false" data-decision="design">Mudar o design</button></div></div>
+<div class="fact" data-item="1" tabindex="0"><span class="num">2</span>
+<h3>Entrada das saídas</h3><dl><dt>Previsto</dt><dd>Uma linha depois da outra, 700ms</dd><dt>Encontrado</dt><dd>Todas de uma vez, sem animação</dd><dt>Ponto</dt><dd><span class="mono">today.list</span></dd><dt>Também em</dt><dd><span class="screen">Mobile</span><span class="screen">Mobile, menu aberto</span></dd></dl><div aria-label="Decisão" class="seg" role="group"><button aria-pressed="false" data-decision="app">Corrigir o app</button><button aria-pressed="false" data-decision="design">Mudar o design</button></div></div></div>
+<footer><button class="btn main"><svg aria-hidden="true" viewbox="0 0 16 16"><rect height="7.5" rx="1.5" width="7.5" x="5.5" y="5.5"/><path d="M10.5 3H4.5A1.5 1.5 0 0 0 3 4.5v6"/></svg>Copiar decisões</button><button class="btn"><svg aria-hidden="true" viewbox="0 0 16 16"><rect height="7.5" rx="1.5" width="7.5" x="5.5" y="5.5"/><path d="M10.5 3H4.5A1.5 1.5 0 0 0 3 4.5v6"/></svg>Copiar pedido de auditoria</button></footer></section></div></section><section><h2 class="title">Notas de comportamento</h2><div class="stand row"><section data-kind="notes" data-mk="panel.notes" id="panel" style="--height:480px">
+<header>
+<h2>Notas de comportamento</h2><button aria-label="Fechar painel" class="icon" data-close-panel><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header><div class="body">
+<div class="fact note" data-item="0" tabindex="0"><span class="num">1</span>
+<h3>Balsa</h3><dl><dt>Onde</dt><dd>Desktop <span class="mono">hero.ferry</span></dd><dt>Gatilho</dt><dd>Sempre</dd><dt>Efeito</dt><dd>Sobe e inclina um pouco, como se estivesse na água</dd><dt>Duração</dt><dd>5s, ida e volta</dd><dt>Curva</dt><dd>ease-in-out</dd></dl></div>
+<div class="fact note on" data-item="1" tabindex="0"><span class="num">2</span>
+<h3>Saídas do dia</h3><dl><dt>Onde</dt><dd>Desktop <span class="mono">today.list</span></dd><dt>Gatilho</dt><dd>A página abre</dd><dt>Efeito</dt><dd>Cada linha entra 24px da direita, 80ms depois da anterior</dd><dt>Duração</dt><dd>700ms (--time-slow)</dd><dt>Curva</dt><dd>--ease-out</dd></dl></div>
+<div class="fact note" data-item="2" tabindex="0"><span class="num">3</span>
+<h3>Menu</h3><dl><dt>Onde</dt><dd>Mobile <span class="mono">top.menu</span></dd><dt>Gatilho</dt><dd>Toque no botão do menu</dd><dt>Efeito</dt><dd>Os links descem 10px, e a página desce com eles</dd><dt>Duração</dt><dd>260ms (--time-base)</dd><dt>Curva</dt><dd>--ease-out</dd></dl></div></div></section></div></section>
+<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Para ver em lista o que já está marcado no canvas.</li><li>Um por vez, à direita, sem cobrir a tela selecionada.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Para escrever comentário: isso acontece no canvas.</li></ul></div></section>
+</body>
+</html>

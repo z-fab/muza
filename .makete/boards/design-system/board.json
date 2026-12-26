@@ -1,0 +1,39 @@
+{
+  "name": "Design System no canvas",
+  "screens": [
+    {
+      "id": "foundations",
+      "name": "Fundamentos",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "component",
+      "name": "Componente novo",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "item",
+          "title": "Ver onde é usado",
+          "trigger": "Clique em Usado em 3 telas",
+          "effect": "A lista abre embaixo; cada linha leva até a tela"
+        }
+      ]
+    },
+    {
+      "id": "alternative",
+      "name": "Alternativa de um componente",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "item.approve",
+          "title": "Aprovar",
+          "trigger": "Clique em Aprovar",
+          "effect": "A caixa abre embaixo do botão, com as telas que também mudam"
+        }
+      ]
+    }
+  ]
+}

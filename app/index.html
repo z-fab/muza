@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Makete</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%231a1a1e%22/%3E%3Cpath d=%22M4 11V5l4 4 4-4v6%22 fill=%22none%22 stroke=%22white%22 stroke-width=%221.6%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<aside class="side">
+  <div class="project"><i aria-hidden="true"></i><b></b></div>
+  <nav id="boards"></nav>
+  <div class="foot">
+    <button class="text" id="show-keys"></button>
+    <button class="icon" id="toggle-theme"></button>
+  </div>
+</aside>
+<div class="main">
+  <header class="top">
+    <button class="icon" id="toggle-side"></button>
+    <div class="trail" id="trail"></div>
+    <button class="text" id="toggle-list" aria-pressed="false"></button>
+  </header>
+  <main class="stage" id="stage">
+    <div id="areas"></div>
+    <div id="world"></div>
+    <div id="over"><div id="marks"></div><div id="hover" class="target" hidden><s></s></div><div id="hint" hidden></div><div id="pop" role="dialog" hidden></div></div>
+    <div id="empty" hidden></div>
+    <div class="bar more" role="toolbar">
+      <button class="text" id="repeat"></button>
+      <button class="text" id="slow" aria-pressed="false"></button>
+      <i class="gap"></i>
+      <button class="text" id="notes" aria-pressed="false"></button>
+    </div>
+    <div class="bar" role="toolbar" id="bar">
+      <button class="text" data-mode="move"></button>
+      <button class="text" data-mode="comment"></button>
+      <button class="text" data-mode="interact"></button>
+      <i class="gap"></i>
+      <button class="icon" id="zoom-out"></button>
+      <button class="text" id="zoom"></button>
+      <button class="icon" id="zoom-in"></button>
+      <button class="icon" id="fit"></button>
+    </div>
+    <section id="panel" hidden></section>
+    <div id="toast" role="status" hidden></div>
+  </main>
+</div>
+<dialog id="keys" aria-labelledby="keys-title"></dialog>
+</body>
+</html>

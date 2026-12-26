@@ -1,0 +1,7 @@
+{
+  "name": "Ações da tela",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "acts, area"
+  }
+}

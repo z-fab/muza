@@ -1,0 +1,7 @@
+{
+  "name": "Marcas de situação",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "dot, tag, bad, count"
+  }
+}

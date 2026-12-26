@@ -1,0 +1,15 @@
+{
+  "name": "Painel lateral",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "entry, fact, num"
+  },
+  "notes": [
+    {
+      "anchor": "panel.comments",
+      "title": "Buscar",
+      "trigger": "Digitar no campo",
+      "effect": "A lista filtra a cada letra, em todos os boards"
+    }
+  ]
+}

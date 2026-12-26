@@ -1,0 +1,42 @@
+/* The starting point of the Design System. Change the values with the user; screens use the names. */
+:root {
+  /* Color */
+  --color-bg: #ffffff;
+  --color-surface: #f5f5f4;
+  --color-text: #1c1917;
+  --color-text-soft: #57534e;
+  --color-border: #d6d3d1;
+  --color-accent: #1d4ed8;
+  --color-on-accent: #ffffff;
+  --color-danger: #b91c1c;
+  --color-success: #15803d;
+
+  /* Typography */
+  --font-body: system-ui, sans-serif;
+  --font-title: var(--font-body);
+  --font-mono: ui-monospace, monospace;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-xl: 2rem;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 64px;
+
+  /* Shape */
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 16px;
+  --shadow-m: 0 4px 16px rgb(0 0 0 / 0.12);
+
+  /* Motion */
+  --time-fast: 120ms;
+  --time-base: 220ms;
+  --time-slow: 420ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}

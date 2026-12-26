@@ -1,0 +1,1 @@
+{ "name": "Seat counter", "notes": [{ "anchor": "seats", "title": "Count", "trigger": "Click on + or −", "effect": "The number changes at once, from 1 to 9" }] }

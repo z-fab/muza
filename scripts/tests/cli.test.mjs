@@ -1,0 +1,378 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { at, commit, emptyRepo, json, page, project, put, read, readJson, run, TOKENS } from "./helpers.mjs";
+import { addComment } from "../lib/actions.mjs";
+
+const codes = (r) => [...r.data.errors, ...r.data.warnings].map((p) => p.code).sort();
+const add = (repo, over = {}) => addComment(path.join(repo, ".makete"), { target: "home/desktop", anchor: "cta", at: [0.9, 0.66], text: "Bigger", ...over });
+const situation = async (repo, target) => (await json(repo, "status")).data.items.find((i) => i.target === target).situation;
+
+test("init creates a folder that passes check", async (t) => {
+  const repo = emptyRepo(t);
+  assert.equal((await run(repo, "init", "--lang", "pt")).code, 0);
+  assert.equal(readJson(repo, "config.json").lang, "pt");
+  const r = await json(repo, "check");
+  assert.equal(r.code, 0);
+  assert.deepEqual(codes(r), []);
+});
+test("init names the groups of tokens in the language of the project", async (t) => {
+  const repo = emptyRepo(t);
+  await run(repo, "init", "--lang", "pt");
+  const css = read(repo, "system/tokens.css");
+  for (const title of ["Cor", "Tipografia", "Espaço", "Forma", "Movimento"]) assert.match(css, new RegExp(`/\\* ${title} \\*/`));
+  assert.doesNotMatch(css, /Typography|starting point/);
+});
+test("init keeps what already exists", async (t) => {
+  const repo = await project(t);
+  assert.equal((await run(repo, "init", "--lang", "pt")).code, 0);
+  assert.equal(read(repo, "system/tokens.css"), TOKENS);
+  assert.equal(readJson(repo, "config.json").lang, "en");
+});
+test("init refuses a .makete that is a link", async (t) => {
+  const repo = emptyRepo(t);
+  const other = emptyRepo(t);
+  fs.symlinkSync(other, path.join(repo, ".makete"));
+  assert.equal((await run(repo, "init")).code, 1);
+  assert.equal(fs.existsSync(path.join(other, "config.json")), false);
+});
+test("commands find .makete from a subfolder", async (t) => {
+  const repo = await project(t);
+  fs.mkdirSync(path.join(repo, "src/deep"), { recursive: true });
+  assert.equal((await json(path.join(repo, "src/deep"), "status")).data.items.length, 4);
+});
+test("a command without .makete says to run init", async (t) => {
+  const r = await run(emptyRepo(t), "status");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /makete init/);
+});
+test("an unknown option is refused", async (t) => {
+  assert.equal((await run(await project(t), "status", "--nope")).code, 1);
+});
+
+test("check accepts a well-formed project", async (t) => {
+  assert.deepEqual(codes(await json(await project(t), "check")), []);
+});
+for (const [name, code, change] of [
+  ["broken JSON", "bad_json", (r) => put(r, "boards/home/board.json", "{")],
+  ["a screen with no file", "missing_file", (r) => fs.rmSync(at(r, "boards/home/mobile.html"))],
+  ["a screen with no width", "bad_board", (r) => put(r, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "D" }, { id: "mobile", name: "M", width: 390 }] })],
+  ["two screens with the same id", "bad_board", (r) => put(r, "boards/home/board.json", { name: "Home", screens: ["desktop", "mobile", "mobile"].map((id) => ({ id, name: id, width: 9 })) })],
+  ["an alternative of nothing", "bad_board", (r) => put(r, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "D", width: 9 }, { id: "mobile", name: "M", width: 9, alternativeOf: "tablet" }] })],
+  ["an external address", "external", (r) => put(r, "boards/home/mobile.html", page('<img data-mk="a" src="https://example.com/a.png">'))],
+  ["an external font in a style", "external", (r) => put(r, "system/tokens.css", `${TOKENS}@import url("//example.com/font.css");`)],
+  ["a file that is not there", "missing_ref", (r) => put(r, "boards/home/mobile.html", page('<img data-mk="a" src="a.png">'))],
+  ["a file outside .makete", "outside", (r) => { fs.writeFileSync(path.join(r, "secret.css"), ""); put(r, "boards/home/mobile.html", page('<i data-mk="a"></i>', '<link rel="stylesheet" href="../../../secret.css">')); }],
+  ["a link that leaves .makete", "outside", (r) => { fs.writeFileSync(path.join(r, "secret.html"), page('<i data-mk="a"></i>')); fs.rmSync(at(r, "boards/home/mobile.html")); fs.symlinkSync(path.join(r, "secret.html"), at(r, "boards/home/mobile.html")); }],
+  ["a repeated anchor", "repeated_anchor", (r) => put(r, "boards/home/mobile.html", page('<i data-mk="a"></i><i data-mk="a"></i>'))],
+  ["a token that does not exist", "unknown_token", (r) => put(r, "boards/home/mobile.html", page('<i data-mk="a" style="color: var(--red)"></i>'))],
+  ["an audit without what was found", "bad_audit", (r) => put(r, "boards/home/audit.json", { audits: [{ screen: "desktop", at: "2027-01-01T10:00:00Z", differences: [{ expected: "8px" }] }] })],
+  ["an audit of a screen that does not exist", "bad_audit", (r) => put(r, "boards/home/audit.json", { audits: [{ screen: "tv", at: "2027-01-01T10:00:00Z", differences: [] }] })],
+]) test(`check finds ${name}`, async (t) => {
+  const repo = await project(t);
+  change(repo);
+  assert.deepEqual([...new Set(codes(await json(repo, "check")))], [code]);
+});
+test("check ignores a normal link to a site and what is commented out", async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/mobile.html", page('<a data-mk="a" href="https://example.com">x</a><!-- <img src="https://example.com/a.png"> -->'));
+  assert.deepEqual(codes(await json(repo, "check")), []);
+});
+
+test("approving takes the words of the user", async (t) => {
+  const repo = await project(t);
+  const r = await run(repo, "approve", "home/desktop");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /--user-said/);
+  assert.equal(await situation(repo, "home/desktop"), "draft");
+});
+test("an approved screen keeps the words and the situation", async (t) => {
+  const repo = await project(t);
+  assert.equal((await run(repo, "approve", "home/desktop", "--user-said", "ficou ótimo")).code, 0);
+  assert.equal(readJson(repo, "approvals.json")["home/desktop"].said, "ficou ótimo");
+  assert.equal(await situation(repo, "home/desktop"), "approved");
+  assert.equal(await situation(repo, "home/mobile"), "draft");
+});
+for (const [name, change] of [
+  ["its file", (r) => put(r, "boards/home/desktop.html", read(r, "boards/home/desktop.html").replace("Hi", "Hello"))],
+  ["its width", (r) => put(r, "boards/home/board.json", read(r, "boards/home/board.json").replace("1280", "1440"))],
+]) test(`changing ${name} takes the approval away and check says so`, async (t) => {
+  const repo = await project(t);
+  await run(repo, "approve", "home/desktop", "--user-said", "ok");
+  change(repo);
+  assert.equal(await situation(repo, "home/desktop"), "changed");
+  assert.deepEqual(codes(await json(repo, "check")), ["changed_after_approval"]);
+});
+test("a picture of the board belongs to what was approved", async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/a.svg", "<svg/>");
+  put(repo, "boards/home/mobile.html", page('<img data-mk="a" src="a.svg">'));
+  await run(repo, "approve", "home/mobile", "--user-said", "ok");
+  put(repo, "boards/home/a.svg", "<svg><g/></svg>");
+  assert.equal(await situation(repo, "home/mobile"), "changed");
+});
+test("saying where a component was implemented keeps its approval", async (t) => {
+  const repo = await project(t);
+  await run(repo, "approve", "system/button", "--user-said", "ok");
+  put(repo, "system/button/item.json", { name: "Button", implemented: "src/Button.tsx" });
+  assert.equal(await situation(repo, "system/button"), "approved");
+});
+test("a hidden file of the system does not change an approved component", async (t) => {
+  const repo = await project(t);
+  await run(repo, "approve", "system/button", "--user-said", "ok");
+  put(repo, "system/button/.DS_Store", "x");
+  assert.equal(await situation(repo, "system/button"), "approved");
+});
+test("a broken screen cannot be approved", async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/mobile.html", page('<img data-mk="a" src="a.png">'));
+  assert.equal((await run(repo, "approve", "home/mobile", "--user-said", "ok")).code, 1);
+});
+test("approving something that does not exist lists what there is", async (t) => {
+  const r = await run(await project(t), "approve", "home/tv", "--user-said", "ok");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /home\/desktop/);
+});
+
+async function withAlternative(t, { committed }) {
+  const repo = await project(t);
+  await run(repo, "approve", "home/desktop", "--user-said", "ok");
+  if (committed) commit(repo);
+  const board = readJson(repo, "boards/home/board.json");
+  board.screens.push({ id: "desktop-b", name: "B", width: 1440, alternativeOf: "desktop" });
+  put(repo, "boards/home/board.json", board);
+  put(repo, "boards/home/desktop-b.html", page('<h1 data-mk="title">New</h1><a data-mk="cta">Go</a>'));
+  return repo;
+}
+test("approving an alternative puts it in the place of the official screen", async (t) => {
+  const repo = await withAlternative(t, { committed: true });
+  const { id } = add(repo, { target: "home/desktop-b" });
+  const r = await json(repo, "approve", "home/desktop-b", "--user-said", "a B");
+  assert.equal(r.code, 0);
+  assert.match(read(repo, "boards/home/desktop.html"), /New/);
+  assert.equal(fs.existsSync(at(repo, "boards/home/desktop-b.html")), false);
+  assert.deepEqual(readJson(repo, "boards/home/board.json").screens.map((s) => [s.id, s.name, s.width]), [["desktop", "Desktop", 1440], ["mobile", "Mobile", 390]]);
+  assert.equal(readJson(repo, "boards/home/comments.json").comments.find((c) => c.id === id).screen, "desktop");
+  assert.equal(await situation(repo, "home/desktop"), "approved");
+  assert.equal(r.data.kept, null);
+});
+test("an audit of the alternative does not stay behind as an error", async (t) => {
+  const repo = await withAlternative(t, { committed: true });
+  put(repo, "boards/home/audit.json", { audits: ["desktop", "desktop-b"].map((screen) => ({ screen, at: "2027-01-01T10:00:00Z", differences: [] })) });
+  await run(repo, "approve", "home/desktop-b", "--user-said", "a B");
+  assert.deepEqual(readJson(repo, "boards/home/audit.json").audits.map((a) => a.screen), ["desktop"]);
+  assert.equal((await json(repo, "check")).code, 0);
+});
+test("a component folder that is a link to another place is not read", async (t) => {
+  const repo = await project(t);
+  fs.mkdirSync(path.join(repo, "secret"));
+  fs.writeFileSync(path.join(repo, "secret/item.json"), '{"name":"Secret"}');
+  fs.symlinkSync(path.join(repo, "secret"), at(repo, "system/card"));
+  const r = await json(repo, "check");
+  assert.ok(codes(r).includes("outside"));
+  assert.doesNotMatch(r.out, /Secret/);
+});
+test("a previous version that is not in git is kept aside", async (t) => {
+  const repo = await withAlternative(t, { committed: false });
+  const r = await json(repo, "approve", "home/desktop-b", "--user-said", "a B");
+  assert.match(fs.readFileSync(path.join(repo, r.data.kept, "desktop.html"), "utf8"), /Hi/);
+});
+test("an alternative does not change another screen that shares the file", async (t) => {
+  const repo = await withAlternative(t, { committed: true });
+  const board = readJson(repo, "boards/home/board.json");
+  board.screens.push({ id: "error", name: "Error", width: 1280, file: "desktop.html", state: "error" });
+  put(repo, "boards/home/board.json", board);
+  assert.equal((await run(repo, "approve", "home/desktop-b", "--user-said", "a B")).code, 0);
+  assert.match(read(repo, "boards/home/desktop.html"), /Hi/);
+  assert.equal(await situation(repo, "home/desktop"), "approved");
+  assert.equal((await json(repo, "check")).code, 0);
+});
+test("approving an alternative of a component keeps where it was implemented", async (t) => {
+  const repo = await project(t);
+  put(repo, "system/button/item.json", { name: "Button", implemented: "src/Button.tsx" });
+  put(repo, "system/button-b/item.json", { name: "Button B", alternativeOf: "button" });
+  put(repo, "system/button-b/index.html", '<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="style.css"><b data-mk="button">Go</b>');
+  put(repo, "system/button-b/style.css", ".b { color: var(--blue); }");
+  assert.equal((await run(repo, "approve", "system/button-b", "--user-said", "ok")).code, 0);
+  assert.match(read(repo, "system/button/style.css"), /--blue/);
+  assert.deepEqual(readJson(repo, "system/button/item.json"), { name: "Button", implemented: "src/Button.tsx" });
+  assert.equal(fs.existsSync(at(repo, "system/button-b")), false);
+  assert.equal(await situation(repo, "system/button"), "approved");
+});
+test("approving the alternative of the tokens replaces them", async (t) => {
+  const repo = await project(t);
+  put(repo, "system/tokens-b.css", TOKENS.replace("8px", "10px"));
+  assert.equal((await run(repo, "approve", "system/tokens-b", "--user-said", "ok")).code, 0);
+  assert.match(read(repo, "system/tokens.css"), /10px/);
+  assert.equal(fs.existsSync(at(repo, "system/tokens-b.css")), false);
+});
+
+const affected = async (repo, target) => (await json(repo, "status", "system")).data.items.find((i) => i.target === target).affects;
+test("a change in a token lists only the screens that use it, also through another token", async (t) => {
+  const repo = await project(t);
+  put(repo, "system/tokens-b.css", TOKENS.replace("#00f", "#00c"));
+  assert.deepEqual(await affected(repo, "system/tokens-b"), ["home/desktop"]);
+  put(repo, "system/tokens-b.css", TOKENS.replace("8px", "10px"));
+  assert.deepEqual(await affected(repo, "system/tokens-b"), ["home/mobile"]);
+});
+test("a value that changes only in the dark theme counts", async (t) => {
+  const repo = await project(t);
+  const dark = `${TOKENS}@media (prefers-color-scheme: dark) { :root { --space: 9px; } }`;
+  put(repo, "system/tokens.css", dark);
+  put(repo, "system/tokens-b.css", dark.replace("9px", "12px"));
+  assert.deepEqual(await affected(repo, "system/tokens-b"), ["home/mobile"]);
+});
+test("a component lists the screens that use it, and so does its alternative", async (t) => {
+  const repo = await project(t);
+  put(repo, "system/button-b/item.json", { name: "Button B", alternativeOf: "button" });
+  put(repo, "system/button-b/index.html", '<b data-mk="button">Go</b>');
+  assert.deepEqual(await affected(repo, "system/button"), ["home/desktop"]);
+  assert.deepEqual(await affected(repo, "system/button-b"), ["home/desktop"]);
+});
+
+test("the status of a board brings its open comments with the place", async (t) => {
+  const repo = await project(t);
+  const { id } = add(repo);
+  const [c] = (await json(repo, "status", "home")).data.comments;
+  assert.deepEqual([c.id, c.target, c.anchor, c.text, c.placed, c.waitsFor], [id, "home/desktop", "cta", "Bigger", true, "agent"]);
+  assert.match((await run(repo, "status", "home")).out, /Bigger/);
+});
+test("a reply of the agent passes the turn to the user", async (t) => {
+  const repo = await project(t);
+  const { id } = add(repo);
+  assert.equal((await run(repo, "comment", id, "--reply", "Now 48px")).code, 0);
+  const [c] = (await json(repo, "status", "home")).data.comments;
+  assert.equal(c.waitsFor, "user");
+  assert.deepEqual(c.replies.map((r) => [r.by, r.text]), [["agent", "Now 48px"]]);
+});
+test("a comment is resolved and reopened", async (t) => {
+  const repo = await project(t);
+  const { id } = add(repo);
+  await run(repo, "comment", id, "--resolve", "--reply", "Done");
+  assert.equal((await json(repo, "status", "home")).data.comments.length, 0);
+  await run(repo, "comment", id, "--reopen");
+  assert.equal((await json(repo, "status", "home")).data.comments.length, 1);
+});
+test("a comment command with nothing to do is refused", async (t) => {
+  const repo = await project(t);
+  const { id } = add(repo);
+  assert.equal((await run(repo, "comment", id)).code, 1);
+  assert.equal((await run(repo, "comment", id, "--resolve", "--reopen")).code, 1);
+  assert.equal((await run(repo, "comment", "zzzz", "--resolve")).code, 1);
+});
+test("a comment stays when the screen is redone with the same anchor", async (t) => {
+  const repo = await project(t);
+  add(repo);
+  put(repo, "boards/home/desktop.html", page('<section><a data-mk="cta">Go now</a></section>'));
+  assert.equal((await json(repo, "status", "home")).data.comments[0].placed, true);
+});
+test("a comment whose element is gone stays open, with no place", async (t) => {
+  const repo = await project(t);
+  add(repo);
+  put(repo, "boards/home/desktop.html", page('<h1 data-mk="title">Hi</h1>'));
+  const [c] = (await json(repo, "status", "home")).data.comments;
+  assert.equal(c.placed, false);
+  assert.deepEqual(codes(await json(repo, "check")), ["comment_without_place"]);
+});
+
+test("a valid audit with differences marks the screen, and a clean one takes the mark away", async (t) => {
+  const repo = await project(t);
+  const mark = async () => (await json(repo, "status")).data.items.find((i) => i.target === "home/desktop").audit?.conforms;
+  assert.equal(await mark(), undefined);
+  const audit = { screen: "desktop", at: "2027-01-01T10:00:00Z", app: "localhost:3000", differences: [{ anchor: "cta", expected: "blue", found: "green" }] };
+  put(repo, "boards/home/audit.json", { audits: [audit] });
+  assert.equal(await mark(), false);
+  put(repo, "boards/home/audit.json", { audits: [{ ...audit, differences: [] }] });
+  assert.equal(await mark(), true);
+});
+test("an invalid audit does not mark the screen", async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/audit.json", { audits: [{ screen: "desktop", at: "2027-01-01T10:00:00Z", differences: [{ expected: "blue" }] }] });
+  assert.equal((await json(repo, "status")).data.items.find((i) => i.target === "home/desktop").audit, null);
+});
+
+test("check finds a comment, a note, a decision or an implementation written in the wrong way, and the rest still works", async (t) => {
+  const repo = await project(t);
+  const { id } = add(repo);
+  const file = readJson(repo, "boards/home/comments.json");
+  put(repo, "boards/home/comments.json", { comments: [...file.comments, { id: "x" }, null] });
+  put(repo, "system/button/item.json", { name: "Button", implemented: "src/button.js", notes: [{ title: "Hover" }] });
+  put(repo, "boards/home/audit.json", { audits: [{ screen: "desktop", at: "2027-01-01T10:00:00Z", differences: [{ expected: "a", found: "b", decision: "maybe" }] }] });
+  const r = await json(repo, "check");
+  assert.deepEqual(r.data.errors.map((e) => e.code).sort(), ["bad_audit", "bad_comment", "bad_comment", "bad_component", "bad_note"]);
+  assert.deepEqual((await json(repo, "status", "home")).data.comments.map((c) => c.id), [id]);
+});
+test("the status of a board tells what the user decided about each difference", async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/audit.json", { audits: [{ screen: "desktop", at: "2027-01-01T10:00:00Z", differences: [{ anchor: "cta", title: "Color", expected: "blue", found: "green", decision: "app" }, { expected: "a", found: "b" }] }] });
+  const { out } = await run(repo, "status", "home");
+  assert.match(out, /Color.*fix the app/);
+  assert.match(out, /a → b.*not decided/);
+});
+
+const REPEATED = { title: "Color", expected: "blue", found: "green" };
+test("the same difference in several screens is told once, with where else it is", async (t) => {
+  const repo = await project(t);
+  const at = "2027-01-01T10:00:00Z";
+  put(repo, "boards/home/audit.json", { audits: [
+    { screen: "desktop", at, differences: [{ ...REPEATED, anchor: "cta" }, { title: "Space", expected: "8px", found: "4px" }] },
+    { screen: "mobile", at, differences: [{ ...REPEATED, found: "green too" }, { title: "Space", expected: "16px", found: "4px" }, { expected: "8px", found: "4px" }] },
+  ] });
+  const { data } = await json(repo, "status", "home");
+  const [desktop, mobile] = data.items.map((i) => i.audit.differences.map((d) => [d.also, d.repeats]));
+  assert.deepEqual(desktop, [[["mobile"], false], [[], false]]);
+  assert.deepEqual(mobile, [[["desktop"], true], [[], false], [[], false]]); // Another expected value is another difference.
+  const { out } = await run(repo, "status", "home");
+  assert.equal(out.match(/Color/g).length, 1);
+  assert.match(out, /Color.*also in mobile/);
+});
+
+const warned = (r, code) => r.data.warnings.filter((w) => w.code === code).map((w) => w.message).join("\n");
+test("check tells which files nobody uses, and only them", async (t) => {
+  const repo = await project(t);
+  assert.equal(warned(await json(repo, "check"), "unused_file"), "");
+  put(repo, "boards/home/old.css", "a{}");
+  put(repo, "boards/home/used.svg", "<svg/>");
+  put(repo, "boards/home/OFL.txt", "license");
+  put(repo, "boards/home/mobile.html", page('<img data-mk="a" src="used.svg">'));
+  put(repo, "system/lost.js", "1");
+  put(repo, "system/button/extra.css", "a{}");
+  const text = warned(await json(repo, "check"), "unused_file");
+  for (const f of ["boards/home/old.css", "system/lost.js", "system/button/extra.css"]) assert.ok(text.includes(f), f);
+  for (const f of ["used.svg", "OFL", "style.css"]) assert.ok(!text.includes(f), f);
+});
+test("a board that cannot be read does not make its files look unused", async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/home.css", "a{}");
+  put(repo, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop" }] });
+  assert.equal(warned(await json(repo, "check"), "unused_file"), "");
+});
+test("an alternative whose file is also of another screen leaves no copy behind", async (t) => {
+  const repo = await withAlternative(t, { committed: true });
+  const board = readJson(repo, "boards/home/board.json");
+  board.screens.find((s) => s.id === "mobile").file = "desktop-b.html";
+  put(repo, "boards/home/board.json", board);
+  fs.rmSync(at(repo, "boards/home/mobile.html"));
+  await run(repo, "approve", "home/mobile", "--user-said", "ok");
+  assert.equal((await run(repo, "approve", "home/desktop-b", "--user-said", "a B")).code, 0);
+  assert.deepEqual(fs.readdirSync(at(repo, "boards/home")).filter((f) => f.endsWith(".html")), ["desktop-b.html"]);
+  assert.equal(readJson(repo, "boards/home/board.json").screens.find((s) => s.id === "desktop").file, "desktop-b.html");
+  for (const target of ["home/desktop", "home/mobile"]) assert.equal(await situation(repo, target), "approved");
+  assert.equal((await json(repo, "check")).code, 0);
+});
+test("a file that another screen loads is not removed with the alternative", async (t) => {
+  const repo = await withAlternative(t, { committed: true });
+  put(repo, "boards/home/mobile.html", page('<iframe data-mk="a" src="desktop-b.html"></iframe>'));
+  await run(repo, "approve", "home/desktop-b", "--user-said", "a B");
+  assert.ok(fs.existsSync(at(repo, "boards/home/desktop-b.html")));
+});
+test("the approval of an alternative says which files were left without use", async (t) => {
+  const repo = await withAlternative(t, { committed: true });
+  put(repo, "boards/home/home.css", "a{}");
+  put(repo, "boards/home/older.css", "a{}");
+  put(repo, "boards/home/desktop.html", page('<h1 data-mk="title">Hi</h1>', '<link rel="stylesheet" href="home.css">'));
+  const r = await run(repo, "approve", "home/desktop-b", "--user-said", "a B");
+  assert.match(r.out, /boards\/home\/home\.css/);
+  assert.doesNotMatch(r.out, /older/); // It was already there.
+});

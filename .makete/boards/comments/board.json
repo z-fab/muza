@@ -1,0 +1,67 @@
+{
+  "name": "Comentários",
+  "screens": [
+    {
+      "id": "new",
+      "name": "Comentário novo",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "screen.desktop",
+          "title": "Escolher o ponto",
+          "trigger": "Modo Comentar, ponteiro sobre a tela",
+          "effect": "O elemento ganha contorno rosa e o nome dele aparece em cima"
+        },
+        {
+          "anchor": "box.send",
+          "title": "Gravar",
+          "trigger": "Botão Comentar, ou ⌘ Enter",
+          "effect": "O pino + vira o número do comentário e a conversa abre"
+        }
+      ]
+    },
+    {
+      "id": "conversation",
+      "name": "Conversa no pino",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "box.text",
+          "title": "Responder",
+          "trigger": "Clique no campo",
+          "effect": "O campo cresce de 34 para 72px e o botão de enviar aparece"
+        },
+        {
+          "anchor": "box.resolve",
+          "title": "Resolver",
+          "trigger": "Clique",
+          "effect": "O pino fica apagado na tela e o botão vira Reabrir"
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "name": "Lista de comentários",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "panel.comment-2",
+          "title": "Ir até o comentário",
+          "trigger": "Clique na linha",
+          "effect": "O canvas vai até o pino, em qualquer board, e abre a conversa",
+          "duration": "300ms",
+          "curve": "desacelera no fim (cúbica)"
+        }
+      ]
+    },
+    {
+      "id": "lost",
+      "name": "Comentário sem lugar",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

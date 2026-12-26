@@ -1,0 +1,7 @@
+{
+  "name": "Atalhos",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "key, legend"
+  }
+}

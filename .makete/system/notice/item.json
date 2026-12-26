@@ -1,0 +1,16 @@
+{
+  "name": "Avisos e vazios",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "request"
+  },
+  "notes": [
+    {
+      "anchor": "notice.toast",
+      "title": "Aviso",
+      "trigger": "Uma ação termina",
+      "effect": "Aparece acima da barra de modos e sai sozinho",
+      "duration": "3,6s"
+    }
+  ]
+}

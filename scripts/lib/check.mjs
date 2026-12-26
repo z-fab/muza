@@ -1,0 +1,42 @@
+import path from "node:path";
+import fs from "node:fs";
+import { load } from "./project.mjs";
+import { inside } from "./store.mjs";
+import { definedTokens, hasAnchor, neededTokens } from "./scan.mjs";
+
+// What a screen can load and no item loads. A board or a component with an error hides what it uses, so nothing is said then.
+const LOADED = /\.(css|m?js|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm|mp3)$/i;
+export function unused({ root, items, problems }) {
+  if (problems.some((p) => ["bad_board", "bad_component", "bad_json"].includes(p.code))) return [];
+  const used = new Set(items.flatMap((i) => i.scan.files));
+  return ["boards", "system"].flatMap((top) => (inside(root, path.join(root, top)) && fs.existsSync(path.join(root, top)) ? fs.readdirSync(path.join(root, top), { recursive: true }).map((f) => path.join(top, f)) : []))
+    .filter((f) => LOADED.test(f) && !f.split(path.sep).some((n) => n.startsWith(".")) && !used.has(path.join(root, f)) && fs.statSync(path.join(root, f), { throwIfNoEntry: false })?.isFile())
+    .map((f) => f.split(path.sep).join("/")).sort();
+}
+
+export function check(root, project = load(root)) {
+  const { items, comments, approvals } = project;
+  const problems = [...project.problems];
+  const add = (level, code, target, message) => problems.push({ level, code, target, message });
+
+  for (const i of items) {
+    if (i.situation === "changed") add("error", "changed_after_approval", i.target, `${i.target} changed after it was approved. Put the approved version back and make the change in an alternative, or ask the user to approve it again.`);
+    if (i.kind === "tokens" || !i.scan.files.length) continue;
+    const { anchors } = i.scan;
+    for (const a of new Set(anchors.filter((x, n) => anchors.indexOf(x) !== n))) add("error", "repeated_anchor", i.target, `${i.target} has data-mk="${a}" more than once.`);
+    if (!anchors.length && !hasAnchor(i.scan, "data-mk")) add("warning", "no_anchor", i.target, `${i.target} has no data-mk: comments will not follow its elements.`);
+    const defined = definedTokens(i.scan);
+    for (const name of neededTokens(i.scan)) if (!defined.has(name)) add("error", "unknown_token", i.target, `${i.target} uses ${name}, which no file it links to defines.`);
+    for (const n of i.notes) if (n.anchor && !hasAnchor(i.scan, n.anchor)) add("warning", "note_without_place", i.target, `A behavior note of ${i.target} points to "${n.anchor}", which is not in the screen.`);
+  }
+  for (const c of comments) if (c.status === "open" && !c.placed) add("warning", "comment_without_place", c.target, `Comment ${c.id} on ${c.target} points to "${c.anchor}", which is not in the screen.`);
+  for (const target of Object.keys(approvals)) if (!items.some((i) => i.target === target)) add("warning", "approval_of_nothing", target, `${target} was approved and does not exist any more.`);
+  for (const b of project.boards.filter((x) => !x.broken)) {
+    const known = new Set(items.filter((i) => i.board === b.id).map((i) => path.basename(i.file)));
+    // A screen refused in board.json already has its own error.
+    if (!problems.some((p) => p.code === "bad_board" && p.target.split("/")[0] === b.id)) for (const f of fs.readdirSync(b.dir)) if (f.endsWith(".html") && !known.has(f)) add("warning", "unlisted_file", b.id, `boards/${b.id}/${f} is not in board.json, so nobody sees it.`);
+  }
+  for (const f of unused(project)) add("warning", "unused_file", f.split("/").slice(f.startsWith("boards/") ? 1 : 0, 2).join("/"), `No screen or component uses ${f}. Remove it, unless a script puts its name together.`);
+  const of = (level) => problems.filter((p) => p.level === level).map(({ level: _, ...p }) => p);
+  return { errors: of("error"), warnings: of("warning") };
+}

@@ -1,0 +1,14 @@
+# makete plugin changelog
+
+## 0.1.0 - 2026-12-26
+
+- The format of `.makete/`: Design System, boards, notes of behavior, comments, approvals and audits.
+- Commands `init`, `open`, `status`, `comment`, `approve` and `check`.
+- A local canvas with boards, zoom, pan and live updates. Each screen runs isolated and without network.
+- Comments on the point that was clicked, with a conversation, a list with search and a mark for the ones that lost their place.
+- Approval on the canvas, next to each screen, only of what it showed. An area holds the current version and its alternatives, side by side. Resolved comments leave the canvas, with an option to show them. Alternatives of screens, tokens and components take the place of the official ones, and `check` lists the files that were left without use.
+- Pages for the tokens and the components, with the screens that a change reaches.
+- Mode Interact, with repeat, slow motion and notes of behavior.
+- Audits at the request of the user, with a decision for each difference. A screen that does not conform has its own mark next to the name, at any zoom. So does a screen with a problem in its files or in its script. A difference that is in several screens is counted and decided once.
+- The skill, the reference of the format, a guide to draw well and an example project.
+- Protection against what comes in a cloned repository: links to other places, incomplete approvals, strange locks and very large files.

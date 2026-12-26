@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Barra lateral</title>
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../button/style.css">
+<link rel="stylesheet" href="../status/style.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../sheet.css">
+</head>
+<body class="sheet">
+<section><h2 class="title">Barra</h2><div class="row"><div style="width:236px;height:440px;display:flex;border:1px solid var(--line)"><aside class="side" style="flex:1;border:0" data-mk="sidebar">
+<div class="project"><i aria-hidden="true">b</i><b>balsas</b></div>
+<nav aria-label="Boards e Design System" id="boards">
+<h2><svg aria-hidden="true" viewbox="0 0 16 16"><rect height="10" rx="1.5" width="8" x="2" y="3"/><rect height="7" rx="1" width="2.5" x="12" y="6"/></svg>Telas</h2>
+<button aria-current="false" class="item" data-board="bilhetes"><i class="dot failed" title="Rascunho, problema"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></i><span class="name">Bilhetes</span><span class="bad">problema</span></button>
+<button aria-current="false" class="item" data-board="booking"><i class="dot draft" title="Rascunho"></i><span class="name">Reserva</span><span class="count" title="2 comentários abertos">2</span></button>
+<button aria-current="false" class="item" data-board="home"><i class="dot differs" title="Mudou depois da aprovação, Não conforme: 2 diferenças"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/></svg></i><span class="name">Home</span><span class="bad" title="Não conforme: 2 diferenças">2</span><span class="count" title="2 comentários abertos">2</span></button>
+<button aria-current="false" class="item" data-board="perfil"><i class="dot draft" title="Rascunho"></i><span class="name">Perfil</span></button>
+<h2><svg aria-hidden="true" viewbox="0 0 16 16"><rect height="4.5" rx="1" width="4.5" x="2.5" y="2.5"/><circle cx="11.2" cy="4.8" r="2.3"/><path d="M4.8 9.3l2.4 4.2H2.4z"/><rect height="4.3" rx="1" width="4.5" x="9" y="9.2"/></svg>Design System</h2>
+<button aria-current="false" class="item" data-board="system/tokens"><i class="dot approved" title="Aprovada"></i><span class="name">Fundamentos</span></button>
+<button aria-current="true" class="item" data-board="system/button"><i class="dot approved" title="Aprovada"></i><span class="name">Botão</span><span class="tag">alternativa</span></button>
+<button aria-current="false" class="item" data-board="system/field"><i class="dot approved" title="Aprovada"></i><span class="name">Campo de texto</span></button>
+<button aria-current="false" class="item" data-board="system/sailing"><i class="dot changed" title="Mudou depois da aprovação"></i><span class="name">Saída</span></button>
+<button aria-current="false" class="item" data-board="system/seats"><i class="dot draft" title="Rascunho"></i><span class="name">Contador de lugares</span></button></nav>
+<div class="foot">
+<button class="text" id="show-keys"><svg aria-hidden="true" viewbox="0 0 16 16"><rect height="8.5" rx="1.5" width="13" x="1.5" y="4"/><path d="M4 6.8h.1M6.7 6.8h.1M9.3 6.8h.1M12 6.8h.1M5 9.8h6"/></svg>Atalhos<kbd>?</kbd></button>
+<button aria-label="Tema claro ou escuro" class="icon" id="toggle-theme" title="Tema claro ou escuro  T"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M12.5 9.5A5 5 0 0 1 6.5 3.5a5 5 0 1 0 6 6z"/></svg></button>
+</div>
+</aside></div></div></section>
+<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Telas primeiro, depois o Design System.</li><li>Marca só para o que pede atenção.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Para listar cada tela: elas estão no canvas.</li></ul></div></section>
+</body>
+</html>

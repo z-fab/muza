@@ -1,0 +1,7 @@
+{
+  "name": "Caixa do comentário",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "msg, turn, act"
+  }
+}

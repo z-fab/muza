@@ -1,0 +1,21 @@
+{
+  "name": "makete",
+  "owner": {
+    "name": "Fabricio Zillig"
+  },
+  "metadata": {
+    "description": "Marketplace of the makete plugin.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "makete",
+      "version": "0.1.0",
+      "description": "Keeps the design of a project inside its repository: a Design System and high fidelity screens in plain HTML, made by the agent, seen on a local canvas, commented and approved by the user.",
+      "author": {
+        "name": "Fabricio Zillig"
+      },
+      "source": "./"
+    }
+  ]
+}

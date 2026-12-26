@@ -1,0 +1,17 @@
+.dot{width:13px;height:13px;border-radius:50%;flex:none;display:inline-grid;place-items:center;border:1.5px dashed var(--ink3)}
+.dot.approved{border:0;background:var(--ok)}
+.dot.approved::after{content:"";width:6px;height:3px;border:solid var(--bg);border-width:0 0 1.5px 1.5px;transform:translateY(-1px) rotate(-45deg)}
+.dot.changed{border:0;background:var(--warn)}
+.dot.changed::after{content:"";width:2px;height:7px;border-radius:1px;background:var(--bg)}
+.dot.failed{border:0;border-radius:4px;background:var(--warn);color:var(--bg)}
+.dot.failed svg{width:13px;height:13px;stroke-width:2}
+.dot.differs{border:0;border-radius:0;color:var(--warn)}
+.dot.differs svg{width:17px;height:17px;margin:-2px}
+.dot.differs path:first-child{fill:currentColor}
+.dot.differs path:last-child{stroke:var(--bg)}
+.tag{flex:none;font-size:11px;font-weight:400;color:var(--ink2);white-space:nowrap}
+.bad{flex:none;height:18px;padding:0 8px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.bad svg{width:11px;height:11px;stroke-width:1.6}
+.bad em{font-style:normal}
+.count{flex:none;min-width:18px;height:18px;padding:0 4px;border-radius:9px 9px 9px 3px;background:var(--pin);color:#fff;font-size:11px;font-weight:600;display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}
+:root[data-theme=dark] :is(.count,.pin,.num){color:#1d1d20}

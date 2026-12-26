@@ -1,0 +1,15 @@
+{
+  "name": "Pinos e contornos",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "pin, mark, target"
+  },
+  "notes": [
+    {
+      "anchor": "pin.open",
+      "title": "Passar o ponteiro",
+      "trigger": "Ponteiro sobre o pino",
+      "effect": "Um halo cresce em volta e uma dica mostra o começo do comentário"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+.side{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
+.project{display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;flex:none}
+.project i{width:24px;height:24px;flex:none;border-radius:6px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:600 12px system-ui,sans-serif;text-transform:uppercase}
+.project b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.side nav{overflow:auto;padding:0 8px 12px;flex:1;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.side h2{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--ink3);margin:24px 8px 4px}
+.side h2:first-child{margin-top:8px}
+.side h2 svg{width:14px;height:14px}
+.item{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;text-align:left}
+.item:hover{background:var(--bg2)}
+.item[aria-current=true]{background:var(--bg3)}
+.item .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foot{display:flex;align-items:center;justify-content:space-between;padding:8px}

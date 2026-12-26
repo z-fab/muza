@@ -1,0 +1,224 @@
+// The whole of .makete/ in memory: what exists, what is wrong and the situation of each item.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { MaketeError, inside, readJson } from "./store.mjs";
+import { BIGGEST, changedTokens, hasAnchor, scan, tokenValues, usedTokens } from "./scan.mjs";
+
+const ID = /^[a-z0-9][a-z0-9-]*$/;
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const isText = (v) => typeof v === "string" && v.trim() !== "";
+const DECISIONS = ["app", "design"]; // What changes for a difference of the audit: the app or the design.
+const isSize = (v) => Number.isInteger(v) && v > 0;
+const isDate = (v) => isText(v) && !Number.isNaN(Date.parse(v));
+const isPoint = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isFinite(n) && n >= 0 && n <= 1);
+const folders = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => !n.startsWith(".") && fs.statSync(path.join(dir, n), { throwIfNoEntry: false })?.isDirectory()).sort() : []);
+
+// The same name and the same expectation in two screens of a board is one difference, and one decision of the user.
+export const sameDifference = (a, b) => isText(a.title) && a.title === b.title && a.expected === b.expected;
+
+export function load(root) {
+  const problems = [];
+  const add = (code, target, message, level = "error") => problems.push({ level, code, target, message });
+  const json = (rel, fallback, target) => {
+    const file = path.join(root, rel);
+    if (!inside(root, file)) {
+      add("outside", target, `${rel} is a link to a place outside .makete/.`);
+      return fallback;
+    }
+    try {
+      const data = readJson(file, null);
+      if (data === null) return fallback;
+      if (isObject(data)) return data;
+      add("bad_json", target, `${rel} must be a JSON object.`);
+    } catch (error) {
+      if (!(error instanceof MaketeError)) throw error;
+      add("bad_json", target, error.message);
+    }
+    return fallback;
+  };
+
+  const config = json("config.json", {}, "config");
+  const approvals = json("approvals.json", {}, "approvals");
+  for (const [target, a] of Object.entries(approvals)) {
+    if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page")) continue;
+    add("bad_approval", "approvals", `The approval of ${target} in approvals.json is not complete. Approvals are written by the canvas and by "makete approve", never by hand.`);
+    delete approvals[target];
+  }
+  const items = [];
+  const comments = [];
+  const boards = [];
+  const item = (data) => {
+    const s = scan(root, data.file);
+    for (const p of s.problems) add(p.code, data.target, p.message);
+    items.push({ ...data, root, scan: s });
+  };
+  const conversation = (dir, board) => {
+    const data = json(`${dir}/comments.json`, { comments: [] }, board);
+    if (!Array.isArray(data.comments)) return add("bad_json", board, `${dir}/comments.json has no "comments" list.`);
+    data.comments.forEach((c, index) => {
+      const right = isObject(c) && [c.id, c.screen, c.text].every(isText) && typeof c.anchor === "string" && isPoint(c.at) && ["open", "resolved"].includes(c.status) && isDate(c.created)
+        && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
+      if (right) comments.push({ ...c, replies: c.replies || [], board, target: `${board}/${c.screen}` });
+      else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "makete comment", never by hand.`);
+    });
+  };
+  const behavior = (list, target) => {
+    if (list === undefined) return [];
+    const right = Array.isArray(list) ? list.filter((n) => isObject(n) && [n.title, n.trigger, n.effect].every(isText) && [n.anchor, n.duration, n.curve].every((v) => v === undefined || typeof v === "string")) : [];
+    if (!Array.isArray(list) || right.length < list.length) add("bad_note", target, `Each note of ${target} needs "title", "trigger" and "effect"; "anchor", "duration" and "curve" are texts too.`);
+    return right;
+  };
+
+  // Design System
+  const system = path.join(root, "system");
+  for (const id of ["tokens", "tokens-b"]) {
+    const file = path.join(system, `${id}.css`);
+    if (id === "tokens" || fs.existsSync(file)) item({ target: `system/${id}`, board: "system", id, name: "Tokens", kind: "tokens", file, dir: system, alternativeOf: id === "tokens" ? "" : "tokens" });
+  }
+  const components = folders(system);
+  for (const id of components) {
+    const target = `system/${id}`;
+    const dir = path.join(system, id);
+    if (!ID.test(id) || ["tokens", "tokens-b"].includes(id)) {
+      add("bad_component", target, `"${id}" cannot be the name of a component: use lowercase letters, numbers and hyphens.`);
+      continue;
+    }
+    const meta = json(`system/${id}/item.json`, null, target);
+    if (!meta || !isText(meta.name)) add("bad_component", target, `system/${id}/item.json needs a "name".`);
+    const alternativeOf = meta?.alternativeOf || "";
+    if (alternativeOf && (!components.includes(alternativeOf) || alternativeOf === id)) add("bad_component", target, `${target} is an alternative of "${alternativeOf}", which does not exist.`);
+    const place = meta?.implemented;
+    if (place !== undefined && !(isObject(place) && Object.keys(place).length && Object.entries(place).every(([k, v]) => ["path", "class", "component"].includes(k) && isText(v)))) add("bad_component", target, `system/${id}/item.json: "implemented" is an object with "path", "class" or "component".`);
+    item({ target, board: "system", id, name: meta?.name || id, kind: "component", file: path.join(dir, "index.html"), dir, alternativeOf, meta: meta || {}, notes: behavior(meta?.notes, target) });
+  }
+  for (const i of items) if (i.alternativeOf && i.kind === "component" && items.find((o) => o.kind === "component" && o.id === i.alternativeOf)?.alternativeOf !== "") add("bad_component", i.target, `${i.target} is an alternative of "${i.alternativeOf}", which is not an official component.`);
+  conversation("system", "system");
+
+  // Boards
+  for (const id of folders(path.join(root, "boards"))) {
+    const dir = path.join(root, "boards", id);
+    if (!ID.test(id) || id === "system") {
+      add("bad_board", id, `"${id}" cannot be the name of a board: use lowercase letters, numbers and hyphens ("system" is taken).`);
+      continue;
+    }
+    const before = problems.length;
+    const meta = json(`boards/${id}/board.json`, null, id);
+    if (!meta) {
+      if (problems.length === before) add("bad_board", id, `boards/${id}/board.json does not exist.`);
+      boards.push({ id, name: id, dir, broken: true });
+      continue;
+    }
+    if (!isText(meta.name)) add("bad_board", id, `boards/${id}/board.json needs a "name".`);
+    if (!Array.isArray(meta.screens)) add("bad_board", id, `boards/${id}/board.json needs a "screens" list.`);
+    boards.push({ id, name: meta.name || id, dir });
+    const listed = Array.isArray(meta.screens) ? meta.screens : [];
+    const seen = new Set();
+    for (const s of listed) {
+      const target = `${id}/${s?.id}`;
+      const wrong = !isObject(s) || typeof s.id !== "string" || !ID.test(s.id) ? 'each screen needs an "id" with lowercase letters, numbers and hyphens'
+        : seen.has(s.id) ? `the screen "${s.id}" appears twice`
+        : !isText(s.name) ? `the screen "${s.id}" needs a "name"`
+        : !isSize(s.width) || (s.height !== undefined && !isSize(s.height)) ? `the screen "${s.id}" needs a "width" in pixels ("height" is optional)`
+        : s.file !== undefined && (typeof s.file !== "string" || path.basename(s.file) !== s.file || !s.file.endsWith(".html")) ? `the "file" of "${s.id}" must be an .html of this folder`
+        : s.alternativeOf && !listed.some((o) => o?.id === s.alternativeOf && !o.alternativeOf) ? `"${s.id}" is an alternative of "${s.alternativeOf}", which is not an official screen of the board`
+        : "";
+      if (wrong) {
+        add("bad_board", target, `boards/${id}/board.json: ${wrong}.`);
+        continue;
+      }
+      seen.add(s.id);
+      item({ target, board: id, id: s.id, name: s.name, kind: "screen", file: path.join(dir, s.file || `${s.id}.html`), dir, alternativeOf: s.alternativeOf || "", entry: s, notes: behavior(s.notes, target) });
+    }
+    conversation(`boards/${id}`, id);
+
+    const { audits = [] } = json(`boards/${id}/audit.json`, {}, id);
+    for (const a of Array.isArray(audits) ? audits : [null]) {
+      const wrong = !isObject(a) || !Array.isArray(a.differences) ? 'each audit needs "screen", "at" and a "differences" list'
+        : !seen.has(a.screen) ? `the screen "${a.screen}" is not in the board`
+        : !isDate(a.at) ? `the audit of "${a.screen}" needs a date in "at"`
+        : a.differences.some((d) => !isObject(d) || !isText(d.expected) || !isText(d.found)) ? `each difference of "${a.screen}" needs "expected" and "found"`
+        : a.differences.some((d) => [d.title, d.anchor].some((v) => v !== undefined && typeof v !== "string") || (d.decision !== undefined && !DECISIONS.includes(d.decision))) ? `in a difference of "${a.screen}", "title" and "anchor" are texts and "decision", written by the user in the canvas, is "app" or "design"`
+        : "";
+      if (wrong) add("bad_audit", id, `boards/${id}/audit.json: ${wrong}.`);
+      else items.find((i) => i.target === `${id}/${a.screen}`).audit = { at: a.at, app: a.app || "", conforms: a.differences.length === 0, differences: a.differences };
+    }
+    const audited = items.filter((i) => i.board === id && i.audit);
+    const also = (i, d) => audited.filter((o) => o !== i && o.audit.differences.some((x) => sameDifference(d, x)));
+    const told = audited.map((i, n) => i.audit.differences.map((d) => ({ ...d, also: also(i, d).map((o) => o.id), repeats: also(i, d).some((o) => audited.indexOf(o) < n) })));
+    audited.forEach((i, n) => { i.audit.differences = told[n]; });
+  }
+
+  for (const i of items) {
+    i.hash = fingerprint(i);
+    i.situation = !approvals[i.target] ? "draft" : approvals[i.target].hash === i.hash ? "approved" : "changed";
+  }
+  for (const i of items) i.official = i.alternativeOf ? items.find((o) => o.board === i.board && o.kind === i.kind && o.id === i.alternativeOf && !o.alternativeOf) || null : null;
+  // The number a person sees. The canvas shows the Design System one item at a time, with its alternatives.
+  const counts = {};
+  for (const c of comments) {
+    const shown = c.board === "system" ? `system/${items.find((i) => i.target === c.target)?.alternativeOf || c.screen}` : c.board;
+    c.n = counts[shown] = (counts[shown] || 0) + 1;
+  }
+  for (const c of comments) {
+    const i = items.find((x) => x.target === c.target);
+    c.placed = Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
+    c.waitsFor = c.replies?.at(-1)?.by === "agent" ? "user" : "agent";
+  }
+  return { root, config, approvals, boards, items, comments, problems };
+}
+
+// What the approval covers: the files of the item in its own folder and how it is shown. The Design System a
+// screen uses is approved apart. Where a component was implemented is only information.
+function fingerprint(i) {
+  const hash = crypto.createHash("sha256");
+  const files = i.kind === "component" ? fs.readdirSync(i.dir, { recursive: true }).map((f) => path.join(i.dir, f)).filter((f) => !path.relative(i.dir, f).split(path.sep).some((n) => n.startsWith(".")) && inside(i.root, f) && path.basename(f) !== "item.json" && fs.statSync(f, { throwIfNoEntry: false })?.isFile() && fs.statSync(f).size <= BIGGEST)
+    : i.scan.files.filter((f) => i.kind === "tokens" ? f === i.file : path.dirname(f) === i.dir || f.startsWith(i.dir + path.sep));
+  for (const f of files.sort()) {
+    const text = fs.readFileSync(f).toString("latin1").replace(/\r\n/g, "\n");
+    // The main file has the same name before and after an alternative takes its place.
+    hash.update(`${f === i.file ? "main" : path.relative(i.dir, f).split(path.sep).join("/")}\0${text.length}\0${text}\0`);
+  }
+  const { id, name, file, alternativeOf, implemented, ...shown } = i.entry || i.meta || {};
+  hash.update(JSON.stringify(Object.entries(shown).sort(([a], [b]) => (a < b ? -1 : 1))));
+  return hash.digest("hex").slice(0, 16);
+}
+
+// What someone sees when they look at an item, the Design System it uses and what it replaces included.
+// The page sends it back to approve.
+export function seen(i) {
+  const hash = crypto.createHash("sha256").update(i.hash);
+  for (const f of i.scan.files) hash.update(`${f}\0`).update(fs.readFileSync(f)).update("\0");
+  if (i.official) hash.update(`${i.official.target}\0${i.official.hash}`);
+  return hash.digest("hex").slice(0, 16);
+}
+// The components a screen uses.
+export const uses = (project, screen) => project.items.filter((i) => i.kind === "component" && screen.scan.files.some((f) => f.startsWith(i.dir + path.sep))).map((i) => i.target);
+
+// The screens that a change in this item of the Design System reaches.
+export function affects(project, target) {
+  const { root, items } = project;
+  const i = items.find((x) => x.target === target);
+  const screens = items.filter((x) => x.kind === "screen");
+  if (i.kind === "tokens") {
+    const official = items.find((x) => x.target === "system/tokens");
+    if (i === official) return screens.filter((s) => s.scan.files.includes(official.file)).map((s) => s.target);
+    if (!official.scan.files.length || !i.scan.files.length) return [];
+    const changed = changedTokens(fs.readFileSync(official.file, "utf8"), fs.readFileSync(i.file, "utf8"));
+    // The token file itself uses tokens: only what the screen uses outside it counts.
+    return screens.filter((s) => {
+      const own = s.scan.files.filter((f) => f !== official.file);
+      return own.some((f) => [...usedTokens(scanAlone(root, f))].some((name) => changed.has(name)));
+    }).map((s) => s.target);
+  }
+  const dir = path.join(root, "system", i.alternativeOf || i.id) + path.sep;
+  return screens.filter((s) => s.scan.files.some((f) => f.startsWith(dir))).map((s) => s.target);
+}
+function scanAlone(root, file) {
+  const official = path.join(root, "system", "tokens.css");
+  const s = scan(root, file);
+  if (!s.files.includes(official)) return s;
+  // scan() joins the text of every file; take the one of the tokens out.
+  const tokens = scan(root, official);
+  return { ...s, css: s.css.replace(tokens.css, "") };
+}

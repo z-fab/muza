@@ -1,0 +1,7 @@
+.button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 52px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-m); background: var(--color-accent); color: var(--color-on-accent); font: 700 var(--text-m) var(--font-body); text-decoration: none; cursor: pointer; transition: transform var(--time-fast) var(--ease-out), box-shadow var(--time-fast) var(--ease-out); }
+.button:hover, .button.is-hover { transform: translateY(-2px); box-shadow: var(--shadow-m); }
+.button:active { transform: none; box-shadow: none; }
+.button.plain { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.button[disabled] { background: var(--color-border); cursor: default; transform: none; box-shadow: none; }
+.button.is-busy::before { content: ""; width: 18px; height: 18px; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: button-turn var(--time-slow) linear infinite; }
+@keyframes button-turn { to { transform: rotate(1turn); } }

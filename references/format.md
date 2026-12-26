@@ -1,0 +1,114 @@
+# The format of .makete/
+
+```text
+.makete/
+  config.json            { "format": 1, "lang": "en" }   language of the canvas: "en" or "pt"
+  approvals.json         written by "makete approve" and by the canvas, from the first approval on
+  .gitignore             leaves out .cache/, made by "makete init"
+  system/                the Design System
+    tokens.css
+    tokens-b.css         an alternative of the tokens
+    button/              a component
+      item.json
+      index.html         its page: variations, states, use
+      style.css          what the screens link to
+    comments.json        written by the canvas and by "makete comment"
+  boards/
+    home/                a board
+      board.json
+      desktop.html       a screen
+      desktop-b.html     an alternative of it
+      comments.json      written by the canvas and by "makete comment"
+      audit.json         the last report of each screen
+```
+
+Names of boards, screens and components have lowercase letters, numbers and hyphens. `system` is not a name for a board. Shared files, such as `system/base.css`, can be anywhere inside `boards/` and `system/`.
+
+## A board
+
+```json
+{
+  "name": "Home",
+  "screens": [
+    { "id": "desktop", "name": "Desktop", "width": 1440, "notes": [] },
+    { "id": "mobile", "name": "Mobile", "width": 390 },
+    { "id": "menu", "name": "Mobile, open menu", "width": 390, "height": 844 },
+    { "id": "desktop-b", "name": "Desktop, list first", "width": 1440, "alternativeOf": "desktop" }
+  ]
+}
+```
+
+| Field | |
+|---|---|
+| `id`, `name`, `width` | needed. The width is in pixels |
+| `height` | only for a screen with a fixed height, that scrolls inside. Without it, the canvas shows the whole page |
+| `file` | the HTML file, when it is not `<id>.html`. Two screens can share one file, when only the size changes |
+| `alternativeOf` | the `id` of the official screen it may replace |
+| `notes` | the behavior of the screen |
+
+The canvas follows the order of the list.
+
+## A note of behavior
+
+```json
+{ "anchor": "form.send", "title": "Sending", "trigger": "Click with everything right", "effect": "The button shows a ring, then the ticket comes up", "duration": "700ms (--time-slow)", "curve": "--ease-out" }
+```
+
+`title`, `trigger` and `effect` are needed. `anchor` is the `data-mk` of the element.
+
+## A component
+
+```json
+{ "name": "Button", "notes": [], "implemented": { "path": "src/ui/button.css", "class": "btn" } }
+```
+
+`implemented` is optional and has `path`, `class` or `component`. An alternative is another folder, with `"alternativeOf": "button"`.
+
+## A screen
+
+- A full HTML document. It links to the CSS and the JavaScript of the components it uses, and to `system/tokens.css`, directly or through another style sheet. The CSS of a component only uses the tokens; the page that links to it also links to them. These links are how the canvas knows which screens a change reaches.
+- Every address is relative and stays inside `.makete/`. Files that are used from outside, or from the network, are refused: keep fonts and images in the folder.
+- Files that a script loads count when their name is written in it (`import "./menu.js"`, `"photo.svg"`). A name that is put together while it runs is not seen by `check` nor by the approval.
+- `data-mk` names an element, once in each screen. The canvas uses it for comments, notes and differences.
+- It runs isolated: no network, no storage (`localStorage` and cookies fail), no other pages. A link does not leave the screen, and a form is not sent, but its `submit` event happens. Keep the state in JavaScript variables.
+- The canvas shows the page in its full height. `vh` keeps the value of the first window: 800 pixels for a wide screen, 844 for a phone, or the `height` of the screen.
+- Slow motion reaches CSS transitions, CSS animations and the Web Animations API, not timers.
+
+## The tokens
+
+Custom properties in `:root`. A comment of one line inside the block, such as `/* Color */`, gives the title of the group that comes after it, in the language of the project. A theme is another block, such as `@media (prefers-color-scheme: dark)`, with the same names.
+
+## An audit
+
+```json
+{
+  "audits": [
+    {
+      "screen": "desktop",
+      "at": "2027-03-01T14:00:00Z",
+      "app": "localhost:3000",
+      "differences": [
+        { "anchor": "hero.book", "title": "Height of the button", "expected": "52px", "found": "44px" }
+      ]
+    }
+  ]
+}
+```
+
+One entry for each screen. `expected` and `found` are needed in each difference; `title` and `anchor` are optional. `app` is where it was opened: an address or a file. The user adds `"decision": "app"` or `"design"` on the canvas; the agent never writes it. An empty list of differences means that the screen conforms. Two screens of a board with a difference of the same `title` and the same `expected` have one difference: it is counted once, and the decision is written in both. `found` may change from one to the other.
+
+## The situation of an item
+
+| | |
+|---|---|
+| draft | never approved |
+| approved | the files are the ones the user approved |
+| changed | something changed after the approval: `check` gives an error |
+
+The records are plain files in Git: who can write in the repository can write an approval, as with any other file. Review `approvals.json` in a change that comes from outside.
+
+The approval of a screen covers its own files and how it is shown in `board.json`, not its name. The Design System it uses is approved apart.
+
+## What check refuses
+
+Files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals that are not complete, a `data-mk` used twice, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place, screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.

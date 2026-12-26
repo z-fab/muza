@@ -1,0 +1,28 @@
+{
+  "audits": [
+    {
+      "screen": "confirm",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "replaced",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "audit",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "changed",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    }
+  ]
+}

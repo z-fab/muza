@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+__pycache__/
+.tmp-tests/
+# What the user wrote on the canvas about Makete itself stays on their computer.
+/.makete/**/comments.json

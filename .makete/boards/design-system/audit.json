@@ -1,0 +1,22 @@
+{
+  "audits": [
+    {
+      "screen": "foundations",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "component",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    },
+    {
+      "screen": "alternative",
+      "at": "2026-12-26T20:35:07Z",
+      "app": "makete open",
+      "differences": []
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "name": "Aprovação e auditoria",
+  "screens": [
+    {
+      "id": "confirm",
+      "name": "Aprovar uma alternativa",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "approve.desktop-b",
+          "title": "Pedir a confirmação",
+          "trigger": "Clique em Aprovar",
+          "effect": "A caixa abre embaixo do botão e diz o que será substituído; aprovar uma tela que não é alternativa não pergunta"
+        }
+      ]
+    },
+    {
+      "id": "replaced",
+      "name": "Alternativa aprovada",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "notice",
+          "title": "Aviso",
+          "trigger": "A alternativa toma o lugar",
+          "effect": "O canvas vai até a tela oficial e o aviso aparece embaixo",
+          "duration": "aviso por 3,6s"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "name": "Relatório da auditoria",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "panel.item-1.decision",
+          "title": "Decidir",
+          "trigger": "Clique em um dos dois lados",
+          "effect": "A escolha fica marcada e aparece o botão Copiar decisões"
+        }
+      ]
+    },
+    {
+      "id": "changed",
+      "name": "Mudou depois da aprovação",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

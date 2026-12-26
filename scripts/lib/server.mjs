@@ -1,0 +1,224 @@
+// The local page. Two keys, new each time: one for the page and its data, one for the files of the screens.
+// A screen knows only the second, runs in a sandbox and has no network.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { MaketeError } from "./store.mjs";
+import { affects, load, seen, uses } from "./project.mjs";
+import { addComment, approve, changeComment, decide } from "./actions.mjs";
+import { BIGGEST } from "./scan.mjs";
+import { specimen } from "./specimen.mjs";
+
+const APP = new URL("../../app/", import.meta.url);
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon",
+  ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg",
+};
+const newKey = () => crypto.randomBytes(24).toString("hex");
+const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+// The frame grows to show the whole screen, so "vh" would grow with it: it becomes a part of the first height.
+const fixedHeight = (css) => css.replace(/@(?:media|container|supports|import)[^{;]*|url\([^)]*\)|"[^"]*"|'[^']*'|\/\*[\s\S]*?\*\/|(?<![\w.#-])(-?\d*\.?\d+)[dsl]?vh\b/gi, (all, n) => (n === undefined ? all : `calc(${n} * var(--mk-vh, 1vh))`));
+const fixedHeightInHtml = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<!--[\s\S]*?-->|(<style\b[^>]*>)([\s\S]*?)(<\/style>)|(\sstyle\s*=\s*)("[^"]*"|'[^']*')/gi, (all, open, css, close, name, value) => {
+  if (open) return open + fixedHeight(css) + close;
+  return name ? name + value[0] + fixedHeight(value.slice(1, -1)) + value[0] : all;
+});
+// Everything that may come before the content of <head>; what is ours goes right after it.
+const START = /^(?:\s|<!--[\s\S]*?-->|<!doctype[^>]*>|<html(?:\s[^>]*)?>|<head(?:\s[^>]*)?>)*/i;
+function screenHtml(html, height, script) {
+  const start = html.match(START)[0].length;
+  const ours = `${height ? `<style>:root{--mk-vh:${height / 100}px}</style>` : "<style></style>"}<script src="${script}"></script>`;
+  return html.slice(0, start) + ours + fixedHeightInHtml(html.slice(start));
+}
+
+// What the page may write. Who writes there is the user, whatever the request says.
+const WRITES = new Map(Object.entries({
+  comment: (root, { target, anchor, at, text }) => ({ comment: addComment(root, { target, anchor, at, text }) }),
+  change: (root, { id, reply, resolve, reopen }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, by: "user" }) }),
+  approve: (root, { target, seen: shown }) => approve(root, target, { seen: shown, page: true }),
+  decide: (root, { target, at, index, decision }) => ({ difference: decide(root, { target, at, index, decision }) }),
+}));
+const LIMIT = 100000;
+const read = (req) => new Promise((resolve, reject) => {
+  const parts = [];
+  let size = 0;
+  req.on("data", (d) => {
+    size += d.length;
+    if (size > LIMIT) return resolve(null);
+    return parts.push(d);
+  }).on("end", () => resolve(Buffer.concat(parts).toString("utf8"))).on("error", reject);
+});
+
+// The path of a file of a screen, or null. The same rule holds for where a link leads.
+const servable = (rel) => {
+  const parts = rel.split("/");
+  return parts.length > 1 && ["boards", "system"].includes(parts[0]) && parts.every((p) => p && !p.startsWith(".") && !/[\\\0]/.test(p)) && Object.hasOwn(TYPES, path.extname(rel).toLowerCase());
+};
+function screenFile(root, asked) {
+  let rel;
+  try {
+    rel = decodeURIComponent(asked);
+  } catch {
+    return null;
+  }
+  if (!servable(rel)) return null;
+  try {
+    const real = fs.realpathSync(path.join(root, rel));
+    const place = path.relative(fs.realpathSync(root), real).split(path.sep).join("/");
+    return servable(place) && fs.statSync(real).isFile() && fs.statSync(real).size <= BIGGEST ? real : null;
+  } catch {
+    return null;
+  }
+}
+
+const firstHeight = (width) => (width < 600 ? 844 : width < 1000 ? 1024 : 800);
+function version(files) {
+  const hash = crypto.createHash("sha256");
+  for (const f of files) hash.update(`${f}\0`).update(fs.readFileSync(f)).update("\0");
+  return hash.digest("hex").slice(0, 12);
+}
+// What the page needs to draw: boards and components in the same shape.
+export function forPage(project, base) {
+  const { root, config, items, problems, comments } = project;
+  const frame = (i) => {
+    const width = i.kind === "screen" ? i.entry.width : 1080;
+    const fixed = Boolean(i.entry?.height);
+    const view = i.entry?.height || (i.kind === "screen" ? firstHeight(width) : 400);
+    const there = i.scan.files.includes(i.file);
+    const v = version(i.scan.files);
+    const address = (rel, query = "") => `${base}${rel.split(path.sep).map(encodeURIComponent).join("/")}?${query}h=${view}&v=${v}`;
+    return {
+      id: i.id, target: i.target, name: i.name, width, view, fixed, situation: i.situation, alternativeOf: i.alternativeOf, version: v,
+      src: !there ? null : i.kind === "tokens" ? address("system/.tokens.html", `of=${i.id}&`) : address(path.relative(root, i.file)),
+      seen: seen(i), notes: i.notes || [], audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }),
+      problems: problems.filter((p) => p.target === i.target).map((p) => p.message),
+    };
+  };
+  const boards = project.boards.map((b) => {
+    const own = items.filter((i) => i.board === b.id);
+    return { id: b.id, name: b.name, group: "screens", frames: own.map(frame), problems: problems.filter((p) => (p.target === b.id || p.target.startsWith(`${b.id}/`)) && !own.some((i) => i.target === p.target)).map((p) => p.message) };
+  });
+  boards.push({ id: "system/tokens", name: "Tokens", group: "foundations", frames: items.filter((i) => i.kind === "tokens").map(frame), problems: problems.filter((p) => p.target === "system").map((p) => p.message) });
+  const components = items.filter((i) => i.kind === "component");
+  for (const c of components.filter((i) => !i.alternativeOf)) boards.push({ id: c.target, name: c.name, group: "components", frames: components.filter((i) => i === c || i.alternativeOf === c.id).map(frame), problems: [] });
+  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, boards, comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map((c) => {
+    // A component and its alternative share one place in the canvas.
+    const i = items.find((x) => x.target === c.target);
+    const board = c.board === "system" ? `system/${i?.alternativeOf || c.screen}` : c.board;
+    return { id: c.id, n: c.n, board, frame: c.screen, anchor: c.anchor, at: c.at, text: c.text, status: c.status, created: c.created, replies: c.replies, placed: c.placed, waitsFor: c.waitsFor };
+  }) };
+}
+
+export async function serve(root) {
+  const pageKey = newKey();
+  const filesKey = newKey();
+  const files = `/v/${filesKey}/`;
+  const listeners = new Set();
+  let origin;
+
+  const send = (res, status, body, type = "text/plain; charset=utf-8", headers = {}) => res.writeHead(status, {
+    "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-dns-prefetch-control": "off", ...headers,
+  }).end(body);
+
+  function screens(res, asked, query) {
+    const free = { "access-control-allow-origin": "*" }; // Fonts and modules of a sandboxed page need it; the key is the lock.
+    if ([".frame.js", ".tokens.js"].includes(asked)) return send(res, 200, fs.readFileSync(new URL(asked.slice(1), APP)), TYPES[".js"], free);
+    const own = `${origin}${files}`;
+    // Forms are allowed so that their "submit" event exists; form-action keeps them from going anywhere.
+    const policy = `sandbox allow-scripts allow-forms; default-src 'none'; script-src ${own} 'unsafe-inline'; style-src ${own} 'unsafe-inline'; img-src ${own} data: blob:; font-src ${own} data:; media-src ${own} data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors ${origin}`;
+    const asks = new URLSearchParams(query);
+    if (asked === "system/.tokens.html") {
+      const css = (id) => {
+        const place = ["tokens", "tokens-b"].includes(id) && screenFile(root, `system/${id}.css`);
+        return place ? fs.readFileSync(place, "utf8") : null;
+      };
+      const id = asks.get("of");
+      if (css(id) === null) return send(res, 404, "Not found");
+      const html = specimen({ css: css(id), official: id === "tokens" ? null : css("tokens") ?? "", file: `${id}.css`, lang: load(root).config.lang, script: `${files}.tokens.js` });
+      return send(res, 200, screenHtml(html, 0, `${files}.frame.js`), TYPES[".html"], { "content-security-policy": policy });
+    }
+    const file = screenFile(root, asked);
+    if (!file) return send(res, 404, "Not found");
+    const ext = path.extname(file).toLowerCase();
+    if (ext === ".css") return send(res, 200, fixedHeight(fs.readFileSync(file, "utf8")), TYPES[ext], free);
+    if (ext !== ".html") return send(res, 200, fs.readFileSync(file), TYPES[ext], ext === ".svg" ? { ...free, "content-security-policy": policy } : free);
+    const height = Number(asks.get("h"));
+    return send(res, 200, screenHtml(fs.readFileSync(file, "utf8"), Number.isInteger(height) && height > 0 ? height : 0, `${files}.frame.js`), TYPES[ext], { "content-security-policy": policy });
+  }
+
+  function page(res, asked) {
+    if (asked === "project") return send(res, 200, JSON.stringify(forPage(load(root), files)), "application/json; charset=utf-8");
+    if (asked === "events") {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+      res.write(": hello\n\n");
+      listeners.add(res);
+      return res.on("close", () => listeners.delete(res));
+    }
+    const name = asked || "index.html";
+    if (!["index.html", "app.css", "app.mjs", "geometry.mjs", "views.mjs", "words.mjs"].includes(name)) return send(res, 404, "Not found");
+    return send(res, 200, fs.readFileSync(new URL(name, APP)), TYPES[path.extname(name)], {
+      "content-security-policy": `default-src 'none'; script-src ${origin}; style-src ${origin}; img-src ${origin} data:; connect-src ${origin}; frame-src ${origin}${files}; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
+      "cross-origin-opener-policy": "same-origin", "cross-origin-resource-policy": "same-origin",
+    });
+  }
+
+  async function write(req, res, asked) {
+    const answer = (status, data) => send(res, status, JSON.stringify(data), "application/json; charset=utf-8");
+    if (req.headers.origin !== origin) return send(res, 403, "Forbidden");
+    if (!/^application\/json(;|$)/.test(req.headers["content-type"] || "")) return send(res, 415, "Send JSON");
+    const text = await read(req);
+    if (text === null) {
+      res.on("finish", () => req.destroy());
+      return send(res, 413, JSON.stringify({ error: "Too long." }), "application/json; charset=utf-8", { connection: "close" });
+    }
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch { /* the next line answers */ }
+    if (data === null || typeof data !== "object" || Array.isArray(data)) return answer(400, { error: "Send a JSON object." });
+    try {
+      return answer(200, WRITES.get(asked)(root, data));
+    } catch (error) {
+      if (!(error instanceof MaketeError)) throw error;
+      return answer(error.data.code === "stale" ? 409 : 400, { error: error.message, code: error.data.code });
+    }
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const [, area, key, asked, query = ""] = req.url.match(/^\/(v\/)?([^/?]*)\/([^?]*)(?:\?(.*))?$/) || [];
+      const from = req.headers.origin;
+      if (`http://${req.headers.host}` !== origin || (from !== undefined && from !== origin && !(area && from === "null"))) return send(res, 403, "Forbidden");
+      if (key === undefined || !same(key, area ? filesKey : pageKey)) return send(res, 404, "Not found");
+      if (req.method === "POST" && !area && WRITES.has(asked)) return await write(req, res, asked);
+      if (req.method !== "GET") return send(res, 405, "Method not allowed", undefined, { allow: "GET" });
+      return area ? screens(res, asked, query) : page(res, asked);
+    } catch (error) {
+      if (res.headersSent) return res.destroy();
+      return send(res, 500, error.message);
+    }
+  });
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  origin = `http://127.0.0.1:${server.address().port}`;
+
+  const tell = (text) => { for (const res of listeners) res.write(text); };
+  let soon;
+  const watcher = fs.watch(root, { recursive: true }, (_, name) => {
+    if (name && (name.split(path.sep)[0] === ".cache" || name.endsWith(".tmp"))) return;
+    clearTimeout(soon);
+    soon = setTimeout(() => tell("event: change\ndata:\n\n"), 60);
+  });
+  watcher.on("error", () => {}); // The page also asks again when it comes back to the front.
+
+  return {
+    url: `${origin}/${pageKey}/`,
+    address: server.address().address,
+    close: () => {
+      clearTimeout(soon);
+      watcher.close();
+      return new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
+    },
+  };
+}

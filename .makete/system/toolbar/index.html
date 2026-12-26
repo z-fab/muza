@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Barra de modos</title>
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../button/style.css">
+<link rel="stylesheet" href="../status/style.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../sheet.css">
+</head>
+<body class="sheet">
+<section><h2 class="title">Modos e zoom</h2><div class="stand row"><div aria-label="Canvas" class="bar" data-mk="toolbar.main" id="bar" role="toolbar">
+<button aria-label="Mover" aria-pressed="true" class="text" data-mode="move"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3.5 2.5l9 4.2-3.9 1.3-1.4 3.9z"/></svg><span>Mover</span><kbd>V</kbd></button>
+<button aria-label="Comentar" aria-pressed="false" class="text" data-mode="comment"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/></svg><span>Comentar</span><kbd>C</kbd></button>
+<button aria-label="Interagir" aria-pressed="false" class="text" data-mode="interact"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Interagir</span><kbd>I</kbd></button>
+<i class="gap"></i>
+<button aria-label="Diminuir zoom" class="icon" id="zoom-out" title="Diminuir zoom  −"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 8h8"/></svg></button>
+<button class="text" id="zoom" title="Ir para 100%  0">27%</button>
+<button aria-label="Aumentar zoom" class="icon" id="zoom-in" title="Aumentar zoom  +"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 8h8M8 4v8"/></svg></button>
+<button aria-label="Ajustar à janela" class="icon" id="fit" title="Ajustar à janela  1"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3"/></svg></button>
+</div></div></section><section><h2 class="title">No modo Interagir</h2><div class="stand row"><div class="stage m-interact"><div class="bar more" data-mk="toolbar.interact" role="toolbar">
+<button aria-label="Repetir animação" class="text" id="repeat"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.2M12.6 2.6v2.6H10"/></svg><span>Repetir animação</span><kbd>R</kbd></button>
+<button aria-label="Câmera lenta" aria-pressed="false" class="text" id="slow"><svg aria-hidden="true" viewbox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg><span>Câmera lenta</span><kbd>S</kbd></button>
+<i class="gap"></i>
+<button aria-label="Notas de comportamento" aria-pressed="true" class="text" id="notes" title="Notas de comportamento"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/></svg><span>Notas</span><kbd>B</kbd></button>
+</div></div></div></section>
+<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Um modo por vez, sempre visível no centro de baixo.</li><li>Sem painel por cima: a barra anda para o centro do espaço livre.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Para ações que gravam.</li></ul></div></section>
+</body>
+</html>

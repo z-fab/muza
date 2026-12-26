@@ -1,0 +1,24 @@
+#pop{width:308px;max-width:calc(100% - 16px);max-height:min(440px,calc(100% - 16px));display:flex;flex-direction:column;background:var(--bg);border-radius:10px;box-shadow:0 0 0 1px var(--line2),var(--shadow);z-index:6;user-select:text;-webkit-user-select:text;cursor:default}
+#pop header{display:flex;align-items:center;gap:4px;padding:8px 8px 0 16px;min-width:0}
+#pop .where{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.talk{overflow:auto;padding:0 16px}
+.msg{padding:8px 0}
+.msg div{display:flex;gap:8px;align-items:baseline;margin-bottom:2px;font-size:12px}
+.msg b{font-weight:600}
+.msg time{color:var(--ink3);font-size:11px}
+.msg p{margin:0;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+.turn{margin:0;padding:4px 16px 0;font-size:12px}
+.lost{color:var(--pin)}
+#pop footer{padding:8px;display:grid;gap:8px}
+textarea{font:inherit;color:inherit;width:100%;height:36px;resize:none;border:1px solid var(--line2);border-radius:6px;padding:8px;background:var(--bg);line-height:18px;display:block}
+.writing textarea{height:72px}
+#pop:not(.writing) footer .act{display:none}
+textarea:focus{outline:2px solid var(--focus);outline-offset:-1px}
+.act{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.act .hint{margin-right:auto;display:flex;gap:2px}
+#pop:is(.confirm,.uses){padding:16px;gap:12px}
+#pop.confirm{width:320px}
+#pop.uses{width:240px}
+#pop:is(.confirm,.uses) p{margin:0;overflow-wrap:anywhere}
+.reached{display:grid;gap:8px;justify-items:start}
+.reached h3{margin:0;font-size:12px;font-weight:500;color:var(--ink3)}

@@ -1,0 +1,1 @@
+{ "name": "Text field", "notes": [{ "anchor": "field.wrong", "title": "Error", "trigger": "Leaving the field with a wrong value", "effect": "The border turns red and the message comes down 6px", "duration": "260ms (--time-base)", "curve": "--ease-out" }] }

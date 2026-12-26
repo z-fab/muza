@@ -1,0 +1,10 @@
+#marks .acts{z-index:2}
+.acts{height:36px;padding:4px;display:flex;align-items:center;gap:4px;width:max-content;background:var(--bg);border-radius:10px;box-shadow:0 0 0 1px var(--line2),var(--shadow);cursor:default}
+.acts b{display:none;font-weight:600;padding:0 4px 0 8px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts.over b{display:block}
+.acts .bad{height:28px;padding:0 8px;border-radius:6px;gap:4px;font-size:inherit;font-weight:500}
+.acts .bad:hover{color:var(--warn);background:var(--warn-bg)}
+.acts .bad svg{width:14px;height:14px}
+.acts .btn{border-color:transparent}
+.acts .btn:hover{background:var(--bg2)}
+.acts .btn.main:hover{background:var(--ink)}

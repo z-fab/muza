@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import { audit, filtered, list, mark, dot, notes, requestOfDecisions, thread } from "../../app/views.mjs";
+import { WORDS } from "../../app/words.mjs";
+
+const bad = '<img src=x onerror="a()">';
+const c = (over) => ({ id: "a1", n: 1, board: "home", frame: "desktop", frameName: "Desktop", boardName: "Home", anchor: "cta", at: [0, 0], text: "Bigger button", status: "open", created: "2027-01-01T10:00:00Z", replies: [], placed: true, waitsFor: "agent", ...over });
+
+test("both languages have the same words", () => {
+  assert.deepEqual(Object.keys(WORDS.pt).sort(), Object.keys(WORDS.en).sort());
+});
+test("every word is used by the page", () => {
+  const source = ["app.mjs", "views.mjs"].map((f) => fs.readFileSync(new URL(`../../app/${f}`, import.meta.url), "utf8")).join("\n");
+  // The situations of an item are read by their name in the data.
+  const unused = Object.keys(WORDS.en).filter((k) => !["draft", "approved", "changed"].includes(k) && !new RegExp(`T\\.${k}\\b`).test(source));
+  assert.deepEqual(unused, []);
+});
+test("the list filters by situation and searches the conversation, the element and the board", () => {
+  const all = [c(), c({ id: "b", status: "resolved", text: "Old" }), c({ id: "d", anchor: "menu", replies: [{ by: "agent", at: "2027-01-01T10:00:00Z", text: "Fechei à direita" }] })];
+  const ids = (filter, search = "") => filtered(all, filter, search).map((x) => x.id);
+  assert.deepEqual(ids("open"), ["a1", "d"]);
+  assert.deepEqual(ids("resolved"), ["b"]);
+  assert.deepEqual(ids("all"), ["a1", "b", "d"]);
+  assert.deepEqual(ids("all", "MENU"), ["d"]);
+  assert.deepEqual(ids("all", "a direita"), ["d"], "accents do not matter");
+  assert.deepEqual(ids("all", "home"), ["a1", "b", "d"]);
+});
+test("what people and files write never becomes markup", () => {
+  const T = WORDS.en;
+  const talk = c({ text: bad, anchor: bad, frameName: bad, boardName: bad, replies: [{ by: "agent", at: "2027-01-01T10:00:00Z", text: bad }] });
+  const report = { at: "2027-01-01T10:00:00Z", app: bad, differences: [{ title: bad, anchor: bad, expected: bad, found: bad }] };
+  const note = { frame: "x", frameName: bad, title: bad, anchor: bad, trigger: bad, effect: bad, duration: bad, curve: bad };
+  for (const html of [thread(talk, T), list([talk], T, "", ""), audit({ name: bad, audit: report }, bad, T, 0), notes([note], T, 0)]) assert.doesNotMatch(html, /<img/);
+});
+test("the conversation only adds a line when the place of the comment is gone or hidden", () => {
+  const T = WORDS.en;
+  assert.doesNotMatch(thread(c(), T), /class="turn/);
+  assert.doesNotMatch(thread(c({ status: "resolved", placed: false }), T), /class="turn/);
+  assert.ok(thread(c({ placed: false }), T).includes(T.lostPlace));
+  assert.ok(thread(c(), T, true).includes(T.hiddenNow));
+});
+test("the request with the decisions says what to do with each decided difference", () => {
+  const differences = [{ title: "Color", anchor: "cta", expected: "a", found: "b", decision: "app" }, { expected: "4px", found: "8px", decision: "design" }, { expected: "x", found: "y" }];
+  const text = requestOfDecisions({ name: "Desktop", audit: { differences } }, "Home", WORDS.en);
+  assert.match(text, /Color \(cta\): fix the app/);
+  assert.match(text, /4px → 8px: change the design/);
+  assert.doesNotMatch(text, /x → y/);
+});
+test("a screen that does not conform has its own mark, and keeps the situation in words", () => {
+  const T = WORDS.en;
+  assert.deepEqual(mark("draft", {}, T), { shape: "draft", title: "Draft" });
+  assert.deepEqual(mark("approved", { differences: 0, problems: 0 }, T), { shape: "approved", title: "Approved" });
+  for (const s of ["draft", "approved", "changed"]) assert.deepEqual(mark(s, { differences: 2 }, T), { shape: "differs", title: `${T[s]}, Does not conform: 2 differences` });
+});
+test("a screen with a problem has a mark of its own, before the audit and the situation", () => {
+  const T = WORDS.en;
+  assert.deepEqual(mark("approved", { problems: 1 }, T), { shape: "failed", title: "Approved, problem" });
+  assert.deepEqual(mark("draft", { problems: 2, differences: 1 }, T), { shape: "failed", title: `Draft, 2 problems, Does not conform: ${T.differences(1)}` });
+  assert.match(dot(mark("draft", { problems: 1 }, T)), /class="dot failed".*<svg/);
+});
+test("a difference that is in other screens says where, in the panel and in the request", () => {
+  const T = WORDS.en;
+  const differences = [{ title: "Color", expected: "a", found: "b", decision: "app", also: ["mobile", "gone"] }, { title: "Space", expected: "c", found: "d", also: [] }];
+  const frame = { name: "Desktop", audit: { at: "2027-01-01T10:00:00Z", app: "", differences } };
+  const html = audit(frame, "Home", T, -1, { mobile: bad });
+  assert.equal(html.split(`<dt>${T.alsoIn}</dt>`).length, 2);
+  assert.doesNotMatch(html, /<img/);
+  assert.match(requestOfDecisions(frame, "Home", T, { mobile: "Mobile" }), /Color, also in Mobile: fix the app/);
+});

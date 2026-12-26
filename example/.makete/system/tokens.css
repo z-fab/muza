@@ -1,0 +1,43 @@
+/* Tidewater Ferries, a made-up company. */
+:root {
+  /* Color */
+  --color-bg: #edf3f4;
+  --color-surface: #ffffff;
+  --color-text: #0f262e;
+  --color-text-soft: #48626b;
+  --color-border: #c3d2d6;
+  --color-sea: #0d5c6e;
+  --color-sea-deep: #08404e;
+  --color-accent: #ffd23f;
+  --color-on-accent: #0f262e;
+  --color-danger: #b3261e;
+  --color-success: #1c7a4a;
+
+  /* Typography */
+  --font-body: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-title: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", var(--font-body);
+  --text-s: 14px;
+  --text-m: 17px;
+  --text-l: 24px;
+  --text-xl: 44px;
+  --text-hero: 92px;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 72px;
+
+  /* Shape */
+  --radius-s: 4px;
+  --radius-m: 10px;
+  --shadow-m: 0 10px 30px rgb(8 64 78 / 0.14);
+
+  /* Motion */
+  --time-fast: 140ms;
+  --time-base: 260ms;
+  --time-slow: 700ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}

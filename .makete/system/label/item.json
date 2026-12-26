@@ -1,0 +1,7 @@
+{
+  "name": "Nome da tela no canvas",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "label"
+  }
+}

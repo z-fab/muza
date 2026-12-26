@@ -1,0 +1,36 @@
+{
+  "comments": [
+    {
+      "id": "eb942a",
+      "screen": "desktop-b",
+      "anchor": "hero.title",
+      "at": [
+        0.62,
+        0.3
+      ],
+      "text": "I like the time up here. What does it say after the last boat?",
+      "status": "open",
+      "created": "2026-12-26T00:24:33.593Z",
+      "replies": [
+        {
+          "by": "agent",
+          "at": "2026-12-26T00:24:33.604Z",
+          "text": "It says \"First boat tomorrow at 09:20\". I can draw that state too, if you want to see it."
+        }
+      ]
+    },
+    {
+      "id": "96fc8f",
+      "screen": "desktop-b",
+      "anchor": "sailing.late",
+      "at": [
+        0.9,
+        0.5
+      ],
+      "text": "A late boat has to stand out more than this.",
+      "status": "open",
+      "created": "2026-12-26T00:24:33.614Z",
+      "replies": []
+    }
+  ]
+}

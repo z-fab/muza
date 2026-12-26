@@ -1,0 +1,7 @@
+{
+  "name": "Botões",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "icon, text, btn, link, seg"
+  }
+}

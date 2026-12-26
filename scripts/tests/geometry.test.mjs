@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { GAP, HEAD, LINE, actionsAt, apart, areaAt, beside, center, elementAt, fit, near, partOf, place, pointOf, roomOf, seenOf, spread, toWorld, zoomAt } from "../../app/geometry.mjs";
+
+const frame = (id, width, height, alternativeOf = "") => ({ id, width, height, alternativeOf });
+const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+test("an alternative stays beside the official screen, and one area holds them", () => {
+  const { boxes, size, areas } = place([frame("a", 1280, 3000), frame("m", 390, 844), frame("a-b", 1280, 900, "a")]);
+  assert.deepEqual([boxes.a.x, boxes["a-b"].x, boxes.m.x], [0, 1280 + GAP, 2560 + 3 * GAP]); // The area takes more room than a screen.
+  assert.deepEqual([boxes.a.y, boxes["a-b"].y, boxes.m.y], [0, 0, 0]);
+  assert.deepEqual(areas, [{ id: "a", others: 1, x: 0, y: 0, width: 2560 + GAP, height: 3000 }]);
+  assert.deepEqual(size, { width: boxes.m.x + 390, height: 3000 });
+});
+
+test("many alternatives break into lines inside their area, and nothing else enters it", () => {
+  const { boxes, areas } = place([frame("m", 390, 844), frame("a", 1440, 900), ...["b", "c", "d", "e", "f"].map((n) => frame(`a-${n}`, 1440, 900, "a")), frame("z", 390, 844)]);
+  const [area] = areas;
+  assert.equal(areas.length, 1);
+  for (const n of ["a", "a-b", "a-c", "a-d", "a-e", "a-f"]) assert.ok(boxes[n].x >= area.x && boxes[n].y >= area.y && boxes[n].x + 1440 <= area.x + area.width && boxes[n].y + 900 <= area.y + area.height, n);
+  for (const n of ["m", "z"]) assert.ok(!overlap(boxes[n], area), n);
+  assert.ok(new Set(["a", "a-b", "a-f"].map((n) => boxes[n].y)).size > 1);
+});
+
+test("without alternatives there is no area", () => assert.deepEqual(place([frame("a", 1280, 900)]).areas, []));
+
+const VIEW = { width: 1200, height: 800 };
+const BAR = { width: 120, height: 36 };
+test("the actions stay at the top right of the screen, above it", () => {
+  assert.deepEqual(actionsAt({ x: 100, y: 200, width: 600, height: 300 }, BAR, VIEW), { x: 580, y: 160, over: false, tight: false });
+});
+test("the actions follow the window when the top or the side of the screen is out of it", () => {
+  assert.deepEqual(actionsAt({ x: 100, y: -500, width: 3000, height: 2000 }, BAR, VIEW), { x: 1072, y: 8, over: true, tight: false });
+});
+test("a small screen has the actions above its name", () => {
+  assert.deepEqual(actionsAt({ x: 100, y: 200, width: 110, height: 300 }, BAR, VIEW), { x: 100, y: 134, over: false, tight: true });
+});
+test("the actions take the place of the name when they would cover it", () => {
+  assert.equal(actionsAt({ x: 100, y: 60, width: 110, height: 600 }, BAR, VIEW).over, true);
+  assert.equal(actionsAt({ x: 100, y: 84, width: 110, height: 600 }, BAR, VIEW).over, false);
+  assert.equal(actionsAt({ x: 100, y: 30, width: 600, height: 600 }, BAR, VIEW).over, false);
+});
+test("a screen that is leaving the window takes its actions along", () => {
+  assert.equal(actionsAt({ x: 100, y: -290, width: 600, height: 320 }, BAR, VIEW), null);
+  assert.equal(actionsAt({ x: -560, y: 200, width: 600, height: 320 }, BAR, VIEW), null);
+  assert.equal(actionsAt({ x: 1190, y: 200, width: 600, height: 320 }, BAR, VIEW), null);
+});
+
+test("actions go higher when the name of the screen takes two lines", () => {
+  const o = { x: 100, y: 200, width: 110, height: 300 };
+  assert.equal(actionsAt(o, BAR, VIEW, 40).y, actionsAt(o, BAR, VIEW).y - 14);
+});
+test("the room of a screen goes to the next one of its line", () => {
+  const { boxes } = place([frame("a", 390, 844), frame("b", 390, 1200), frame("c", 5400, 900)]);
+  assert.equal(roomOf(boxes, "a"), 390 + GAP);
+  assert.equal(roomOf(boxes, "b"), Infinity); // The other one is in the line below.
+});
+test("of the things that would cover each other, the first ones stay", () => {
+  const at = (x, y) => ({ x, y, width: 400, height: 36 });
+  assert.deepEqual(apart([at(470, 60), at(240, 90), at(680, 60), at(900, 60), at(470, 200)]), [true, false, false, true, true]);
+});
+test("marks on the same place stay side by side, and the others do not move", () => {
+  assert.deepEqual(spread([{ x: 10, y: 10 }, null, { x: 10, y: 10 }, { x: 200, y: 10 }, { x: 10, y: 10 }], 24), [{ x: 10, y: 10 }, null, { x: 34, y: 10 }, { x: 200, y: 10 }, { x: 58, y: 10 }]);
+  const [a, b] = spread([{ x: 471, y: 624 }, { x: 491, y: 639 }], 24);
+  assert.deepEqual([a, b], [{ x: 471, y: 624 }, { x: 495, y: 639 }]);
+});
+
+test("many screens break into lines, without touching each other", () => {
+  const { boxes, size } = place(Array.from({ length: 30 }, (_, i) => frame(`s${i}`, i % 2 ? 390 : 1280, 800 + i * 40)));
+  const all = Object.values(boxes);
+  assert.ok(new Set(all.map((b) => b.y)).size > 1);
+  assert.ok(size.width < 12000, `${size.width}`);
+  for (const a of all) for (const b of all) assert.ok(a === b || !overlap(a, b));
+});
+
+test("a screen that grows does not change the line of the others", () => {
+  const list = (h) => Array.from({ length: 30 }, (_, i) => frame(`s${i}`, 1280, i ? 800 : h));
+  const xs = (h) => Object.values(place(list(h)).boxes).map((b) => b.x);
+  assert.deepEqual(xs(800), xs(9000));
+});
+
+test("an empty board has no size", () => assert.equal(place([]).size, null));
+
+test("zoom keeps the point under the cursor, and has limits", () => {
+  const cam = { x: 100, y: 50, z: 0.5 };
+  const next = zoomAt(cam, 2, 300, 200);
+  assert.equal(next.z, 1);
+  assert.deepEqual(toWorld(next, 300, 200), toWorld(cam, 300, 200));
+  assert.equal(zoomAt(cam, 1000, 0, 0).z, 4);
+  assert.equal(zoomAt(cam, 0.00001, 0, 0).z, 0.02);
+});
+
+test("fit shows the whole board and never enlarges it", () => {
+  const cam = fit({ width: 4000, height: 2000 }, { width: 1000, height: 800 });
+  assert.ok(cam.z < 0.25 && cam.x > 0 && cam.y > 0);
+  assert.ok(cam.x + 4000 * cam.z < 1000 && cam.y + 2000 * cam.z < 800);
+  assert.equal(fit({ width: 100, height: 100 }, { width: 1000, height: 800 }).z, 1);
+});
+
+test("the edge of an area is at the same distance on the four sides, counting its title", () => {
+  const box = { x: 0, y: 0, width: 2000, height: 1000 };
+  for (const z of [0.18, 0.3, 1]) {
+    const cam = { x: 500, y: 400, z };
+    const { x, y, width, height } = areaAt(box, cam);
+    const side = cam.x - x;
+    assert.ok(side >= 8 && side <= 24);
+    assert.ok(Math.abs(x + width - (cam.x + 2000 * z) - side) < 1e-9);
+    assert.ok(Math.abs(y + height - (cam.y + 1000 * z) - side) < 1e-9);
+    assert.equal(cam.y - HEAD - y, side);
+  }
+});
+
+test("a board with an area opens with the whole area in the window", () => {
+  for (const height of [500, 1500, 4000]) {
+    const { size, areas } = place([frame("a", 1440, height), frame("a-b", 1440, height, "a")]);
+    const cam = fit(size, { width: 1200, height: 800 }, true);
+    const area = areaAt(areas[0], cam);
+    assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1200 && area.y + area.height <= 800 - 54, `${height}`);
+  }
+});
+
+test("center puts a screen in the middle of the window", () => {
+  const cam = center({ x: 500, y: 100, width: 400, height: 300 }, { width: 1000, height: 800 }, 1);
+  assert.equal(cam.x + 700 * cam.z, 500);
+});
+
+test("near finds the screens around the window", () => {
+  const boxes = { a: { x: 0, y: 0, width: 100, height: 100 }, b: { x: 1500, y: 0, width: 100, height: 100 }, c: { x: 9000, y: 0, width: 100, height: 100 } };
+  assert.deepEqual(near(boxes, { x: 0, y: 0, z: 1 }, { width: 1000, height: 800 }, 0), ["a"]);
+  assert.deepEqual(near(boxes, { x: 0, y: 0, z: 1 }, { width: 1000, height: 800 }, 1), ["a", "b"]);
+  assert.deepEqual(near(boxes, { x: 0, y: 0, z: 0.1 }, { width: 1000, height: 800 }, 0), ["a", "b", "c"]);
+});
+
+test("a click finds the element painted last at that point, or the whole screen", () => {
+  const places = [["page", 0, 0, 1000, 800], ["card", 100, 100, 300, 200], ["cta", 120, 200, 80, 40], ["menu", 150, 210, 200, 200]];
+  assert.equal(elementAt(places, 110, 110), "card");
+  assert.equal(elementAt(places, 125, 205), "cta");
+  assert.equal(elementAt(places, 160, 220), "menu");
+  assert.equal(elementAt(places.slice(1), 900, 700), "");
+});
+test("the part of an element that something cuts is not there to click, to outline or to pin", () => {
+  const box = { x: 100, y: 0, width: 1000, height: 800 };
+  // A picture that goes from above the screen to below the header, cut by the area where it scrolls.
+  const places = [["header", 0, 0, 1000, 40], ["picture", 50, -700, 900, 800, 50, 40, 900, 60]];
+  assert.equal(elementAt(places, 200, 20), "header");
+  assert.equal(elementAt(places, 200, 60), "picture");
+  assert.deepEqual(seenOf(places, box, "picture"), { x: 150, y: 40, width: 900, height: 60 });
+  assert.deepEqual(seenOf(places, box, "header"), { x: 100, y: 0, width: 1000, height: 40 });
+  assert.equal(seenOf(places, box, "gone"), null);
+  assert.deepEqual(pointOf(places, box, "picture", [0, 0]), { x: 150, y: 40 });
+  // The part is of the whole element, so the comment stays in place when the area scrolls.
+  assert.deepEqual(partOf(places, box, "picture", 50, 60), [0, 0.95]);
+});
+test("the point of a comment is a part of its element, and comes back to the same place at any size", () => {
+  const box = { x: 500, y: 40, width: 1000, height: 800 };
+  const places = [["cta", 120, 200, 80, 40]];
+  const at = partOf(places, box, "cta", 140, 230);
+  assert.deepEqual(at, [0.25, 0.75]);
+  assert.deepEqual(pointOf(places, box, "cta", at), { x: 640, y: 270 });
+  assert.deepEqual(pointOf([["cta", 0, 0, 200, 100]], box, "cta", at), { x: 550, y: 115 });
+  assert.deepEqual(pointOf(places, box, "", partOf(places, box, "", 250, 400)), { x: 750, y: 440 });
+  assert.equal(pointOf(places, box, "gone", at), null);
+  // An element that goes beyond the screen keeps its pin on the screen.
+  assert.deepEqual(pointOf([["wide", 900, 0, 600, 10]], box, "wide", [1, 0]), { x: 1500, y: 40 });
+});
+test("a box opens beside its point and never leaves the window", () => {
+  const view = { width: 1000, height: 700 };
+  assert.deepEqual(beside({ x: 200, y: 300 }, { width: 300, height: 200 }, view), { x: 234, y: 266 });
+  assert.equal(beside({ x: 900, y: 300 }, { width: 300, height: 200 }, view).x, 590);
+  for (const p of [{ x: -50, y: -50 }, { x: 990, y: 690 }, { x: 160, y: 400 }]) {
+    const at = beside(p, { width: 300, height: 200 }, { width: 330, height: 700 });
+    assert.ok(at.x >= 8 && at.x + 300 <= 330 && at.y >= 8 && at.y + 200 <= 700, JSON.stringify(at));
+  }
+});
