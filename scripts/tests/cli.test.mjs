@@ -6,7 +6,7 @@ import { at, commit, emptyRepo, json, page, project, put, read, readJson, run, T
 import { addComment } from "../lib/actions.mjs";
 
 const codes = (r) => [...r.data.errors, ...r.data.warnings].map((p) => p.code).sort();
-const add = (repo, over = {}) => addComment(path.join(repo, ".makete"), { target: "home/desktop", anchor: "cta", at: [0.9, 0.66], text: "Bigger", ...over });
+const add = (repo, over = {}) => addComment(path.join(repo, ".muza"), { target: "home/desktop", anchor: "cta", at: [0.9, 0.66], text: "Bigger", ...over });
 const situation = async (repo, target) => (await json(repo, "status")).data.items.find((i) => i.target === target).situation;
 
 test("init creates a folder that passes check", async (t) => {
@@ -30,22 +30,22 @@ test("init keeps what already exists", async (t) => {
   assert.equal(read(repo, "system/tokens.css"), TOKENS);
   assert.equal(readJson(repo, "config.json").lang, "en");
 });
-test("init refuses a .makete that is a link", async (t) => {
+test("init refuses a .muza that is a link", async (t) => {
   const repo = emptyRepo(t);
   const other = emptyRepo(t);
-  fs.symlinkSync(other, path.join(repo, ".makete"));
+  fs.symlinkSync(other, path.join(repo, ".muza"));
   assert.equal((await run(repo, "init")).code, 1);
   assert.equal(fs.existsSync(path.join(other, "config.json")), false);
 });
-test("commands find .makete from a subfolder", async (t) => {
+test("commands find .muza from a subfolder", async (t) => {
   const repo = await project(t);
   fs.mkdirSync(path.join(repo, "src/deep"), { recursive: true });
   assert.equal((await json(path.join(repo, "src/deep"), "status")).data.items.length, 4);
 });
-test("a command without .makete says to run init", async (t) => {
+test("a command without .muza says to run init", async (t) => {
   const r = await run(emptyRepo(t), "status");
   assert.equal(r.code, 1);
-  assert.match(r.err, /makete init/);
+  assert.match(r.err, /muza init/);
 });
 test("an unknown option is refused", async (t) => {
   assert.equal((await run(await project(t), "status", "--nope")).code, 1);
@@ -63,8 +63,8 @@ for (const [name, code, change] of [
   ["an external address", "external", (r) => put(r, "boards/home/mobile.html", page('<img data-mk="a" src="https://example.com/a.png">'))],
   ["an external font in a style", "external", (r) => put(r, "system/tokens.css", `${TOKENS}@import url("//example.com/font.css");`)],
   ["a file that is not there", "missing_ref", (r) => put(r, "boards/home/mobile.html", page('<img data-mk="a" src="a.png">'))],
-  ["a file outside .makete", "outside", (r) => { fs.writeFileSync(path.join(r, "secret.css"), ""); put(r, "boards/home/mobile.html", page('<i data-mk="a"></i>', '<link rel="stylesheet" href="../../../secret.css">')); }],
-  ["a link that leaves .makete", "outside", (r) => { fs.writeFileSync(path.join(r, "secret.html"), page('<i data-mk="a"></i>')); fs.rmSync(at(r, "boards/home/mobile.html")); fs.symlinkSync(path.join(r, "secret.html"), at(r, "boards/home/mobile.html")); }],
+  ["a file outside .muza", "outside", (r) => { fs.writeFileSync(path.join(r, "secret.css"), ""); put(r, "boards/home/mobile.html", page('<i data-mk="a"></i>', '<link rel="stylesheet" href="../../../secret.css">')); }],
+  ["a link that leaves .muza", "outside", (r) => { fs.writeFileSync(path.join(r, "secret.html"), page('<i data-mk="a"></i>')); fs.rmSync(at(r, "boards/home/mobile.html")); fs.symlinkSync(path.join(r, "secret.html"), at(r, "boards/home/mobile.html")); }],
   ["a repeated anchor", "repeated_anchor", (r) => put(r, "boards/home/mobile.html", page('<i data-mk="a"></i><i data-mk="a"></i>'))],
   ["a token that does not exist", "unknown_token", (r) => put(r, "boards/home/mobile.html", page('<i data-mk="a" style="color: var(--red)"></i>'))],
   ["an audit without what was found", "bad_audit", (r) => put(r, "boards/home/audit.json", { audits: [{ screen: "desktop", at: "2027-01-01T10:00:00Z", differences: [{ expected: "8px" }] }] })],

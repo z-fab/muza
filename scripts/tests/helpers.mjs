@@ -22,7 +22,7 @@ export function commit(repo) {
 }
 
 export function emptyRepo(t) {
-  const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "makete-")));
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "muza-")));
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   git(repo, "init", "-q", "-b", "main");
   git(repo, "config", "user.name", "Test");
@@ -31,7 +31,7 @@ export function emptyRepo(t) {
   return repo;
 }
 
-export const at = (repo, file) => path.join(repo, ".makete", file);
+export const at = (repo, file) => path.join(repo, ".muza", file);
 export const read = (repo, file) => fs.readFileSync(at(repo, file), "utf8");
 export const readJson = (repo, file) => JSON.parse(read(repo, file));
 export function put(repo, file, content) {

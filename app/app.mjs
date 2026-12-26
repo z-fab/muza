@@ -42,7 +42,7 @@ let opened = null; // The box on the canvas: { kind: "new", frame, anchor, at },
 let side = { kind: "", frame: "", item: -1 }; // The panel: "comments", "audit" or "notes", and the item chosen in it.
 let filter = "open";
 let search = "";
-let showDone = stored("makete-resolved") !== "no"; // The faded pins of what was resolved.
+let showDone = stored("muza-resolved") !== "no"; // The faded pins of what was resolved.
 let flyTo = ""; // The comment that waits for its screen to say where the element is.
 const drafts = new Map(); // What was typed and not sent yet, by box.
 const heights = new Map(); // By target: what each screen said, kept while it is out of the canvas.
@@ -103,7 +103,7 @@ addEventListener("message", (e) => {
   const said = e.data;
   if (!f || said === null || typeof said !== "object") return;
   const interacting = mode === "interact";
-  if (said.makete === "places" && Array.isArray(said.list)) {
+  if (said.muza === "places" && Array.isArray(said.list)) {
     const list = said.list.slice(0, 5000).filter((o) => Array.isArray(o) && typeof o[0] === "string" && (o.length === 5 || o.length === 9) && o.slice(1).every(Number.isFinite));
     const names = (l) => l && JSON.stringify(l.map((o) => o[0]));
     const before = spots.get(f.info.target);
@@ -115,17 +115,17 @@ addEventListener("message", (e) => {
     draw();
     const waiting = data.comments.find((c) => c.id === flyTo);
     if (waiting?.frame === f.info.id && waiting.board === board.id) toPin(waiting);
-  } else if (said.makete === "top" && typeof said.name === "string") {
+  } else if (said.muza === "top" && typeof said.name === "string") {
     top = { frame: f.info.id, x: said.x, y: said.y, name: said.name };
     answered();
     hover();
-  } else if (said.makete === "wheel" && interacting && [said.x, said.y, said.dx, said.dy].every(Number.isFinite)) {
+  } else if (said.muza === "wheel" && interacting && [said.x, said.y, said.dx, said.dy].every(Number.isFinite)) {
     const b = layout.boxes[f.info.id];
     wheel({ deltaX: said.dx, deltaY: said.dy, deltaMode: said.mode, shiftKey: said.shift, zoom: said.zoom }, cam.x + (b.x + said.x) * cam.z, cam.y + (b.y + said.y) * cam.z);
-  } else if (said.makete === "key" && interacting && typeof said.key === "string") {
+  } else if (said.muza === "key" && interacting && typeof said.key === "string") {
     if (said.key === " ") hold(said.down === true);
     else if (said.down) press(said.key);
-  } else if (said.makete === "size" && Number.isFinite(said.height)) {
+  } else if (said.muza === "size" && Number.isFinite(said.height)) {
     const height = Math.max(1, Math.min(20000, Math.ceil(said.height)));
     if (heights.get(f.info.target) === height) return;
     heights.set(f.info.target, height);
@@ -133,7 +133,7 @@ addEventListener("message", (e) => {
     labels();
     if (untouched) look(opening());
     else draw();
-  } else if (said.makete === "error" && !failure(f.info)) {
+  } else if (said.muza === "error" && !failure(f.info)) {
     failures.set(f.info.target, { src: f.src, text: T.scriptError(String(said.message).slice(0, 300)) });
     labels();
     sidebar();
@@ -468,7 +468,7 @@ function ask([x, y]) {
   const id = frameAt(p);
   const screen = id && frames.get(id).iframe?.contentWindow;
   if (!screen) return false;
-  screen.postMessage({ makete: "at", x: p.x - layout.boxes[id].x, y: p.y - layout.boxes[id].y }, "*");
+  screen.postMessage({ muza: "at", x: p.x - layout.boxes[id].x, y: p.y - layout.boxes[id].y }, "*");
   return true;
 }
 // A click waits for the answer about its own point, but not for a screen that does not answer.
@@ -548,7 +548,7 @@ const found = () => list(filtered(data.comments, filter, search), T, search, ope
 panel.addEventListener("input", (e) => {
   if (e.target.id === "show-done") {
     showDone = e.target.checked;
-    store("makete-resolved", showDone ? "" : "no");
+    store("muza-resolved", showDone ? "" : "no");
     labels();
     return draw();
   }
@@ -681,7 +681,7 @@ function tellScreens() {
   for (const f of frames.values()) {
     if (!f.iframe) continue;
     f.iframe.tabIndex = mode === "interact" ? 0 : -1;
-    f.iframe.contentWindow.postMessage({ makete: "state", live: mode === "interact", slow }, "*");
+    f.iframe.contentWindow.postMessage({ muza: "state", live: mode === "interact", slow }, "*");
   }
 }
 function repeat() {
@@ -1097,7 +1097,7 @@ new ResizeObserver(() => {
 function theme(name) {
   document.documentElement.dataset.theme = name;
   $("#toggle-theme").innerHTML = icon(name === "dark" ? "sun" : "moon");
-  store("makete-theme", name);
+  store("muza-theme", name);
 }
 function start() {
   document.documentElement.lang = data.lang === "pt" ? "pt-BR" : "en";
@@ -1134,5 +1134,5 @@ function start() {
     <h3>${T.view}</h3>${key(T.sidebar, "\\")}${key(T.theme, "T")}${key(T.dismiss, "Esc")}${key(T.keys, "?")}</section></div>`;
   setMode("move");
 }
-theme(stored("makete-theme") || (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light"));
+theme(stored("muza-theme") || (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light"));
 listen();

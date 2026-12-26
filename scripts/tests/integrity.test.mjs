@@ -12,7 +12,7 @@ import { serve } from "../lib/server.mjs";
 import { locked } from "../lib/store.mjs";
 import { at, json, page, project, put, read, readJson, run } from "./helpers.mjs";
 
-const rootOf = (repo) => path.join(repo, ".makete");
+const rootOf = (repo) => path.join(repo, ".muza");
 const shown = (repo, target) => seen(load(rootOf(repo)).items.find((i) => i.target === target));
 const codes = async (repo) => (await json(repo, "check")).data.errors.map((e) => e.code);
 async function alternative(t) {
@@ -24,7 +24,7 @@ async function alternative(t) {
   return repo;
 }
 
-test("a .makete that is a link to another project is refused by every command", async (t) => {
+test("a .muza that is a link to another project is refused by every command", async (t) => {
   const victim = await project(t);
   const repo = await project(t);
   fs.rmSync(rootOf(repo), { recursive: true });
@@ -32,7 +32,7 @@ test("a .makete that is a link to another project is refused by every command", 
   for (const command of [["status"], ["check"], ["approve", "home/desktop", "--user-said", "ok"]]) assert.notEqual((await run(repo, ...command)).code, 0, command[0]);
   assert.equal(fs.existsSync(at(victim, "approvals.json")), false);
 });
-test("a screen cannot use the records of .makete", async (t) => {
+test("a screen cannot use the records of .muza", async (t) => {
   const repo = await project(t);
   put(repo, "boards/home/mobile.html", page('<h1 data-mk="title">Hi</h1><img src="../../config.json">'));
   assert.ok((await codes(repo)).includes("outside"));
@@ -172,7 +172,7 @@ test("a very large file is an error, not a wait", async (t) => {
   put(repo, "boards/home/mobile.html", page('<h1 data-mk="title">Hi</h1><img src="big.png">'));
   assert.ok((await codes(repo)).includes("too_big"));
 });
-for (const place of [".makete", "."]) test(`a git configuration hidden in ${place} runs nothing`, async (t) => {
+for (const place of [".muza", "."]) test(`a git configuration hidden in ${place} runs nothing`, async (t) => {
   const outer = await alternative(t);
   // The project is a subfolder of the repository, so "." is not where the real .git is.
   const repo = path.join(outer, "app");

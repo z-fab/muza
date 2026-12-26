@@ -9,7 +9,7 @@ import { emptyRepo, json } from "./helpers.mjs";
 const PLUGIN = fileURLToPath(new URL("../../", import.meta.url));
 const copy = (t) => {
   const repo = emptyRepo(t);
-  fs.cpSync(path.join(PLUGIN, "example/.makete"), path.join(repo, ".makete"), { recursive: true, filter: (f) => path.basename(f) !== ".cache" });
+  fs.cpSync(path.join(PLUGIN, "example/.muza"), path.join(repo, ".muza"), { recursive: true, filter: (f) => path.basename(f) !== ".cache" });
   return repo;
 };
 
@@ -27,7 +27,7 @@ test("the example passes check, with something in each situation", async (t) => 
 });
 test("every screen of the example is served with what it uses", async (t) => {
   const repo = copy(t);
-  const server = await serve(path.join(repo, ".makete"));
+  const server = await serve(path.join(repo, ".muza"));
   t.after(() => server.close());
   const data = await (await fetch(`${server.url}project`)).json();
   const { origin } = new URL(server.url);
@@ -39,9 +39,9 @@ test("every screen of the example is served with what it uses", async (t) => {
 });
 test("the skill and the README only name commands and files that exist", async () => {
   const { COMMANDS } = await import("../lib/cli.mjs");
-  for (const file of ["README.md", "skills/makete/SKILL.md", "references/format.md"]) {
+  for (const file of ["README.md", "skills/muza/SKILL.md", "references/format.md"]) {
     const text = fs.readFileSync(path.join(PLUGIN, file), "utf8");
-    for (const [, name] of text.matchAll(/`makete ([a-z]+)/g)) assert.ok(COMMANDS[name], `${file}: ${name}`);
+    for (const [, name] of text.matchAll(/`muza ([a-z]+)/g)) assert.ok(COMMANDS[name], `${file}: ${name}`);
     for (const [, link] of text.matchAll(/(?:\]\(|src(?:set)?=")(?!https?:)([^)"#]+)/g)) assert.ok(fs.existsSync(path.resolve(PLUGIN, path.dirname(file), link)), `${file}: ${link}`);
   }
 });

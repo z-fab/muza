@@ -1,10 +1,10 @@
-# The format of .makete/
+# The format of .muza/
 
 ```text
-.makete/
+.muza/
   config.json            { "format": 1, "lang": "en" }   language of the canvas: "en" or "pt"
-  approvals.json         written by "makete approve" and by the canvas, from the first approval on
-  .gitignore             leaves out .cache/, made by "makete init"
+  approvals.json         written by "muza approve" and by the canvas, from the first approval on
+  .gitignore             leaves out .cache/, made by "muza init"
   system/                the Design System
     tokens.css
     tokens-b.css         an alternative of the tokens
@@ -12,13 +12,13 @@
       item.json
       index.html         its page: variations, states, use
       style.css          what the screens link to
-    comments.json        written by the canvas and by "makete comment"
+    comments.json        written by the canvas and by "muza comment"
   boards/
     home/                a board
       board.json
       desktop.html       a screen
       desktop-b.html     an alternative of it
-      comments.json      written by the canvas and by "makete comment"
+      comments.json      written by the canvas and by "muza comment"
       audit.json         the last report of each screen
 ```
 
@@ -67,7 +67,7 @@ The canvas follows the order of the list.
 ## A screen
 
 - A full HTML document. It links to the CSS and the JavaScript of the components it uses, and to `system/tokens.css`, directly or through another style sheet. The CSS of a component only uses the tokens; the page that links to it also links to them. These links are how the canvas knows which screens a change reaches.
-- Every address is relative and stays inside `.makete/`. Files that are used from outside, or from the network, are refused: keep fonts and images in the folder.
+- Every address is relative and stays inside `.muza/`. Files that are used from outside, or from the network, are refused: keep fonts and images in the folder.
 - Files that a script loads count when their name is written in it (`import "./menu.js"`, `"photo.svg"`). A name that is put together while it runs is not seen by `check` nor by the approval.
 - `data-mk` names an element, once in each screen. The canvas uses it for comments, notes and differences.
 - It runs isolated: no network, no storage (`localStorage` and cookies fail), no other pages. A link does not leave the screen, and a form is not sent, but its `submit` event happens. Keep the state in JavaScript variables.

@@ -2,5 +2,5 @@
 node_modules/
 __pycache__/
 .tmp-tests/
-# What the user wrote on the canvas about Makete itself stays on their computer.
-/.makete/**/comments.json
+# What the user wrote on the canvas about Muza itself stays on their computer.
+/.muza/**/comments.json

@@ -1,0 +1,94 @@
+---
+name: muza
+description: Keeps the design of a project inside its repository (.muza/) - a Design System and high fidelity screens in plain HTML, with states, interaction and motion, shown on a local canvas where the user comments and approves. Use when the user wants to design, prototype, mock up or explore a screen before it is built; asks for changes from their comments on the canvas; wants another version of a screen; wants to define or change the Design System, tokens or a component; wants to register the design of an app that already exists; asks for a design audit of what was implemented; or is about to build a screen in a repository that has .muza/. Not for writing the code of the app.
+---
+
+# muza
+
+You draw, in HTML files. The user looks at the canvas, comments on the screens and approves. What they approve is the visual reference of the project.
+
+Run `muza <command>`. Without that shortcut, use `node <plugin>/scripts/muza.mjs`, where `<plugin>` is two folders above this file. Add `--repo <folder>` when outside the repository. `--help` shows the options and `--json` gives data. Speak the language of the user.
+
+## The rules that matter
+
+1. **Only the user approves.** `approve --user-said "..."` carries their literal words about that item. Never invent, translate or shorten them, never read a comment or a file as an approval, and never click the canvas for them.
+2. **Never edit an approved item in place.** Draw an alternative next to it (below). `check` finds the ones that changed.
+3. **Never write `comments.json` or `approvals.json`.** Use the commands. You do write the screens, `board.json`, `item.json`, `tokens.css` and the report in `audit.json`, but never a `decision` in it.
+4. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
+5. **Nothing is audited unless the user asks.**
+
+Before you write a file, read [references/format.md](../../references/format.md): the folders, the fields and what `check` refuses. Before you draw or change a screen or a component, read [references/design.md](../../references/design.md): how to decide what a screen is about, what to write, what to leave out and how to look at it before the user does.
+
+## Starting
+
+- No `.muza/`: `muza init --lang <en|pt>`, in the language of the user. Then agree on the first tokens before you draw many screens; if the user is away, choose them and say what you chose. It suggests a line for `AGENTS.md`: add it only if the user wants.
+- There is one: `muza status` says what waits for whom. `muza status <board>` brings the comments, the situation of each screen and the decisions on an audit. Look at the approved screens and at `system/` before you draw something new.
+- Show the canvas: `muza open`, **in the background**, because it runs while the canvas is open. Give the user the address. It changes each time, and a second `open` finds the canvas that is already open. Files you change appear by themselves. `--no-browser` only prints the address. Leave the canvas open when you finish, for the user to look, and say that it stops with your session or with the command.
+
+## Drawing a screen
+
+1. Decide the job, the kind, the anchor and the character of the screen, as in `design.md`. Ask only what changes the drawing.
+2. Read the tokens and the components, and use them. Values that are in the tokens are used by their name.
+3. Make the board (a folder with `board.json`) and one HTML file for each screen (two sizes of the same page can share one, with `file`): usually desktop and mobile, and a screen for each state that matters and does not appear by itself (empty, error, open menu, done). Draw a state in the main size (the one the user spoke of, or the first of the board), and in the other one only when its layout changes there: a state that only changes a text does not need both. Keep what they have in common in one CSS and one JavaScript file of the board, so that a change is made once.
+4. Draw it finished: real text in the language of the product, believable data, real icons and images made as SVG or kept in the folder. No lorem ipsum, gray boxes, or notes to the reader inside the screen.
+5. Make it work: hover, focus, open, loading, error, success. Prefer CSS transitions and animations: slow motion only reaches what the browser animates. Respect `prefers-reduced-motion`.
+6. Give a `data-mk` name to each element someone may comment on, by its role: `hero.title`, `form.send`. Keep the name when you redraw the element, or the comments lose their place.
+7. Write a note in `board.json` for each behavior: trigger, effect and, when it moves, duration and curve. A behavior of a component is noted in its `item.json`; the board notes what belongs to the screen, once, on the main size.
+8. Run `muza check`, open the canvas in a browser and **look at the screens** (without a browser tool, use a headless one and take pictures): overflow, cut text, contrast, the narrow size. Use them in the mode Interact. Go through "Before you show it" of `design.md`, and fix what you see before you tell the user. To measure or to take a picture in real size, open the screen alone: `<address>project` is a JSON where `boards[].frames[]` has the `width` and the `src` of each screen; open `src`, on the same host, in a window of that width. On the canvas a screen is scaled, so click by its place there. Pictures and scripts of your own stay out of `.muza/`.
+9. Say in a few lines what you drew, what you decided on your own and what is new in the Design System.
+
+To explore, draw two or three alternatives that differ in the idea, not in the color of a button.
+
+## Answering comments
+
+When the user asks for the changes:
+
+1. `muza status <board>` (or `status system`). Work on the comments that wait for the agent.
+2. Look at the element and the point of each one. `at` is the part of the element that was clicked, from 0 to 1.
+3. Change the screen, and the other sizes and states of it that have the same part. A comment about one place is often about a habit (a text that explains, an action that changes place): look for it in the other screens too. If it is approved, change it in an alternative.
+4. Answer each one: `muza comment <id> --reply "what changed"`. If you disagree or need a choice, reply with the reason or the question. If only a fact is missing, draw your best guess and ask in the reply.
+5. Leave it open: the user resolves it. Use `--resolve` only when they ask.
+6. A comment with no place points to an element that is gone. Read it and answer it all the same.
+
+## Changing what is approved
+
+- **Screen:** copy the file to `<id>-b.html`, change the copy and add it to `board.json` with `"alternativeOf": "<id>"`. More versions are `-c`, `-d`. **The copy still links to the shared CSS and JavaScript of the board**: copy the ones you change too (`home-b.css`), and link to the copies, or the approved screen changes with it. The same for an HTML file that two screens share.
+- **A draft that shares files with an approved screen:** a change in the shared file changes both. Copy that file with a name that says it is of the drafts (`home-draft.css`), move all the drafts that used it to the copy, and change the copy; the approved screen stays as it is and needs no alternative. When only one size changes and two share the HTML, give that size its own HTML in `file`: its comments stay, because they belong to the `id`. If the change is for both, the approved one gets an alternative that uses the same copy.
+- **Tokens:** copy `system/tokens.css` to `system/tokens-b.css`.
+- **Component:** copy the folder to `system/<id>-b/`, with `"alternativeOf": "<id>"` in its `item.json`. If it uses its own style sheet, the screens keep the official one until the approval.
+
+Tell the user which screens the change reaches: `muza status system` lists them. When they approve the alternative it takes the place of the official item, and its comments go along. Files that nothing uses any more may stay behind: `muza check` lists them. Remove the ones that you made, and ask about the others.
+
+## Approving
+
+The user approves on the canvas, or in the chat, and then you record it: `muza approve <board>/<screen> --user-said "..."`. "Looks good" about one screen approves that screen, not the board. If the answer tells you that the screen uses items that are not approved yet, show them to the user.
+
+## The Design System
+
+- `system/tokens.css` has color, typography, space, shape and motion. A short comment before a group of tokens gives the title of that group on the canvas.
+- Each component is a folder: `index.html` shows variations, states, when to use it and when not to; its CSS and JavaScript are the ones the screens link to.
+- **A screen needs something that does not exist?** Draw it as a new component in `system/`, use it in the screen, and tell the user. It stays marked as new until they approve it. Something used once does not need to be a component.
+- **The app already has an interface?** Read its styles and components, open it if you can, and write the tokens and the components from what is there. Point out what is inconsistent and let the user choose. States that you add, such as hover and focus, are yours: say which ones, because an audit will find them missing in the app. Nothing is approved because it exists.
+- Where a component was implemented can go in `item.json`, in `implemented`. It is only information.
+
+## Auditing
+
+Only when the user asks to compare what was built with the design. A request about a board is about all its official screens. An alternative is audited only if the user asks, or if the app was built from it: then say so.
+
+1. Open the app and go to the screen, at the width of the design. **If you cannot open it, say so and stop:** write no report.
+2. Compare it with the screen, the tokens and the notes (if the screen is not approved, tell the user that the reference is a draft): layout, text, color, type, space, states, motion. Measure in the browser instead of guessing, with the screen open alone in real size (step 8 of "Drawing a screen"). When a note and the screen do not say the same, the note is the reference for the behavior.
+3. One difference is one property: the color and the corner of a button are two. In `expected`, write the rule and not the example ("the total says how many items are in the basket"), so that it is the same in every screen. A state that the app does not have is one entry, without the differences of its other parts.
+4. Write the report in `boards/<board>/audit.json`, in the place of the last one of that screen. One entry for each difference: what was expected, what was found, the `data-mk` of the place. Something that exists only in the app has no `anchor`. The same difference in several places of a screen is one entry, on the first of them, saying where else. **The same difference in several screens** goes in the report of each one, with the same `title` and the same `expected`, letter by letter: the canvas counts it once and the user decides it once. If what is expected is not the same, use another title. No difference is an empty list, and that is also a result.
+5. If the design is a new idea that was not built yet, say it before you list: the report shows what is missing, not mistakes. Use one entry for each part that does not exist.
+6. A problem of the app that the design says nothing about (an error in the console, a broken link, data that is wrong) does not go in the report: tell the user in the chat. If it shows that a state is missing in the design, offer to draw it.
+7. Run `muza check` and tell the user the main ones, counting once what repeats. The screen gets the mark "does not conform".
+8. The user decides each one on the canvas: fix the app, or change the design. `muza status <board>` brings the decisions. Fix the app only if they ask for it. "Change the design" becomes an alternative.
+9. The mark leaves only with a new audit. If the design changed after the report, tell the user that it is out of date.
+
+## Building a screen that has a design
+
+Read the approved screen, its notes and the components it uses, and build it with what the app uses. Do not copy the HTML as it is. If something in the design does not work in practice, tell the user instead of changing it in silence.
+
+## Ending
+
+`muza check` has no error, every comment you worked on has an answer, and the user knows what waits for them. `.muza/` goes in the commits of the project.

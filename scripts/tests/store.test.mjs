@@ -12,7 +12,7 @@ const actions = new URL("../lib/actions.mjs", import.meta.url).href;
 test("comments written by many processes at once are all kept", async (t) => {
   const repo = await project(t);
   const code = `import { addComment } from ${JSON.stringify(actions)};
-    for (let i = 0; i < 5; i++) addComment(${JSON.stringify(path.join(repo, ".makete"))}, { target: "home/desktop", anchor: "cta", at: [0, 0], text: process.argv[1] + i });`;
+    for (let i = 0; i < 5; i++) addComment(${JSON.stringify(path.join(repo, ".muza"))}, { target: "home/desktop", anchor: "cta", at: [0, 0], text: process.argv[1] + i });`;
   await Promise.all(Array.from({ length: 8 }, (_, n) => promisify(execFile)(process.execPath, ["--input-type=module", "-e", code, `p${n}-`])));
   const { comments } = readJson(repo, "boards/home/comments.json");
   assert.equal(new Set(comments.map((c) => c.text)).size, 40);
@@ -23,22 +23,22 @@ test("a lock left by a dead process does not stop anyone", async (t) => {
   const dead = spawnSync(process.execPath, ["-e", ""]).pid;
   fs.mkdirSync(at(repo, ".cache"), { recursive: true });
   fs.writeFileSync(at(repo, ".cache/write.lock"), JSON.stringify({ pid: dead, mark: "0123456789abcdef" }));
-  assert.equal(locked(path.join(repo, ".makete"), () => 7), 7);
+  assert.equal(locked(path.join(repo, ".muza"), () => 7), 7);
 });
 test("a lock in use is respected", async (t) => {
-  const root = path.join(await project(t), ".makete");
+  const root = path.join(await project(t), ".muza");
   locked(root, () => assert.throws(() => locked(root, () => 0, { wait: 50 }), /busy/i));
 });
 test("the lock is released when the work fails", async (t) => {
-  const root = path.join(await project(t), ".makete");
+  const root = path.join(await project(t), ".muza");
   assert.throws(() => locked(root, () => { throw new Error("x"); }), /x/);
   assert.equal(locked(root, () => 1, { wait: 50 }), 1);
 });
-test("nothing is written through a link that leaves .makete", async (t) => {
+test("nothing is written through a link that leaves .muza", async (t) => {
   const repo = await project(t);
   fs.mkdirSync(path.join(repo, "out"));
   fs.symlinkSync(path.join(repo, "out"), at(repo, "boards/link"));
-  assert.throws(() => writeFile(path.join(repo, ".makete"), at(repo, "boards/link/a.json"), "{}"), /outside/i);
+  assert.throws(() => writeFile(path.join(repo, ".muza"), at(repo, "boards/link/a.json"), "{}"), /outside/i);
   assert.deepEqual(fs.readdirSync(path.join(repo, "out")), []);
 });
 
@@ -46,7 +46,7 @@ test("comments are numbered inside what the canvas shows: a board, or one item o
   const { addComment } = await import(actions);
   const { load } = await import(new URL("../lib/project.mjs", import.meta.url).href);
   const repo = await project(t);
-  const root = path.join(repo, ".makete");
+  const root = path.join(repo, ".muza");
   for (const [id, more] of [["one", {}], ["two", {}], ["two-b", { alternativeOf: "two" }]]) {
     fs.mkdirSync(at(repo, `system/${id}`), { recursive: true });
     fs.writeFileSync(at(repo, `system/${id}/item.json`), JSON.stringify({ name: id, ...more }));

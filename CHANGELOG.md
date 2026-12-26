@@ -1,4 +1,10 @@
-# makete plugin changelog
+# muza plugin changelog
+
+## 0.2.0 - 2026-12-26
+
+- The plugin is now called Muza. It was Makete until 0.1.1. The skill, the command and the folder of the project have the new name: `muza` and `.muza/`.
+- `.makete/` is not read any more. In a project that has it, rename the folder to `.muza/`.
+- An icon: a star projector, the machine that draws the sky on the dome of a planetarium.
 
 ## 0.1.1 - 2026-12-26
 

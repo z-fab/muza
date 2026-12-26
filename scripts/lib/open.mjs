@@ -1,4 +1,4 @@
-// "makete open": one server for each project, found again through .makete/.cache/server.json.
+// "muza open": one server for each project, found again through .muza/.cache/server.json.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

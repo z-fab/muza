@@ -14,7 +14,7 @@ const firstTokens = (lang) => (TITLES[lang] || []).reduce((css, [en, own]) => cs
 
 export function init(folder, { lang = "en" } = {}) {
   if (!["en", "pt"].includes(lang)) fail("--lang is en or pt.");
-  const root = path.join(folder, ".makete");
+  const root = path.join(folder, ".muza");
   const there = fs.lstatSync(root, { throwIfNoEntry: false });
   if (there && !there.isDirectory()) fail(`${root} exists and is not a folder.`);
   fs.mkdirSync(root, { recursive: true });
@@ -59,7 +59,7 @@ export function changeComment(root, id, { reply, resolve, reopen, by = "agent" }
   if (reply !== undefined && (typeof reply !== "string" || !reply.trim())) fail("The reply is empty.");
   if (reply === undefined && !resolve && !reopen) fail("Say what to do with the comment: --reply, --resolve or --reopen.");
   return locked(root, () => {
-    const found = load(root).comments.find((c) => c.id === id) || fail(`There is no comment "${id}". See them with: makete status <board>`);
+    const found = load(root).comments.find((c) => c.id === id) || fail(`There is no comment "${id}". See them with: muza status <board>`);
     const file = commentsFile(root, found.board);
     const data = readJson(file);
     const comment = data.comments.find((c) => c.id === id);
@@ -90,7 +90,7 @@ function keepAside(root, target, file) {
   const files = fs.statSync(file).isDirectory() ? fs.readdirSync(file, { recursive: true }).map((f) => path.join(file, f)).filter((f) => fs.statSync(f).isFile()) : [file];
   if (files.every((f) => inGit(root, f))) return null;
   const dir = path.join(root, ".cache", "previous", `${now().replace(/[:.]/g, "-")}-${target.replace("/", "-")}`);
-  if (!inside(root, dir)) fail("Refusing to write outside .makete/: .makete/.cache is a link to another place.");
+  if (!inside(root, dir)) fail("Refusing to write outside .muza/: .muza/.cache is a link to another place.");
   fs.mkdirSync(dir, { recursive: true });
   fs.cpSync(file, path.join(dir, path.basename(file)), { recursive: true });
   const board = path.join(path.dirname(file), "board.json");
@@ -127,7 +127,7 @@ export function approve(root, target, { said, seen, page = false }) {
     const item = project.items.find((i) => i.target === target) || fail(`There is no "${target}". What there is: ${project.items.map((i) => i.target).join(", ")}.`);
     if (page && seen !== look(item)) fail(`${target} changed after the page showed it. Look at it again.`, { code: "stale" });
     const { official } = item;
-    if (item.alternativeOf && !official) fail(`${target} is an alternative of "${item.alternativeOf}", which has a problem. Run: makete check`);
+    if (item.alternativeOf && !official) fail(`${target} is an alternative of "${item.alternativeOf}", which has a problem. Run: muza check`);
     const { errors } = check(root, project);
     const blocking = errors.filter((e) => [target, item.board, "approvals"].includes(e.target) && !["changed_after_approval", "bad_audit"].includes(e.code));
     if (blocking.length) fail(`${target} cannot be approved yet:\n${blocking.map((e) => `  - ${e.message}`).join("\n")}`);
@@ -165,7 +165,7 @@ function replace(root, project, item, official) {
     const implemented = meta.implemented ?? official.meta.implemented;
     writeJson(root, path.join(item.dir, "item.json"), { ...meta, name: official.name, ...(implemented === undefined ? {} : { implemented }) });
     const old = path.join(root, ".cache", `old-${crypto.randomBytes(4).toString("hex")}`);
-    if (!inside(root, old)) fail("Refusing to write outside .makete/: .makete/.cache is a link to another place.");
+    if (!inside(root, old)) fail("Refusing to write outside .muza/: .muza/.cache is a link to another place.");
     fs.renameSync(official.dir, old);
     try {
       fs.renameSync(item.dir, official.dir);

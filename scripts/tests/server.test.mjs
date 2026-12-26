@@ -68,7 +68,7 @@ test("refuses another Host, a strange Origin and a method it does not know", asy
 test("never leaves the boards and the Design System", async (t) => {
   const { repo, files, get } = await start(t);
   fs.writeFileSync(path.join(repo, "secret.html"), "secret");
-  const away = fs.mkdtempSync(path.join(os.tmpdir(), "makete-away-"));
+  const away = fs.mkdtempSync(path.join(os.tmpdir(), "muza-away-"));
   t.after(() => fs.rmSync(away, { recursive: true, force: true }));
   fs.writeFileSync(path.join(away, "secret.html"), "secret");
   fs.symlinkSync(path.join(away, "secret.html"), at(repo, "boards/home/link.html"));
@@ -174,7 +174,7 @@ test("tells the page when a file changes, and not when only the cache does", asy
   assert.ok(count() > start0);
 });
 
-test("a broken .makete/ does not take the server down", async (t) => {
+test("a broken .muza/ does not take the server down", async (t) => {
   const { repo, canvas, state, get } = await start(t);
   put(repo, "config.json", "{");
   assert.equal((await state()).lang, "en");
@@ -188,7 +188,7 @@ test("a broken .makete/ does not take the server down", async (t) => {
 
 test("open starts the server, and a second open finds the same one", async (t) => {
   const repo = await project(t);
-  const cli = new URL("../makete.mjs", import.meta.url).pathname;
+  const cli = new URL("../muza.mjs", import.meta.url).pathname;
   const child = spawn(process.execPath, [cli, "open", "--no-browser", "--repo", repo]);
   t.after(() => child.kill());
   const line = await new Promise((resolve, reject) => {
@@ -259,7 +259,7 @@ test("a wrong comment is refused with the reason, and nothing is written", async
 test("the page and the command write at the same time and no comment is lost", async (t) => {
   const { repo, state, post } = await start(t);
   const { id } = (await post("comment", note)).data.comment;
-  const cli = new URL("../makete.mjs", import.meta.url).pathname;
+  const cli = new URL("../muza.mjs", import.meta.url).pathname;
   const answer = (n) => new Promise((resolve) => spawn(process.execPath, [cli, "comment", id, "--reply", `answer ${n}`, "--repo", repo]).on("exit", resolve));
   const all = await Promise.all([...Array(8).keys()].flatMap((n) => [answer(n), post("comment", { ...note, text: `note ${n}` }).then((r) => r.status)]));
   assert.deepEqual([...new Set(all)].sort(), [0, 200]);

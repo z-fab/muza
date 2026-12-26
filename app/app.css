@@ -5,7 +5,7 @@
  --pin:#f0558f;--warn:#f0a257;--warn-bg:#3a2a17;--ok:#52c088;--focus:#78a6ff;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 32px rgba(0,0,0,.55);color-scheme:dark}
 
 /* Text has four sizes: 11, 12, 13 and 15. Corners have three: 4, 6 and 10. A control is 28 tall.
-   Each part below is a component of plugins/makete/.makete/system, in the same order. */
+   Each part below is a component of plugins/muza/.muza/system, in the same order. */
 
 /* == base */
 *{box-sizing:border-box}

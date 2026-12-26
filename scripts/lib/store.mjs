@@ -1,20 +1,20 @@
-// Reading and writing inside .makete/: one lock, whole files, never outside the folder.
+// Reading and writing inside .muza/: one lock, whole files, never outside the folder.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-export class MaketeError extends Error {
+export class MuzaError extends Error {
   constructor(message, data = {}) {
     super(message);
     this.data = data;
   }
 }
-export const fail = (message, data) => { throw new MaketeError(message, data); };
+export const fail = (message, data) => { throw new MuzaError(message, data); };
 
 export function findRoot(start) {
   for (let dir = path.resolve(start); ; dir = path.dirname(dir)) {
-    const root = path.join(dir, ".makete");
-    if (fs.existsSync(path.join(root, "config.json"))) return fs.lstatSync(root).isSymbolicLink() ? fail(`${root} is a link to another place. Makete only works with a real folder.`) : root;
+    const root = path.join(dir, ".muza");
+    if (fs.existsSync(path.join(root, "config.json"))) return fs.lstatSync(root).isSymbolicLink() ? fail(`${root} is a link to another place. Muza only works with a real folder.`) : root;
     if (dir === path.dirname(dir)) return null;
   }
 }
@@ -45,7 +45,7 @@ export function inside(root, file) {
   const real = realPlace(file);
   return real !== null && within(fs.realpathSync(root), real);
 }
-const guard = (root, file) => inside(root, file) || fail(`Refusing to touch ${file}: it is outside .makete/.`);
+const guard = (root, file) => inside(root, file) || fail(`Refusing to touch ${file}: it is outside .muza/.`);
 
 export function writeFile(root, file, content, options = {}) {
   guard(root, file);
@@ -92,7 +92,7 @@ const alive = (pid) => {
 const holder = (lock) => {
   try {
     const { pid, mark } = JSON.parse(fs.readFileSync(lock, "utf8"));
-    // The mark becomes part of a path: only one that Makete wrote is good.
+    // The mark becomes part of a path: only one that Muza wrote is good.
     return Number.isInteger(pid) && pid > 0 && /^[0-9a-f]{16}$/.test(mark) ? { pid, mark } : null;
   } catch {
     return null;
@@ -129,7 +129,7 @@ export function locked(root, work, { wait = 5000 } = {}) {
           continue;
         }
       }
-      if (Date.now() > end) fail(`.makete/ is busy with another command. If nothing is running, delete ${lock} and the files next to it that start with write.lock.`);
+      if (Date.now() > end) fail(`.muza/ is busy with another command. If nothing is running, delete ${lock} and the files next to it that start with write.lock.`);
     }
   } finally {
     fs.rmSync(mine, { force: true });

@@ -1,7 +1,7 @@
 // Runs inside each screen, before its own scripts. It tells the canvas how tall the screen is, where its elements
 // are and what broke, and passes on the wheel and the shortcuts while the user interacts with the screen.
 (() => {
-  const say = (type, data) => parent.postMessage({ makete: type, ...data }, "*");
+  const say = (type, data) => parent.postMessage({ muza: type, ...data }, "*");
   const every = (type, run) => addEventListener(type, run, true);
   let live = window.name.includes("live");
   let slow = window.name.includes("slow");
@@ -103,8 +103,8 @@
 
   addEventListener("message", (e) => {
     if (e.source !== parent) return;
-    if (e.data?.makete === "at") return say("top", { x: e.data.x, y: e.data.y, name: top(e.data.x, e.data.y) });
-    if (e.data?.makete !== "state") return;
+    if (e.data?.muza === "at") return say("top", { x: e.data.x, y: e.data.y, name: top(e.data.x, e.data.y) });
+    if (e.data?.muza !== "state") return;
     live = e.data.live;
     if (slow === e.data.slow) return;
     slow = e.data.slow;

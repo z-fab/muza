@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { MaketeError } from "./store.mjs";
+import { MuzaError } from "./store.mjs";
 import { affects, load, seen, uses } from "./project.mjs";
 import { addComment, approve, changeComment, decide } from "./actions.mjs";
 import { BIGGEST } from "./scan.mjs";
@@ -181,7 +181,7 @@ export async function serve(root) {
     try {
       return answer(200, WRITES.get(asked)(root, data));
     } catch (error) {
-      if (!(error instanceof MaketeError)) throw error;
+      if (!(error instanceof MuzaError)) throw error;
       return answer(error.data.code === "stale" ? 409 : 400, { error: error.message, code: error.data.code });
     }
   }

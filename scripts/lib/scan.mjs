@@ -34,7 +34,7 @@ function scanHtml(source) {
   return { links: [...links, ...styles.flatMap(cssLinks)], anchors, css: styles.join("\n"), script: scripts.join("\n") };
 }
 
-// Follows a file and everything it uses. `files` are real files inside .makete/, the first one included.
+// Follows a file and everything it uses. `files` are real files inside .muza/, the first one included.
 export function scan(root, start) {
   const out = { files: [], anchors: [], css: "", script: "", problems: [] };
   const seen = new Set();
@@ -43,7 +43,7 @@ export function scan(root, start) {
     seen.add(file);
     const name = path.relative(root, file);
     const where = from ? path.relative(root, from) : name;
-    if (!inside(root, file)) return out.problems.push({ code: "outside", message: `${where} uses a file outside .makete/: ${name}.` });
+    if (!inside(root, file)) return out.problems.push({ code: "outside", message: `${where} uses a file outside .muza/: ${name}.` });
     const parts = name.split(path.sep);
     if (!["boards", "system"].includes(parts[0]) || parts.some((p) => p.startsWith("."))) return out.problems.push({ code: "outside", message: `${where} uses ${name}: a screen only sees what is in boards/ and system/.` });
     const stat = fs.statSync(file, { throwIfNoEntry: false });
@@ -79,7 +79,7 @@ export function scan(root, start) {
     }
     for (const link of links) {
       if (!link || /^(#|data:|blob:|about:)/i.test(link)) continue;
-      if (/^([a-z][a-z\d+.-]*:|\/\/)/i.test(link)) out.problems.push({ code: "external", message: `${name} uses an external address: ${link}. Keep the file in .makete/.` });
+      if (/^([a-z][a-z\d+.-]*:|\/\/)/i.test(link)) out.problems.push({ code: "external", message: `${name} uses an external address: ${link}. Keep the file in .muza/.` });
       else if (link.startsWith("/")) out.problems.push({ code: "outside", message: `${name} uses ${link}: write a path relative to the file.` });
       else {
         let clean = link.replace(/[?#].*$/, "");

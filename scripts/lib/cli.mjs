@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { MaketeError, fail, findRoot } from "./store.mjs";
+import { MuzaError, fail, findRoot } from "./store.mjs";
 import { affects, load } from "./project.mjs";
 import { check } from "./check.mjs";
 import { approve, changeComment, init } from "./actions.mjs";
@@ -10,15 +10,15 @@ import { open } from "./open.mjs";
 const text = { type: "string" };
 const flag = { type: "boolean" };
 export const COMMANDS = {
-  init: { usage: "[--lang en|pt]", about: "create .makete/ in this folder; what exists stays", options: { lang: text } },
+  init: { usage: "[--lang en|pt]", about: "create .muza/ in this folder; what exists stays", options: { lang: text } },
   open: { usage: "[--no-browser]", about: "show the canvas in the browser; keeps running, so start it in the background", options: { "no-browser": flag } },
   status: { usage: "[<board>|system]", about: "what waits for the user and for the agent; with a board, its open comments", args: "?", options: {} },
   comment: { usage: '<id> [--reply "…"] [--resolve | --reopen]', about: "answer a comment of the user", args: 1, options: { reply: text, resolve: flag, reopen: flag } },
   approve: { usage: '<board>/<screen> | system/<item> --user-said "…"', about: "record the approval of the user; an alternative takes the place of the official one", args: 1, options: { "user-said": text } },
-  check: { usage: "", about: "everything that is wrong in .makete/", options: {} },
+  check: { usage: "", about: "everything that is wrong in .muza/", options: {} },
 };
-const usage = (name) => `Usage: makete ${name} ${COMMANDS[name].usage}\n${COMMANDS[name].about}`;
-const help = () => ["makete <command> [--repo <folder>] [--json]", "", ...Object.entries(COMMANDS).map(([n, c]) => `${n.padEnd(8)} ${c.usage}\n         ${c.about}`)].join("\n");
+const usage = (name) => `Usage: muza ${name} ${COMMANDS[name].usage}\n${COMMANDS[name].about}`;
+const help = () => ["muza <command> [--repo <folder>] [--json]", "", ...Object.entries(COMMANDS).map(([n, c]) => `${n.padEnd(8)} ${c.usage}\n         ${c.about}`)].join("\n");
 
 const DECISION = { app: "fix the app", design: "change the design" };
 const MARK = { draft: "draft", approved: "approved", changed: "changed after the approval" };
@@ -48,14 +48,14 @@ function status(root, board) {
       out.push(`  ${b}: ${own.filter((c) => c.waitsFor === "agent").length} for the agent, ${own.filter((c) => c.waitsFor === "user").length} for the user`);
     }
   }
-  if (errors.length) out.push("", `${errors.length} error(s): run makete check`);
+  if (errors.length) out.push("", `${errors.length} error(s): run muza check`);
   return { data: { items, comments, errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
 }
 
 const RUN = {
   init: (folder, _, v) => {
     const r = init(folder, { lang: v.lang });
-    return { data: r, text: `${r.created.length ? `Created in ${r.root}: ${r.created.join(", ")}.` : `${r.root} was already there.`}\nTo help agents without this plugin, add to AGENTS.md: "The design of this project is in .makete/ (HTML files; approvals.json says what the user approved)."` };
+    return { data: r, text: `${r.created.length ? `Created in ${r.root}: ${r.created.join(", ")}.` : `${r.root} was already there.`}\nTo help agents without this plugin, add to AGENTS.md: "The design of this project is in .muza/ (HTML files; approvals.json says what the user approved)."` };
   },
   open: async (root, _, v) => {
     const r = await open(root, { browser: !v["no-browser"] });
@@ -99,12 +99,12 @@ export async function main(argv, { out = (s) => process.stdout.write(s), err = (
     if (wanted === "?" ? positionals.length > 1 : positionals.length !== wanted) fail(usage(name));
     const folder = path.resolve(values.repo || process.cwd());
     if (!fs.existsSync(folder)) fail(`The folder ${folder} does not exist.`);
-    const where = name === "init" ? folder : findRoot(folder) || fail("There is no .makete/ here. Create it with: makete init");
+    const where = name === "init" ? folder : findRoot(folder) || fail("There is no .muza/ here. Create it with: muza init");
     const result = await RUN[name](where, positionals, values);
     out(asJson ? `${JSON.stringify({ ok: !result.code, ...result.data }, null, 2)}\n` : `${result.text}\n`);
     return result.code || 0;
   } catch (error) {
-    const known = error instanceof MaketeError;
+    const known = error instanceof MuzaError;
     if (asJson) out(`${JSON.stringify({ ok: false, error: error.message }, null, 2)}\n`);
     else err(`${known ? error.message : error.stack}\n`);
     return known ? 1 : 2;

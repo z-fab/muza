@@ -1,10 +1,17 @@
-# Makete
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/mark-dark.svg">
+    <img src="assets/mark-light.svg" alt="Muza: a star projector, two spheres on a stand" width="140">
+  </picture>
+</p>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-0d5c6e)](LICENSE) ![Node.js 20+](https://img.shields.io/badge/node-20%2B-0d5c6e)
+# Muza
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-8F6A00)](LICENSE) ![Node.js 20+](https://img.shields.io/badge/node-20%2B-8F6A00)
 
 **The design file of your project, inside the repository. Your agent draws the screens; you look, comment and approve.**
 
-Makete is a plugin for Claude Code, Codex, Cursor and Antigravity. It keeps a Design System and high fidelity screens in a folder called `.makete/`. They are plain HTML, so they have real states, interaction and motion. You see them on a local canvas, with boards, zoom and pan.
+Muza is a plugin for Claude Code, Codex, Cursor and Antigravity. It keeps a Design System and high fidelity screens in a folder called `.muza/`. They are plain HTML, so they have real states, interaction and motion. You see them on a local canvas, with boards, zoom and pan.
 
 <p align="center">
   <picture>
@@ -15,7 +22,7 @@ Makete is a plugin for Claude Code, Codex, Cursor and Antigravity. It keeps a De
 
 You only talk to your agent, in your language:
 
-> *"Use Makete to draw the home page, desktop and mobile."*
+> *"Use Muza to draw the home page, desktop and mobile."*
 >
 > *"Make the changes I asked for on the canvas."*
 >
@@ -27,7 +34,7 @@ You only talk to your agent, in your language:
 
 - **You decide before the code exists.** A screen is cheap to change while it is a drawing.
 - **You comment on the screen itself.** Click a point, write, and a pin stays there. It follows the element when the agent redraws the screen.
-- **An approval means something.** It belongs to what you saw. If an approved screen changes, Makete says so, and a new idea comes as an alternative next to it.
+- **An approval means something.** It belongs to what you saw. If an approved screen changes, Muza says so, and a new idea comes as an alternative next to it.
 - **The Design System is part of it.** The screens use its tokens and components. Before you approve a change in it, you see which screens it reaches.
 - **The next agent knows how it should look.** The design stays in Git with the code, after the screen is built too.
 
@@ -38,22 +45,22 @@ You need Node.js 20 or later. There are no other dependencies.
 Claude Code:
 
 ```bash
-claude plugin marketplace add z-fab/makete
-claude plugin install makete@makete --scope user
+claude plugin marketplace add z-fab/muza
+claude plugin install muza@muza --scope user
 ```
 
 Codex:
 
 ```bash
-codex plugin marketplace add z-fab/makete
-codex plugin add makete@makete
+codex plugin marketplace add z-fab/muza
+codex plugin add muza@muza
 ```
 
-In Cursor and Antigravity, link the folder `skills/makete` to the skills folder of the agent.
+In Cursor and Antigravity, link the folder `skills/muza` to the skills folder of the agent.
 
 ## How it works
 
-1. You ask for a screen. The agent writes it in `.makete/`, with the tokens and components of the Design System.
+1. You ask for a screen. The agent writes it in `.muza/`, with the tokens and components of the Design System.
 2. You open the canvas and look. **Interact** lets you use the screen, play its animations again and see them in slow motion.
 3. You choose **Comment** and click where something should change. The canvas does not talk to the agent: go back to your session and ask for the changes.
 4. The agent redraws and answers each comment. The canvas updates by itself.
@@ -66,7 +73,7 @@ When you want to know if the app still looks like the design, ask for an audit. 
 [`example/`](example) has the design of a made-up ferry company:
 
 ```bash
-node scripts/makete.mjs open --repo example
+node scripts/muza.mjs open --repo example
 ```
 
 ## The canvas
@@ -92,8 +99,8 @@ It is served only to your computer, at an address with a key that changes each t
 
 ## Documentation
 
-- [The skill](skills/makete/SKILL.md): what the agent does.
-- [The format](references/format.md): the files of `.makete/`.
+- [The skill](skills/muza/SKILL.md): what the agent does.
+- [The format](references/format.md): the files of `.muza/`.
 - [Drawing well](references/design.md): what the agent follows when it draws. The Design System of your project comes first.
 - [Changelog](CHANGELOG.md)
 

@@ -1,8 +1,8 @@
-// The whole of .makete/ in memory: what exists, what is wrong and the situation of each item.
+// The whole of .muza/ in memory: what exists, what is wrong and the situation of each item.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { MaketeError, inside, readJson } from "./store.mjs";
+import { MuzaError, inside, readJson } from "./store.mjs";
 import { BIGGEST, changedTokens, hasAnchor, scan, tokenValues, usedTokens } from "./scan.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -23,7 +23,7 @@ export function load(root) {
   const json = (rel, fallback, target) => {
     const file = path.join(root, rel);
     if (!inside(root, file)) {
-      add("outside", target, `${rel} is a link to a place outside .makete/.`);
+      add("outside", target, `${rel} is a link to a place outside .muza/.`);
       return fallback;
     }
     try {
@@ -32,7 +32,7 @@ export function load(root) {
       if (isObject(data)) return data;
       add("bad_json", target, `${rel} must be a JSON object.`);
     } catch (error) {
-      if (!(error instanceof MaketeError)) throw error;
+      if (!(error instanceof MuzaError)) throw error;
       add("bad_json", target, error.message);
     }
     return fallback;
@@ -42,7 +42,7 @@ export function load(root) {
   const approvals = json("approvals.json", {}, "approvals");
   for (const [target, a] of Object.entries(approvals)) {
     if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page")) continue;
-    add("bad_approval", "approvals", `The approval of ${target} in approvals.json is not complete. Approvals are written by the canvas and by "makete approve", never by hand.`);
+    add("bad_approval", "approvals", `The approval of ${target} in approvals.json is not complete. Approvals are written by the canvas and by "muza approve", never by hand.`);
     delete approvals[target];
   }
   const items = [];
@@ -60,7 +60,7 @@ export function load(root) {
       const right = isObject(c) && [c.id, c.screen, c.text].every(isText) && typeof c.anchor === "string" && isPoint(c.at) && ["open", "resolved"].includes(c.status) && isDate(c.created)
         && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
       if (right) comments.push({ ...c, replies: c.replies || [], board, target: `${board}/${c.screen}` });
-      else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "makete comment", never by hand.`);
+      else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "muza comment", never by hand.`);
     });
   };
   const behavior = (list, target) => {
