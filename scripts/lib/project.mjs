@@ -14,8 +14,9 @@ const isDate = (v) => isText(v) && !Number.isNaN(Date.parse(v));
 const isPoint = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isFinite(n) && n >= 0 && n <= 1);
 // What the user did in the prototype before a comment: names of elements, never what was typed.
 export const MOST_STEPS = 20;
-export const isSteps = (v) => Array.isArray(v) && v.length <= MOST_STEPS && v.every((s) => isObject(s) && ["click", "fill"].includes(s.kind) && typeof s.name === "string" && s.name.length <= 200
-  && typeof s.label === "string" && s.label.length <= 60 && Number.isInteger(s.times) && s.times > 0);
+const isLine = (v, most) => typeof v === "string" && v.length <= most && !/[\p{Cc}\u2028\u2029]/u.test(v);
+export const isSteps = (v) => Array.isArray(v) && v.length <= MOST_STEPS && v.every((s) => isObject(s) && ["click", "fill"].includes(s.kind) && isLine(s.name, 200)
+  && isLine(s.label, 60) && Number.isInteger(s.times) && s.times > 0);
 const folders = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => !n.startsWith(".") && fs.statSync(path.join(dir, n), { throwIfNoEntry: false })?.isDirectory()).sort() : []);
 
 // The same name and the same expectation in two screens of a board is one difference, and one decision of the user.

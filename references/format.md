@@ -87,7 +87,7 @@ The canvas writes it. A comment made in the prototype also has `steps`: what the
 "steps": [{ "kind": "click", "name": "top.menu", "label": "Menu", "times": 1 }]
 ```
 
-`kind` is `click` or `fill`, `name` is the `data-mk` of the element, or of the one around it, and `label` is what is written on it. What the user typed is never recorded.
+`kind` is `click` or `fill`, `name` is the `data-mk` of the element, or of the one around it, and `label` is what is written on it. What the user typed is never recorded: once something is typed, a text that was not on the screen before is left out, and `label` is empty.
 
 ## An audit
 

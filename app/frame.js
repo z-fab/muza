@@ -124,14 +124,16 @@
 
   /* what the user did, to be written in a comment: names only, never what was typed */
   const FIELD = "input:not([type=button],[type=submit],[type=reset],[type=image],[type=checkbox],[type=radio],[type=range],[type=color]),textarea,select,[contenteditable]:not([contenteditable=false])";
-  const typed = new Map(); // By field, the words of its value.
   const tidy = (text) => (text || "").replace(/\s+/g, " ").trim();
   const nameOf = (e) => e.closest("[data-mk]")?.dataset.mk || "";
+  const textOf = (e, field) => tidy(e.getAttribute("aria-label")) || tidy(e.labels?.[0]?.textContent) || tidy(field ? e.getAttribute("placeholder") : e.textContent) || tidy(e.getAttribute("title"));
+  // A screen may show what was typed anywhere ("Book for Ana"), in another format or after the field is empty.
+  // So, from the first typing on, only a text that was already there is told; for the others, the data-mk is enough.
+  let before = null;
+  const remember = () => (before ||= new Set([...document.querySelectorAll(`a,button,summary,[role],[tabindex],[onclick],[data-mk],${FIELD}`)].map((e) => textOf(e, e.matches(FIELD)))));
   const labelOf = (e, field) => {
-    const own = tidy(e.getAttribute("aria-label")) || tidy(e.labels?.[0]?.textContent);
-    // A button may repeat what was typed ("Book for Ana"): then only its data-mk is told.
-    const text = own || tidy(field ? e.getAttribute("placeholder") : e.textContent) || tidy(e.getAttribute("title"));
-    return [...typed.values()].flat().some((t) => text.toLowerCase().includes(t)) ? "" : text.slice(0, 60);
+    const text = textOf(e, field);
+    return before && !before.has(text) ? "" : text.slice(0, 60);
   };
   const step = (kind, e) => say("step", { kind, name: nameOf(e).slice(0, 200), label: labelOf(e, kind === "fill") });
   const acts = (e) => {
@@ -144,10 +146,11 @@
     const what = acts(e.target);
     if (what) step("click", what);
   });
+  every("beforeinput", () => live && remember());
   every("input", (e) => {
     const field = live && e.isTrusted && e.target instanceof Element && e.target.closest(FIELD);
     if (!field) return;
-    if (!field.matches("select")) typed.set(field, tidy(field.value ?? field.textContent).toLowerCase().split(" ").filter((w) => w.length > 2));
+    remember();
     step("fill", field);
   });
 

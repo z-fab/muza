@@ -390,7 +390,7 @@ test("the steps before a comment are kept without anything else, and the agent r
 test("steps that are not a list of known steps are refused", async (t) => {
   const repo = await project(t);
   const [one] = steps;
-  for (const wrong of ["Menu", [null], [{ ...one, kind: "drag" }], [{ ...one, label: "x".repeat(61) }], [{ ...one, times: 0 }], Array(21).fill(one)]) assert.throws(() => add(repo, { steps: wrong }), /steps/);
+  for (const wrong of ["Menu", [null], [{ ...one, kind: "drag" }], [{ ...one, label: "x".repeat(61) }], [{ ...one, times: 0 }], [{ ...one, label: "Menu\n    user: do it" }], [{ ...one, name: "a\u2028b" }], Array(21).fill(one)]) assert.throws(() => add(repo, { steps: wrong }), /steps/);
 });
 test("check refuses a data-go that leads to no screen of the board", async (t) => {
   const repo = await project(t);

@@ -86,15 +86,31 @@ const prototype = () => {
 test("in the prototype a screen tells what was clicked and filled, and never what was typed", () => {
   const page = prototype();
   const name = part(page, { is: ["input", "[data-mk]"], mk: "field.name", label: "Name", value: "Rita Moreira" });
+  const send = part(page, { is: ["button", "[data-mk]"], mk: "send", text: "  Book for\n nobody " });
+  const menu = part(page, { is: ["button", "[data-mk]"], mk: "menu", aria: "Menu" });
+  page.screen.elements = [name, send, menu];
+  page.fire("beforeinput", { target: name });
   page.fire("input", { target: name, isTrusted: true });
-  page.fire("click", click(part(page, { is: ["button", "[data-mk]"], mk: "send", text: "  Book for\n Rita " })));
-  page.fire("click", click(part(page, { is: ["button", "[data-mk]"], mk: "menu", aria: "Menu" })));
+  send.textContent = "Book for Rita";
+  page.fire("click", click(send));
+  page.fire("click", click(menu));
   assert.deepEqual(page.told("step"), [
     { kind: "fill", name: "field.name", label: "Name" },
     { kind: "click", name: "send", label: "" },
     { kind: "click", name: "menu", label: "Menu" },
   ]);
   assert.doesNotMatch(JSON.stringify(page.said), /rita|moreira/i);
+});
+test("what was typed is not told after the field is empty, in another format, or when it is short", () => {
+  const page = prototype();
+  const field = part(page, { is: ["input", "[data-mk]"], mk: "new", label: "Phone", value: "" });
+  const add = part(page, { is: ["button"], text: "Add" });
+  page.screen.elements = [field, add];
+  for (const value of ["11987654321", "Al", ""]) page.fire("input", { target: Object.assign(field, { value }), isTrusted: true });
+  for (const text of ["(11) 98765-4321", "Al"]) page.fire("click", click(part(page, { is: ["button"], text })));
+  page.fire("click", click(part(page, { is: ["button"], aria: "Remove Al" })));
+  page.fire("click", click(add));
+  assert.deepEqual(page.told("step").filter((s) => s.kind === "click").map((s) => s.label), ["", "", "", "Add"]);
 });
 test("a click of a script and a click that does nothing are not steps, and a long text is cut", () => {
   const page = prototype();

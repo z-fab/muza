@@ -138,7 +138,8 @@ addEventListener("message", (e) => {
     else toast(T.deadLink);
   } else if (live && said.muza === "deadlink") toast(T.deadLink);
   else if (live && said.muza === "step" && mode === "use" && ["click", "fill"].includes(said.kind) && [said.name, said.label].every((v) => typeof v === "string")) {
-    proto.steps = withStep(proto.steps, { kind: said.kind, name: said.name.slice(0, 200), label: said.label.slice(0, 60) });
+    const line = (text, most) => text.replace(/[\p{Cc}\s]+/gu, " ").trim().slice(0, most);
+    proto.steps = withStep(proto.steps, { kind: said.kind, name: line(said.name, 200), label: line(said.label, 60) });
   } else if (said.muza === "size" && Number.isFinite(said.height)) {
     const height = Math.max(1, Math.min(20000, Math.ceil(said.height)));
     if (heights.get(f.info.target) === height) return;

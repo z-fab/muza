@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## 0.3.1 - 2026-12-26
+
+- What was typed in the prototype could be kept in the steps of a comment when the screen showed it again, after the field was empty or in another format. Now a text that appears after the typing is never kept.
+- The name of an element in the steps cannot have line breaks, so it cannot look like another line of `muza status`.
+
 ## 0.3.0 - 2026-12-26
 
 - A screen opens as a prototype, in the whole window and in its real size, with **Open** or `I`. It takes the place of the mode Interact.
