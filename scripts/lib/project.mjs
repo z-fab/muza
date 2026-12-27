@@ -20,6 +20,10 @@ export const isSteps = (v) => Array.isArray(v) && v.length <= MOST_STEPS && v.ev
   && isLine(s.label, 60) && Number.isInteger(s.times) && s.times > 0);
 const folders = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => !n.startsWith(".") && fs.statSync(path.join(dir, n), { throwIfNoEntry: false })?.isDirectory()).sort() : []);
 
+// A folder with no page, and with nothing that a board or a component has, only holds files for the others.
+const OWN = ["board.json", "item.json", "comments.json", "audit.json"];
+const isShared = (dir) => !fs.readdirSync(dir).some((f) => OWN.includes(f)) && !fs.readdirSync(dir, { recursive: true }).some((f) => /\.html?$/i.test(f));
+
 // The same name and the same expectation in two screens of a board is one difference, and one decision of the user.
 export const sameDifference = (a, b) => isText(a.title) && a.title === b.title && a.expected === b.expected;
 
@@ -47,7 +51,7 @@ export function load(root) {
   const config = json("config.json", {}, "config");
   const approvals = json("approvals.json", {}, "approvals");
   for (const [target, a] of Object.entries(approvals)) {
-    if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page")) continue;
+    if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page") && (a.shared === undefined || (isObject(a.shared) && Object.values(a.shared).every(isText)))) continue;
     add("bad_approval", "approvals", `The approval of ${target} in approvals.json is not complete. Approvals are written by the canvas and by "muza approve", never by hand.`);
     delete approvals[target];
   }
@@ -89,7 +93,7 @@ export function load(root) {
     const file = path.join(system, `${id}.css`);
     if (id === "tokens" || fs.existsSync(file)) item({ target: `system/${id}`, board: "system", id, name: "Tokens", kind: "tokens", file, dir: system, alternativeOf: id === "tokens" ? "" : "tokens" });
   }
-  const components = folders(system);
+  const components = folders(system).filter((id) => !isShared(path.join(system, id)));
   for (const id of components) {
     const target = `system/${id}`;
     const dir = path.join(system, id);
@@ -111,6 +115,7 @@ export function load(root) {
   // Boards
   for (const id of folders(path.join(root, "boards"))) {
     const dir = path.join(root, "boards", id);
+    if (isShared(dir)) continue;
     if (!ID.test(id) || id === "system") {
       add("bad_board", id, `"${id}" cannot be the name of a board: use lowercase letters, numbers and hyphens ("system" is taken).`);
       continue;
@@ -118,7 +123,7 @@ export function load(root) {
     const before = problems.length;
     const meta = json(`boards/${id}/board.json`, null, id);
     if (!meta) {
-      if (problems.length === before) add("bad_board", id, `boards/${id}/board.json does not exist.`);
+      if (problems.length === before) add("bad_board", id, `boards/${id}/board.json does not exist. Only a folder with no HTML can do without it.`);
       boards.push({ id, name: id, dir, broken: true });
       continue;
     }
@@ -196,7 +201,14 @@ export function load(root) {
 
   for (const i of items) {
     i.hash = fingerprint(i);
-    i.situation = !approvals[i.target] ? "draft" : approvals[i.target].hash === i.hash ? "approved" : "changed";
+    i.shared = sharedOf(i);
+  }
+  followRenamed({ root, items, approvals });
+  for (const i of items) {
+    const a = approvals[i.target];
+    // An approval from before 0.8.0 does not say which shared files there were.
+    i.sharedChanged = !a?.shared ? [] : [...new Set([...Object.keys(a.shared), ...Object.keys(i.shared)])].filter((f) => a.shared[f] !== i.shared[f]);
+    i.situation = !a ? "draft" : a.hash === i.hash && !i.sharedChanged.length ? "approved" : "changed";
   }
   for (const i of items) i.official = i.alternativeOf ? items.find((o) => o.board === i.board && o.kind === i.kind && o.id === i.alternativeOf && !o.alternativeOf) || null : null;
   // The number a person sees. The canvas shows the Design System one item at a time, with its alternatives.
@@ -217,14 +229,36 @@ export function load(root) {
   return { root, config, approvals, choices, boards, proposals, groups, archived, items, comments, problems };
 }
 
-// What the approval covers: the files of the item in its own folder and how it is shown. The Design System a
-// screen uses is approved apart. Where a component was implemented is only information.
+// The files of boards/ that an item uses outside its own folder. They are part of what was approved.
+const isOwn = (i, f) => path.dirname(f) === i.dir || f.startsWith(i.dir + path.sep);
+const textOf = (f) => fs.readFileSync(f).toString("latin1").replace(/\r\n/g, "\n");
+function sharedOf(i) {
+  const files = i.kind === "tokens" ? [] : i.scan.files.filter((f) => f.startsWith(path.join(i.root, "boards") + path.sep) && !isOwn(i, f));
+  return Object.fromEntries(files.sort().map((f) => [path.relative(i.root, f).split(path.sep).join("/"), crypto.createHash("sha256").update(textOf(f)).digest("hex").slice(0, 16)]));
+}
+// A folder with another name and the same drawing is still what the user approved. In doubt it is a draft.
+function followRenamed({ root, items, approvals }) {
+  const [top, last] = [(t) => t.split("/")[0], (t) => t.split("/")[1]];
+  const gone = Object.keys(approvals).filter((t) => t.includes("/") && !items.some((i) => i.target === t)
+    && !fs.existsSync(top(t) === "system" ? path.join(root, "system", last(t)) : path.join(root, "boards", top(t))));
+  const fits = (t, i) => approvals[t].hash === i.hash && (i.kind === "screen" ? top(t) !== "system" && last(t) === i.id : top(t) === "system");
+  const fresh = items.filter((i) => !approvals[i.target] && !i.alternativeOf && i.kind !== "tokens" && i.scan.files.length);
+  const pairs = gone.flatMap((t) => fresh.filter((i) => fits(t, i)).map((i) => [t, i]));
+  for (const [t, i] of pairs) {
+    if (pairs.filter(([a, b]) => a === t || b === i).length > 1) continue;
+    approvals[i.target] = approvals[t];
+    delete approvals[t];
+  }
+}
+
+// What the approval covers: the files of the item in its own folder and how it is shown, and the shared ones
+// above. The Design System a screen uses is approved apart. Where a component was implemented is only information.
 function fingerprint(i) {
   const hash = crypto.createHash("sha256");
   const files = i.kind === "component" ? fs.readdirSync(i.dir, { recursive: true }).map((f) => path.join(i.dir, f)).filter((f) => !path.relative(i.dir, f).split(path.sep).some((n) => n.startsWith(".")) && inside(i.root, f) && path.basename(f) !== "item.json" && fs.statSync(f, { throwIfNoEntry: false })?.isFile() && fs.statSync(f).size <= BIGGEST)
-    : i.scan.files.filter((f) => i.kind === "tokens" ? f === i.file : path.dirname(f) === i.dir || f.startsWith(i.dir + path.sep));
+    : i.scan.files.filter((f) => i.kind === "tokens" ? f === i.file : isOwn(i, f));
   for (const f of files.sort()) {
-    const text = fs.readFileSync(f).toString("latin1").replace(/\r\n/g, "\n");
+    const text = textOf(f);
     // The main file has the same name before and after an alternative takes its place.
     hash.update(`${f === i.file ? "main" : path.relative(i.dir, f).split(path.sep).join("/")}\0${text.length}\0${text}\0`);
   }

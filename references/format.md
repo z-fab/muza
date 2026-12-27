@@ -48,7 +48,9 @@ Changing `groups` or `archive` moves no folder, so comments and approvals are no
 
 ## Names
 
-Names of boards, screens and components have lowercase letters, numbers and hyphens. `system` is not a name for a board. Shared files, such as `system/base.css`, can be anywhere inside `boards/` and `system/`.
+Names of boards, screens and components have lowercase letters, numbers and hyphens. `system` is not a name for a board. Shared files, such as `system/base.css`, can be anywhere inside `boards/` and `system/`, also in a folder of their own, such as `system/fonts/` or `boards/shared/`. A folder is shared when it has no HTML at any level and no `board.json`, `item.json`, `comments.json` or `audit.json`: it is not a board nor a component, does not appear on the canvas and can have any name.
+
+A board or a component whose folder gets another name keeps its approvals while its content is the same. Change the name first and the drawing later, or it goes back to draft. The groups, the archive and the proposals that say the old name have to be changed by you: `check` points them out.
 
 ## A board
 
@@ -180,7 +182,7 @@ One entry for each screen. `expected` and `found` are needed in each difference;
 
 The records are plain files in Git: who can write in the repository can write an approval, as with any other file. Review `approvals.json` in a change that comes from outside.
 
-The approval of a screen covers its own files and how it is shown in `board.json`, not its name. The Design System it uses is approved apart.
+The approval of a screen covers its own files, the files of `boards/` that it uses outside its folder, and how it is shown in `board.json`, not its name. When one of those shared files changes, every approved screen that uses it counts as changed. An approval from before 0.8.0 covers only the files of the folder, until the next approval. The Design System it uses is approved apart.
 
 ## What check refuses
 

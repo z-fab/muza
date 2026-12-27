@@ -44,7 +44,7 @@ For a new screen, think of three structures that differ in what comes first and 
 - One filled button for the main action of a screen or, in a list or a canvas, of each item. The others are quiet. A button keeps its look: selecting its item does not change it.
 - One alignment for each section, and edges that really meet. Controls side by side have the same height.
 - The main content appears without scrolling at 1280 × 720. On a phone, recompose instead of shrinking: order, not only width.
-- Use the width there is before you cut a text. Lines to read have 60 to 75 characters.
+- Use the width there is before you cut a text. Lines to read have 60 to 75 characters: put that limit on the text, not on the `body`, or the whole screen stops growing in a wide window.
 
 ## Type, color and shape
 
@@ -55,6 +55,7 @@ For a new screen, think of three structures that differ in what comes first and 
 - Few radii, by size of the object; the inner one is smaller than the outer one. A shadow means that something floats.
 - Numbers that change or line up use tabular figures. The mono font is for code, commands and identifiers.
 - A dark theme is drawn, not inverted: surfaces get lighter as they come closer, and colors lose some strength.
+- In an SVG, a CSS rule wins over an attribute: with `svg { fill: none }`, `fill="red"` on the `svg` does nothing. Give the color in CSS, or limit the rule to the icons.
 - Everything here is a token as soon as it appears twice.
 
 ## States and movement

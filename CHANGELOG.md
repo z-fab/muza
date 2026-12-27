@@ -1,5 +1,11 @@
 # muza plugin changelog
 
+## 0.8.0 - 2026-12-27
+
+- Files that several screens or components use, such as fonts and scripts, can have a folder of their own in `boards/` or `system/`. A folder with no HTML and no `board.json` or `item.json` is taken as shared.
+- The approval of a screen also covers the files of `boards/` that it uses outside its folder. When one changes, the screen counts as changed after the approval, and `muza check` says which file it was. The approvals that exist still hold, and get this when the screen is approved again.
+- A board or a component whose folder gets another name keeps its approvals while its content is the same.
+
 ## 0.7.0 - 2026-12-27
 
 - **Proposals**: a section of the canvas for what is still to be decided. The options stay side by side and the user chooses one. New ideas come as rounds of the same proposal, and what was decided stays there, only for reading, until it is reopened.

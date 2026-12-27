@@ -20,7 +20,7 @@ export function check(root, project = load(root)) {
   const add = (level, code, target, message) => problems.push({ level, code, target, message });
 
   for (const i of items) {
-    if (i.situation === "changed") add("error", "changed_after_approval", i.target, `${i.target} changed after it was approved. Put the approved version back and make the change in an alternative, or ask the user to approve it again.`);
+    if (i.situation === "changed") add("error", "changed_after_approval", i.target, `${i.target} changed after it was approved${i.sharedChanged.length ? `: it uses ${i.sharedChanged.join(", ")}, which changed` : ""}. Put the approved version back and make the change in an alternative, or ask the user to approve it again.`);
     if (i.kind === "tokens" || !i.scan.files.length) continue;
     const { anchors } = i.scan;
     for (const a of new Set(anchors.filter((x, n) => anchors.indexOf(x) !== n))) add("error", "repeated_anchor", i.target, `${i.target} has data-mk="${a}" more than once.`);

@@ -242,8 +242,8 @@ function approveOne(root, project, item, { said, page }) {
   const { [target]: _, ...approvals } = project.approvals;
   // What was compared is what is recorded, also when an editor writes in the same moment.
   const after = official ? load(root) : project;
-  const { hash } = after.items.find((i) => i.target === final);
-  writeJson(root, path.join(root, "approvals.json"), { ...approvals, [final]: { hash, at: now(), ...(page ? { by: "page" } : { said: said.trim() }) } });
+  const { hash, shared } = after.items.find((i) => i.target === final);
+  writeJson(root, path.join(root, "approvals.json"), { ...approvals, [final]: { hash, ...(Object.keys(shared).length ? { shared } : {}), at: now(), ...(page ? { by: "page" } : { said: said.trim() }) } });
   const news = item.kind === "screen" ? uses(project, item).filter((c) => project.items.find((i) => i.target === c).situation !== "approved") : [];
   return { target: final, replaced: official ? target : null, kept, notApprovedYet: news, unused: official ? unused(after).filter((f) => !before.has(f)) : [] };
 }
