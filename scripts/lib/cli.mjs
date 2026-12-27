@@ -15,7 +15,7 @@ const many = { type: "string", multiple: true };
 export const COMMANDS = {
   init: { usage: "[--lang en|pt]", about: "create .muza/ in this folder; what exists stays", options: { lang: text } },
   open: { usage: "[--no-browser]", about: "show the canvas in the browser; keeps running, so start it in the background", options: { "no-browser": flag } },
-  shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--element <name>] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { click: many, hover: text, focus: text, element: text, out: text } },
+  shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--element <name>] [--out <folder>] | <address of the app> [--width <pixels>] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { width: text, click: many, hover: text, focus: text, element: text, out: text } },
   status: { usage: "[<board>|system]", about: "what waits for the user and for the agent; with a board, its open comments", args: "?", options: {} },
   comment: { usage: '<id> [--reply "…"] [--resolve | --reopen] | <board>/<screen> --ask "…" [--on <name>]', about: "answer a comment, or ask the user something on a screen; the name is a data-mk", args: 1, options: { ask: text, on: text, reply: text, resolve: flag, reopen: flag } },
   approve: { usage: '<board>/<screen> | system/<item> | <proposal>/<letter> --user-said "…"', about: "record the approval of the user, or the option they chose in a proposal: trip/A is of the last round, trip/1A of the first", args: 1, options: { "user-said": text } },
@@ -71,7 +71,8 @@ const approved = (r) => [`${r.target} is approved.`, r.replaced && `${r.replaced
 const RUN = {
   init: (folder, _, v) => {
     const r = init(folder, { lang: v.lang });
-    return { data: r, text: `${r.created.length ? `Created in ${r.root}: ${r.created.join(", ")}.` : `${r.root} was already there.`}\nTo help agents without this plugin, add to AGENTS.md: "The design of this project is in .muza/ (HTML files; approvals.json says what the user approved)."` };
+    const app = r.interface && `\nThis project already has an interface${r.interface.libraries.length ? ` (${r.interface.libraries.join(", ")})` : ""}${r.interface.folders.length ? `, in ${r.interface.folders.join(", ")}` : ""}. So system/tokens.css is empty: fill it with the values of the app, as in references/existing-app.md of the plugin.`;
+    return { data: r, text: `${r.created.length ? `Created in ${r.root}: ${r.created.join(", ")}.` : `${r.root} was already there.`}${app || ""}\nTo help agents without this plugin, add to AGENTS.md: "The design of this project is in .muza/ (HTML files; approvals.json says what the user approved)."` };
   },
   open: async (root, _, v) => {
     const r = await open(root, { browser: !v["no-browser"] });

@@ -1,5 +1,11 @@
 # muza plugin changelog
 
+## 0.9.0 - 2026-12-27
+
+- Muza can start from an app that exists. `muza init` says when the project already has an interface and where it is, and leaves the tokens empty for the values of the app, instead of invented ones.
+- `muza shot http://localhost:3000/orders --width 390` takes a picture of a page of the app, in the same window that a screen of that width has. It waits for what arrives late, and says when the address does not answer, answers with an error or goes to another page, such as the login.
+- The skill has a guide for this: agree on the main screens, rebuild them as the app is today, compare the pictures, and leave each improvement for a proposal. An audit comes later, when an approved improvement leaves the app behind.
+
 ## 0.8.1 - 2026-12-27
 
 - The approval of a screen or a component also covers the files of `system/` that belong to no component and are not the tokens, such as a font or a loose style sheet. The approvals that exist still hold, and get this at the next approval.

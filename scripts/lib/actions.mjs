@@ -7,6 +7,7 @@ import { fail, inside, locked, readJson, remove, writeFile, writeJson } from "./
 import { isSteps, load, sameDifference, seen as look, uses } from "./project.mjs";
 import { hasAnchor, namesByScript, tokenValues } from "./scan.mjs";
 import { check, unused } from "./check.mjs";
+import { findInterface } from "./interface.mjs";
 import { listedIn, nameOf, optionNamed, placeOf } from "./proposals.mjs";
 
 const TOKENS = new URL("../../assets/tokens.css", import.meta.url);
@@ -21,11 +22,13 @@ export function init(folder, { lang = "en" } = {}) {
   if (there && !there.isDirectory()) fail(`${root} exists and is not a folder.`);
   fs.mkdirSync(root, { recursive: true });
   const created = [];
+  // The tokens of a project that has an interface come from it: invented ones would be in the way.
+  const found = findInterface(folder);
   locked(root, () => {
     for (const [name, content] of [
       ["config.json", `${JSON.stringify({ format: 1, lang }, null, 2)}\n`],
       [".gitignore", ".cache/\n"],
-      ["system/tokens.css", firstTokens(lang)],
+      ["system/tokens.css", found ? ":root {\n}\n" : firstTokens(lang)],
     ]) {
       if (fs.lstatSync(path.join(root, name), { throwIfNoEntry: false })) continue;
       writeFile(root, path.join(root, name), content);
@@ -33,7 +36,7 @@ export function init(folder, { lang = "en" } = {}) {
     }
     fs.mkdirSync(path.join(root, "boards"), { recursive: true });
   });
-  return { root, created };
+  return { root, created, interface: created.includes("system/tokens.css") ? found : null };
 }
 
 const commentsFile = (root, board) => path.join(root, ...(board === "system" ? ["system"] : ["boards", board]), "comments.json");

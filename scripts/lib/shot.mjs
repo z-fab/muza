@@ -4,13 +4,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { findBrowser, launch, PROFILE } from "./browser.mjs";
-import { serve } from "./server.mjs";
+import { firstHeight, serve } from "./server.mjs";
 import { fail, inside } from "./store.mjs";
 
 const TALLEST = 16000; // The browser does not draw a picture much taller than this.
 const AT_ONCE = 3;
 const PATIENCE = 30000;
 const HOUR = 3600000;
+const QUIET = 500; // An app is ready when it asks for nothing during this time,
+const BUSY = 10000; // or after this one, if it never stops asking.
 
 export const shotsFolder = () => path.join(os.tmpdir(), `muza-shots${process.getuid ? `-${process.getuid()}` : ""}`);
 // The agent deletes each picture after looking at it. This takes away the ones it forgot.
@@ -88,7 +90,15 @@ async function take(browser, frame, { url, files, asks, name }) {
   if (!frame.src) return { target: frame.target, file: null, problems: [frame.problems[0] || "Its file does not exist."] };
   let opened;
   const loaded = new Promise((resolve) => { opened = resolve; });
+  // What an app asks for after it opens, and what its address answered.
+  const asked = new Set();
+  let last = Date.now();
+  let answer = null;
   const page = await browser.page((method, p) => {
+    if (method === "Network.requestWillBeSent" && p.type !== "EventSource") asked.add(p.requestId);
+    else if (["Network.loadingFinished", "Network.loadingFailed"].includes(method)) asked.delete(p.requestId);
+    if (method.startsWith("Network.")) last = Date.now();
+    if (method === "Network.responseReceived" && p.type === "Document" && !answer) answer = p.response.status;
     if (method === "Page.loadEventFired") opened();
     else if (method === "Runtime.exceptionThrown") add(`Error in a script: ${clean(p.exceptionDetails.exception?.description || p.exceptionDetails.text)}`);
     else if (method === "Runtime.consoleAPICalled" && p.type === "error") add(`Error in the console: ${clean(p.args.map((a) => a.value ?? a.description ?? "").join(" "))}`);
@@ -121,8 +131,17 @@ async function take(browser, frame, { url, files, asks, name }) {
     for (const domain of ["Page", "Runtime", "Log"]) await page.send(`${domain}.enable`);
     await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await size(height);
-    await page.send("Page.navigate", { url: new URL(frame.src, url).href });
+    if (frame.app) await page.send("Network.enable");
+    const { errorText } = await page.send("Page.navigate", { url: new URL(frame.src, url).href });
+    if (frame.app && errorText) throw Object.assign(new Error(`The address did not answer (${errorText}). Is the app open?`), { known: true });
     await loaded;
+    if (frame.app) {
+      const until = Date.now() + BUSY;
+      while (Date.now() < until && (asked.size || Date.now() - last < QUIET)) await new Promise((r) => setTimeout(r, 100));
+      if (answer >= 400) add(`The address answered with the error ${answer}.`);
+      const [from, to] = [new URL(frame.src), new URL(await run("location.href"))];
+      if (from.origin + from.pathname.replace(/\/$/, "") !== to.origin + to.pathname.replace(/\/$/, "")) add(`The app went to ${to.origin === from.origin ? to.pathname : to.origin + to.pathname}: this is the picture of that page. If it is a login, use a browser where the user is in.`);
+    }
     await run(SETTLED);
     await grow();
     for (const mk of asks.click) {
@@ -160,15 +179,25 @@ async function take(browser, frame, { url, files, asks, name }) {
   }
 }
 
-export async function shot(root, target, { click = [], hover, focus, element, out } = {}) {
+// The page of the app, in the window that a screen of the same width has on the canvas.
+function appFrame(target, width = "1280", states) {
+  if (states) fail("--click, --hover, --focus and --element use the names of a screen (data-mk), which the app does not have. To see a state of the app, use a browser.");
+  if (!URL.canParse(target)) fail(`${target} is not an address.`);
+  if (!/^[1-9]\d{1,3}$/.test(width)) fail("--width is a number of pixels, from 10 to 9999.");
+  return { target, src: new URL(target).href, kind: "screen", app: true, width: Number(width), view: firstHeight(Number(width)) };
+}
+
+export async function shot(root, target, { click = [], hover, focus, element, out, width } = {}) {
   sweep();
+  const app = /^https?:\/\//i.test(target) ? appFrame(target, width, click.length || hover || focus || element) : null;
+  if (!app && width !== undefined) fail("--width is for the address of an app: a screen has its own width.");
   const folder = out ? path.resolve(out) : path.join(shotsFolder(), crypto.createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 12));
   if (out && inside(root, folder)) fail("Keep the pictures out of .muza/: choose another folder.");
-  const server = await serve(root);
+  const server = app ? null : await serve(root);
   let browser;
   try {
-    const data = await (await fetch(`${server.url}project`)).json();
-    const frames = wanted(data, target);
+    const data = app ? { files: "" } : await (await fetch(`${server.url}project`)).json();
+    const frames = app ? [app] : wanted(data, target);
     browser = await launch(findBrowser());
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     const state = [...click.map((n) => `click-${n}`), hover && `hover-${hover}`, focus && `focus-${focus}`, element].filter(Boolean);
@@ -177,15 +206,15 @@ export async function shot(root, target, { click = [], hover, focus, element, ou
     const queue = frames.entries();
     const work = async () => {
       for (const [i, frame] of queue) {
-        const name = path.join(folder, `${slug([frame.target, ...state].join("--"))}.png`);
+        const name = path.join(folder, `${slug([frame.target, ...(app ? [frame.width] : []), ...state].join("--"))}.png`);
         const late = new Promise((resolve) => { setTimeout(resolve, PATIENCE, { target: frame.target, file: null, problems: [`No picture: it took more than ${PATIENCE / 1000} seconds.`] }).unref(); });
-        shots[i] = await Promise.race([take(browser, frame, { url: server.url, files: data.files, asks: { click, hover, focus, element }, name }), late]);
+        shots[i] = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element }, name }), late]);
       }
     };
     await Promise.all(Array.from({ length: Math.min(AT_ONCE, frames.length) }, work));
     return { folder, kept: Boolean(out), shots };
   } finally {
     await browser?.close();
-    await server.close();
+    await server?.close();
   }
 }

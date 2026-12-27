@@ -83,7 +83,7 @@ function screenFile(root, asked) {
   }
 }
 
-const firstHeight = (width) => (width < 600 ? 844 : width < 1000 ? 1024 : 800);
+export const firstHeight = (width) => (width < 600 ? 844 : width < 1000 ? 1024 : 800);
 function version(files) {
   const hash = crypto.createHash("sha256");
   for (const f of files) hash.update(`${f}\0`).update(fs.readFileSync(f)).update("\0");

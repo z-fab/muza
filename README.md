@@ -67,6 +67,8 @@ In Cursor and Antigravity, link the folder `skills/muza` to the skills folder of
 4. The agent redraws, looks at the result with `muza shot` and answers each comment. The canvas updates by itself.
 5. You approve. That screen is now the reference of the project.
 
+**The project already has an interface?** The agent proposes the main screens, rebuilds them and the Design System as the app is today, and compares the pictures of both before it shows you. What is inconsistent comes as a list, and each improvement you want becomes a proposal.
+
 A blue dot shows what changed since you last opened each screen. When the agent needs a decision from you, it may ask with a comment on the screen.
 
 As the boards grow in number, the agent arranges them in groups on the sidebar. What is out of use goes to the archive when you ask: it still opens, only for reading, and waits for nobody.
