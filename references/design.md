@@ -82,6 +82,8 @@ One of these can be a choice. Two are a habit: redraw.
 
 ## Before you show it
 
+With the pictures of `muza shot`, of the screens and of the components you changed:
+
 1. Look at the screen at a quarter of its size. Is the anchor the first thing you see? Are the groups clear?
 2. Read only the texts, in order. Cross out what repeats, explains or decorates. Delete it.
 3. Cover the logo. Could it be from any other product? Go back to the character.

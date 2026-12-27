@@ -35,7 +35,7 @@ Before you write a file, read [references/format.md](../../references/format.md)
 6. Link the screens: `data-go="<id>"` on what leads to another screen of the board. The user opens a screen as a prototype and goes through the flow by them.
 7. Give a `data-mk` name to each element someone may comment on, by its role: `hero.title`, `form.send`. Keep the name when you redraw the element, or the comments lose their place.
 8. Write a note in `board.json` for each behavior: trigger, effect and, when it moves, duration and curve. A behavior of a component is noted in its `item.json`; the board notes what belongs to the screen, once, on the main size.
-9. Run `muza check`, open the canvas in a browser and **look at the screens** (without a browser tool, use a headless one and take pictures): overflow, cut text, contrast, the narrow size. Use them in the prototype (`I`), and follow the links from one screen to the other. Go through "Before you show it" of `design.md`, and fix what you see before you tell the user. To measure or to take a picture in real size, open the screen alone: `<address>project` is a JSON where `boards[].frames[]` has the `width` and the `src` of each screen; open `src`, on the same host, in a window of that width. On the canvas a screen is scaled, so click by its place there. Pictures and scripts of your own stay out of `.muza/`.
+9. Run `muza check` and then `muza shot`, and **look at the pictures** (see "Looking at what you drew"): overflow, cut text, contrast, the narrow size, and the states. Go through "Before you show it" of `design.md`, and fix what you see before you tell the user. What moves, and the way from one screen to the other, is seen in the prototype on the canvas (`I`).
 10. Say in a few lines what you drew, what you decided on your own and what is new in the Design System.
 
 To explore, draw two or three alternatives that differ in the idea, not in the color of a button.
@@ -45,6 +45,18 @@ To explore, draw two or three alternatives that differ in the idea, not in the c
 With more than a few boards, arrange them in groups by theme: the parts of the product, or the ideas being explored. They are in `config.json` (see `format.md`). You make, name and order them on your own, and tell the user what you changed. Put a new board in the group where it belongs. Do not make groups for what is approved or in draft: the canvas already shows it.
 
 **Archive a board, or bring it back, only when the user asks.** If one looks abandoned, suggest it. What is there is only for reading: to change, comment or approve it, the user asks for it back first. Never delete a board to take it out of the way.
+
+## Looking at what you drew
+
+`muza shot` gives a picture in real size, with no window and without the canvas open. Use it on what you drew or changed, before you show it, in screens and in the Design System:
+
+- `muza shot home/mobile` is one screen, `muza shot home` all of the board, `muza shot system/button` one item, `muza shot system` the tokens and all the components.
+- `--element <name>` is only that part: use it for details, because a tall picture loses them when you read it.
+- `--hover <name>`, `--focus <name>` and `--click <name>` (more than one, in order) show a state: an open menu, a pointer over a row. The names are `data-mk`.
+- Under each picture come the errors of scripts, the files that did not load and what goes past the width. Fix them.
+- **Delete each picture as soon as you have looked at it.** Only when the user wants to keep one, give a folder of theirs in `--out`.
+- **No browser in the computer?** Ask the user if you can install one. With their yes, install it and go on; without it, say that you did not look at the screens.
+- It uses Chrome or one of its family. What only happens in Safari does not show.
 
 ## Answering comments
 
@@ -83,7 +95,7 @@ The user approves on the canvas, or in the chat, and then you record it: `muza a
 Only when the user asks to compare what was built with the design. A request about a board is about all its official screens. An alternative is audited only if the user asks, or if the app was built from it: then say so.
 
 1. Open the app and go to the screen, at the width of the design. **If you cannot open it, say so and stop:** write no report.
-2. Compare it with the screen, the tokens and the notes (if the screen is not approved, tell the user that the reference is a draft): layout, text, color, type, space, states, motion. Measure in the browser instead of guessing, with the screen open alone in real size (step 9 of "Drawing a screen"). When a note and the screen do not say the same, the note is the reference for the behavior.
+2. Compare it with the screen, the tokens and the notes (if the screen is not approved, tell the user that the reference is a draft): layout, text, color, type, space, states, motion. Measure in the browser instead of guessing, with the screen open alone in real size: `<address>project` is a JSON where `boards[].frames[]` has the `width` and the `src` of each screen; open `src`, on the same host, in a window of that width. When a note and the screen do not say the same, the note is the reference for the behavior.
 3. One difference is one property: the color and the corner of a button are two. In `expected`, write the rule and not the example ("the total says how many items are in the basket"), so that it is the same in every screen. A state that the app does not have is one entry, without the differences of its other parts.
 4. Write the report in `boards/<board>/audit.json`, in the place of the last one of that screen. One entry for each difference: what was expected, what was found, the `data-mk` of the place. Something that exists only in the app has no `anchor`. The same difference in several places of a screen is one entry, on the first of them, saying where else. **The same difference in several screens** goes in the report of each one, with the same `title` and the same `expected`, letter by letter: the canvas counts it once and the user decides it once. If what is expected is not the same, use another title. No difference is an empty list, and that is also a result.
 5. If the design is a new idea that was not built yet, say it before you list: the report shows what is missing, not mistakes. Use one entry for each part that does not exist.

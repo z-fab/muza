@@ -1,5 +1,11 @@
 # muza plugin changelog
 
+## 0.6.0 - 2026-12-27
+
+- `muza shot` gives the agent pictures in real size of a screen, a board, one element, or the Design System, with the pointer over something, the focus on it or after clicks. It uses the browser of the computer, with no window.
+- With each picture come the errors of scripts, the files that did not load and what goes past the width.
+- The pictures stay in a temporary folder. The agent deletes them after it looks, and the ones it forgets go away in the next use, after an hour.
+
 ## 0.5.0 - 2026-12-27
 
 - The address of the canvas is short and always the same in each project, with no key: `http://127.0.0.1:<port>/`. When the canvas closes and opens again, the page that was open connects by itself. If another program uses the port, the canvas opens in another one that time and says so.

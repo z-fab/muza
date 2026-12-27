@@ -6,12 +6,15 @@ import { affects, load } from "./project.mjs";
 import { check } from "./check.mjs";
 import { approve, changeComment, init } from "./actions.mjs";
 import { open, running } from "./open.mjs";
+import { shot } from "./shot.mjs";
 
 const text = { type: "string" };
 const flag = { type: "boolean" };
+const many = { type: "string", multiple: true };
 export const COMMANDS = {
   init: { usage: "[--lang en|pt]", about: "create .muza/ in this folder; what exists stays", options: { lang: text } },
   open: { usage: "[--no-browser]", about: "show the canvas in the browser; keeps running, so start it in the background", options: { "no-browser": flag } },
+  shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--element <name>] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { click: many, hover: text, focus: text, element: text, out: text } },
   status: { usage: "[<board>|system]", about: "what waits for the user and for the agent; with a board, its open comments", args: "?", options: {} },
   comment: { usage: '<id> [--reply "…"] [--resolve | --reopen]', about: "answer a comment of the user", args: 1, options: { reply: text, resolve: flag, reopen: flag } },
   approve: { usage: '<board>/<screen> | system/<item> --user-said "…"', about: "record the approval of the user; an alternative takes the place of the official one", args: 1, options: { "user-said": text } },
@@ -62,6 +65,11 @@ const RUN = {
   open: async (root, _, v) => {
     const r = await open(root, { browser: !v["no-browser"] });
     return { data: r, text: `${r.url}\n${r.reused ? "The canvas was already open." : "The canvas is open while this command runs."}${r.replaced ? (r.left ? " It took the place of the one of another version of Muza: open pages ask to reload." : " Another one, of an older version of Muza, is still open: close it.") : ""}${r.busy ? ` Another program uses the port ${r.busy}, so the address is not the usual one this time.` : ""}\nTell the user this address.` };
+  },
+  shot: async (root, [target], v) => {
+    const r = await shot(root, target, v);
+    const lines = r.shots.flatMap((s) => [`${s.target}${s.file ? ` ${s.width}×${s.height}: ${s.file}` : ": no picture"}`, ...s.problems.map((p) => `  - ${p}`)]);
+    return { data: r, text: [...lines, ...(!r.kept && r.shots.some((s) => s.file) ? ["", "Delete each picture after you look at it."] : [])].join("\n"), code: r.shots.every((s) => s.file) ? 0 : 1 };
   },
   status: async (root, [board]) => {
     const { data, text: said } = status(root, board);

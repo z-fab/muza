@@ -40,7 +40,7 @@ You only talk to your agent, in your language:
 
 ## Install
 
-You need Node.js 20 or later. There are no other dependencies.
+You need Node.js 20 or later. There are no other dependencies. To look at what it draws, the agent uses the Chrome, Edge, Brave or Chromium that you already have.
 
 Claude Code:
 
@@ -63,7 +63,7 @@ In Cursor and Antigravity, link the folder `skills/muza` to the skills folder of
 1. You ask for a screen. The agent writes it in `.muza/`, with the tokens and components of the Design System.
 2. You open the canvas and look. **Open** shows a screen as a prototype, in the whole window: use it, follow its links to the other screens, play its animations again or see them in slow motion.
 3. You choose **Comment** and click where something should change, on the canvas or in the prototype, with the menu open or the form filled. The canvas does not talk to the agent: go back to your session and ask for the changes.
-4. The agent redraws and answers each comment. The canvas updates by itself.
+4. The agent redraws, looks at the result with `muza shot` and answers each comment. The canvas updates by itself.
 5. You approve. That screen is now the reference of the project.
 
 As the boards grow in number, the agent arranges them in groups on the sidebar. What is out of use goes to the archive when you ask: it still opens, only for reading, and waits for nobody.
