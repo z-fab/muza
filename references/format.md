@@ -182,7 +182,7 @@ One entry for each screen. `expected` and `found` are needed in each difference;
 
 The records are plain files in Git: who can write in the repository can write an approval, as with any other file. Review `approvals.json` in a change that comes from outside.
 
-The approval of a screen covers its own files, the files of `boards/` that it uses outside its folder, and how it is shown in `board.json`, not its name. When one of those shared files changes, every approved screen that uses it counts as changed. An approval from before 0.8.0 covers only the files of the folder, until the next approval. The Design System it uses is approved apart.
+The approval of a screen covers its own files, the shared files that it uses, in `boards/` or in `system/`, and how it is shown in `board.json`, not its name. When one of those shared files changes, every approved screen that uses it counts as changed. The approval of a component covers the shared files it uses too. An approval from before 0.8.1 covers less, until the next one: none of the shared files, or only those of `boards/`. The Design System it uses is approved apart.
 
 ## What check refuses
 

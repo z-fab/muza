@@ -51,7 +51,7 @@ for (const [name, file, code] of [
 test("a shared file that changes marks only the approved screens that use it", async (t) => {
   const repo = await withShared(t);
   ok(repo, "home/desktop", "home/mobile");
-  assert.deepEqual(Object.keys(readJson(repo, "approvals.json")["home/desktop"].shared), ["boards/shared/look.css"]);
+  assert.deepEqual(Object.keys(readJson(repo, "approvals.json")["home/desktop"].uses), ["boards/shared/look.css"]);
   put(repo, "boards/shared/look.css", "h1 { margin: 9px }");
   assert.deepEqual([situation(repo, "home/desktop"), situation(repo, "home/mobile")], ["changed", "approved"]);
   const [p] = (await problems(repo)).filter((x) => x.code === "changed_after_approval");
@@ -59,12 +59,13 @@ test("a shared file that changes marks only the approved screens that use it", a
   ok(repo, "home/desktop");
   assert.equal(situation(repo, "home/desktop"), "approved");
 });
-test("a loose file of boards/ counts too, and the Design System does not", async (t) => {
+test("a loose file of boards/ counts too, and the components and tokens do not", async (t) => {
   const repo = await project(t);
   put(repo, "boards/look.css", "h1 { margin: 0 }");
   link(repo, "boards/home/desktop.html", '<link rel="stylesheet" href="../look.css">');
   ok(repo, "home/desktop");
   put(repo, "system/button/style.css", `${read(repo, "system/button/style.css")}\n.x { margin: 0 }`);
+  put(repo, "system/tokens.css", `${read(repo, "system/tokens.css")}\n/* x */`);
   assert.equal(situation(repo, "home/desktop"), "approved");
   put(repo, "boards/look.css", "h1 { margin: 1px }");
   assert.equal(situation(repo, "home/desktop"), "changed");
@@ -73,7 +74,7 @@ test("an approval from before still holds, and is protected after the next one",
   const repo = await withShared(t);
   ok(repo, "home/desktop");
   const old = readJson(repo, "approvals.json");
-  delete old["home/desktop"].shared;
+  delete old["home/desktop"].uses;
   put(repo, "approvals.json", old);
   put(repo, "boards/shared/look.css", "h1 { margin: 9px }");
   assert.equal(situation(repo, "home/desktop"), "approved");
@@ -108,4 +109,41 @@ test("a renamed board that also changed, or that has a twin, is a draft", async 
   put(repo, "boards/start/desktop.html", `${read(repo, "boards/start/desktop.html")}<!-- new -->`);
   assert.deepEqual([situation(repo, "start/desktop"), situation(repo, "start/mobile")], ["draft", "approved"]);
   assert.ok((await problems(repo)).some((p) => p.code === "approval_of_nothing" && p.target === "home/desktop"));
+});
+test("a file of system/ that is of no component marks the screens and the components that use it", async (t) => {
+  const repo = await project(t);
+  put(repo, "system/fonts/ui.woff2", "one");
+  put(repo, "system/base.css", "h1 { margin: 0 }");
+  put(repo, "system/button/style.css", `${read(repo, "system/button/style.css")}\n@font-face { font-family: UI; src: url("../fonts/ui.woff2"); }`);
+  link(repo, "boards/home/mobile.html", '<link rel="stylesheet" href="../../system/base.css">');
+  ok(repo, "system/button", "home/mobile");
+  put(repo, "system/fonts/ui.woff2", "two");
+  assert.equal(situation(repo, "system/button"), "changed");
+  put(repo, "system/fonts/ui.woff2", "one");
+  assert.deepEqual([situation(repo, "system/button"), situation(repo, "home/mobile")], ["approved", "approved"]);
+  put(repo, "system/base.css", "h1 { margin: 1px }");
+  assert.equal(situation(repo, "home/mobile"), "changed");
+  assert.ok((await problems(repo)).some((p) => p.target === "home/mobile" && /it uses system\/base\.css, which changed/.test(p.message)));
+});
+test("an approval of 0.8.0 still holds, and covers the files of boards/", async (t) => {
+  const repo = await withShared(t);
+  put(repo, "system/base.css", "h1 { margin: 0 }");
+  link(repo, "boards/home/desktop.html", '<link rel="stylesheet" href="../../system/base.css">');
+  ok(repo, "home/desktop");
+  const old = readJson(repo, "approvals.json");
+  const { uses, ...rest } = old["home/desktop"];
+  put(repo, "approvals.json", { ...old, "home/desktop": { ...rest, shared: { "boards/shared/look.css": uses["boards/shared/look.css"] } } });
+  put(repo, "system/base.css", "h1 { margin: 1px }");
+  assert.equal(situation(repo, "home/desktop"), "approved");
+  put(repo, "boards/shared/look.css", "h1 { margin: 1px }");
+  assert.equal(situation(repo, "home/desktop"), "changed");
+});
+test("a screen approved with no shared file that starts to use one is changed", async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/extra.js", 'fetch("../data/list.svg")');
+  link(repo, "boards/home/desktop.html", '<script src="extra.js"></script>');
+  ok(repo, "home/desktop");
+  assert.deepEqual(readJson(repo, "approvals.json")["home/desktop"].uses, {});
+  put(repo, "boards/data/list.svg", "<svg></svg>");
+  assert.equal(situation(repo, "home/desktop"), "changed");
 });

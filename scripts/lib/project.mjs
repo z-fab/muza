@@ -51,7 +51,7 @@ export function load(root) {
   const config = json("config.json", {}, "config");
   const approvals = json("approvals.json", {}, "approvals");
   for (const [target, a] of Object.entries(approvals)) {
-    if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page") && (a.shared === undefined || (isObject(a.shared) && Object.values(a.shared).every(isText)))) continue;
+    if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page") && [a.uses, a.shared].every((v) => v === undefined || (isObject(v) && Object.values(v).every(isText)))) continue;
     add("bad_approval", "approvals", `The approval of ${target} in approvals.json is not complete. Approvals are written by the canvas and by "muza approve", never by hand.`);
     delete approvals[target];
   }
@@ -201,13 +201,14 @@ export function load(root) {
 
   for (const i of items) {
     i.hash = fingerprint(i);
-    i.shared = sharedOf(i);
+    i.uses = usesOf(i, items);
   }
   followRenamed({ root, items, approvals });
   for (const i of items) {
     const a = approvals[i.target];
-    // An approval from before 0.8.0 does not say which shared files there were.
-    i.sharedChanged = !a?.shared ? [] : [...new Set([...Object.keys(a.shared), ...Object.keys(i.shared)])].filter((f) => a.shared[f] !== i.shared[f]);
+    // An approval of 0.8.0 only has the files of boards/, in "shared", and one from before has none.
+    const then = a?.uses || a?.shared;
+    i.sharedChanged = !then ? [] : [...new Set([...Object.keys(then), ...Object.keys(i.uses)])].filter((f) => (a.uses || f.startsWith("boards/")) && then[f] !== i.uses[f]);
     i.situation = !a ? "draft" : a.hash === i.hash && !i.sharedChanged.length ? "approved" : "changed";
   }
   for (const i of items) i.official = i.alternativeOf ? items.find((o) => o.board === i.board && o.kind === i.kind && o.id === i.alternativeOf && !o.alternativeOf) || null : null;
@@ -229,11 +230,13 @@ export function load(root) {
   return { root, config, approvals, choices, boards, proposals, groups, archived, items, comments, problems };
 }
 
-// The files of boards/ that an item uses outside its own folder. They are part of what was approved.
+// The files that an item uses outside its own folder and that are not approved apart, as the tokens and the
+// components are. They are part of what was approved.
 const isOwn = (i, f) => path.dirname(f) === i.dir || f.startsWith(i.dir + path.sep);
 const textOf = (f) => fs.readFileSync(f).toString("latin1").replace(/\r\n/g, "\n");
-function sharedOf(i) {
-  const files = i.kind === "tokens" ? [] : i.scan.files.filter((f) => f.startsWith(path.join(i.root, "boards") + path.sep) && !isOwn(i, f));
+function usesOf(i, items) {
+  const apart = (f) => items.some((o) => (o.kind === "tokens" ? f === o.file : o.kind === "component" && isOwn(o, f)));
+  const files = i.kind === "tokens" ? [] : i.scan.files.filter((f) => !isOwn(i, f) && !apart(f));
   return Object.fromEntries(files.sort().map((f) => [path.relative(i.root, f).split(path.sep).join("/"), crypto.createHash("sha256").update(textOf(f)).digest("hex").slice(0, 16)]));
 }
 // A folder with another name and the same drawing is still what the user approved. In doubt it is a draft.

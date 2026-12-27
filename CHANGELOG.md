@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## 0.8.1 - 2026-12-27
+
+- The approval of a screen or a component also covers the files of `system/` that belong to no component and are not the tokens, such as a font or a loose style sheet. The approvals that exist still hold, and get this at the next approval.
+- A screen that was approved with no shared file and starts to use one counts as changed.
+
 ## 0.8.0 - 2026-12-27
 
 - Files that several screens or components use, such as fonts and scripts, can have a folder of their own in `boards/` or `system/`. A folder with no HTML and no `board.json` or `item.json` is taken as shared.
