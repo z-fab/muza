@@ -38,6 +38,8 @@ export function check(root, project = load(root)) {
     if (!problems.some((p) => p.code === "bad_board" && p.target.split("/")[0] === b.id)) for (const f of fs.readdirSync(b.dir)) if (f.endsWith(".html") && !known.has(f)) add("warning", "unlisted_file", b.id, `boards/${b.id}/${f} is not in board.json, so nobody sees it.`);
   }
   for (const f of unused(project)) add("warning", "unused_file", f.split("/").slice(f.startsWith("boards/") ? 1 : 0, 2).join("/"), `No screen or component uses ${f}. Remove it, unless a script puts its name together.`);
-  const of = (level) => problems.filter((p) => p.level === level).map(({ level: _, ...p }) => p);
+  // What is in the archive is only checked when it comes back.
+  const kept = problems.filter((p) => p.code === "bad_group" || !project.archived.has(p.target.split("/")[0]));
+  const of = (level) => kept.filter((p) => p.level === level).map(({ level: _, ...p }) => p);
   return { errors: of("error"), warnings: of("warning") };
 }

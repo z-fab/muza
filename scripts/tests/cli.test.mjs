@@ -401,3 +401,94 @@ test("check refuses a data-go that leads to no screen of the board", async (t) =
   assert.equal(code, 1);
   assert.deepEqual(data.errors.map((e) => [e.code, e.target]), [["goes_nowhere", "home/mobile"]]);
 });
+
+// Home and a second board, Old, that has a comment and a broken link.
+async function withOld(t) {
+  const repo = await project(t);
+  put(repo, "boards/old/board.json", { name: "Old", screens: [{ id: "desktop", name: "Desktop", width: 1280 }] });
+  put(repo, "boards/old/desktop.html", page('<h1 data-mk="title">Old</h1><button data-mk="cta" class="b" data-go="nowhere">Go</button>', '<link rel="stylesheet" href="../../system/button/style.css">'));
+  return repo;
+}
+test("a group that is wrong is an error, and the right ones still work", async (t) => {
+  const repo = await withOld(t);
+  const said = async (config) => {
+    put(repo, "config.json", { format: 1, lang: "en", ...config });
+    return (await json(repo, "check")).data.errors.filter((e) => e.code === "bad_group").map((e) => e.message);
+  };
+  const buy = { name: "Buy", boards: ["home"] };
+  assert.deepEqual(await said({}), []);
+  assert.deepEqual(await said({ groups: [], archive: [] }), []);
+  assert.deepEqual(await said({ groups: [buy], archive: ["home"] }), [], "a board in the archive keeps its group");
+  for (const [config, message] of [
+    [{ groups: {} }, /"groups" is a list/], [{ archive: "old" }, /"archive" is a list/], [{ groups: [null] }, /each group needs/], [{ groups: [{ name: " ", boards: [] }] }, /each group needs/],
+    [{ groups: [{ name: "Two\nlines", boards: [] }] }, /each group needs/], [{ groups: [{ name: "x".repeat(61), boards: [] }] }, /each group needs/], [{ groups: [{ name: "Buy" }] }, /each group needs/],
+    [{ groups: [buy, { name: "Buy ", boards: [] }] }, /"Buy" appears twice/], [{ groups: [{ name: "Buy", boards: ["gone"] }] }, /"gone", which is not a board/], [{ groups: [{ name: "Buy", boards: [7] }] }, /7, which is not a board/],
+    [{ groups: [buy, { name: "Help", boards: ["home"] }] }, /"home" is in two groups, "Buy" and "Help"/], [{ groups: [{ name: "Buy", boards: ["home", "home"] }] }, /"home" twice/], [{ archive: ["gone"] }, /"gone", which is not a board/],
+  ]) {
+    const messages = await said(config);
+    assert.equal(messages.length, 1, JSON.stringify(config));
+    assert.match(messages[0], message);
+  }
+  await said({ groups: [{ name: "Buy", boards: ["gone", "home"] }] });
+  assert.deepEqual((await json(repo, "status")).data.groups, [{ name: "Buy", boards: ["home"] }]);
+});
+test("a board in the archive waits for nobody, and comes back with what is wrong in it", async (t) => {
+  const repo = await withOld(t);
+  add(repo, { target: "old/desktop" });
+  put(repo, "boards/old/only.css", "a{}");
+  const before = await json(repo, "check");
+  assert.deepEqual(codes(before), ["goes_nowhere", "unused_file"]);
+  put(repo, "config.json", { format: 1, archive: ["old"] });
+  assert.deepEqual(codes(await json(repo, "check")), []);
+  const { data } = await json(repo, "status");
+  assert.deepEqual([data.archived, data.comments, data.errors], [["old"], [], 0]);
+  assert.ok(!data.items.some((i) => i.target === "old/desktop"));
+  assert.deepEqual(data.items.find((i) => i.target === "system/button").affects, ["home/desktop"]);
+  const { out } = await run(repo, "status");
+  assert.match(out, /^1 boards, 4 items, 0 approved\. In the archive: old$/m);
+  const own = await run(repo, "status", "old");
+  assert.match(own.out, /^old \(archived\)$/m);
+  assert.match(own.out, /Bigger/);
+  put(repo, "config.json", { format: 1 });
+  assert.deepEqual(codes(await json(repo, "check")), codes(before));
+});
+test("a file that only the archive uses is not called unused", async (t) => {
+  const repo = await withOld(t);
+  put(repo, "boards/old.css", "a{}");
+  put(repo, "boards/old/desktop.html", page('<h1 data-mk="title">Old</h1>', '<link rel="stylesheet" href="../old.css">'));
+  put(repo, "config.json", { format: 1, archive: ["old"] });
+  assert.deepEqual(codes(await json(repo, "check")), []);
+});
+test("grouping and archiving keep the approval and the comments", async (t) => {
+  const repo = await project(t);
+  await run(repo, "approve", "home/desktop", "--user-said", "ok");
+  add(repo);
+  const files = [read(repo, "approvals.json"), read(repo, "boards/home/comments.json")];
+  put(repo, "config.json", { format: 1, groups: [{ name: "Buy", boards: ["home"] }] });
+  assert.equal(await situation(repo, "home/desktop"), "approved");
+  put(repo, "config.json", { format: 1, groups: [{ name: "Buy", boards: ["home"] }], archive: ["home"] });
+  const { data } = await json(repo, "status", "home");
+  assert.equal(data.items.find((i) => i.target === "home/desktop").situation, "approved");
+  assert.equal(data.comments.length, 1);
+  assert.deepEqual([read(repo, "approvals.json"), read(repo, "boards/home/comments.json")], files);
+});
+
+test("a board in the archive is only for reading, until it comes back", async (t) => {
+  const repo = await withOld(t);
+  put(repo, "boards/old/desktop.html", page('<h1 data-mk="title">Old</h1><button data-mk="cta">Go</button>'));
+  const { id } = add(repo, { target: "old/desktop" });
+  const before = read(repo, "boards/old/comments.json");
+  const tries = [["comment", id, "--reply", "ok"], ["comment", id, "--resolve"], ["comment", id, "--reopen"], ["approve", "old/desktop", "--user-said", "ok"]];
+  put(repo, "config.json", { format: 1, archive: ["old"] });
+  for (const args of tries) {
+    const r = await run(repo, ...args);
+    assert.equal(r.code, 1, args.join(" "));
+    assert.match(r.err, /"old" is in the archive/);
+  }
+  assert.throws(() => add(repo, { target: "old/desktop" }), /in the archive/);
+  assert.equal(read(repo, "boards/old/comments.json"), before);
+  assert.ok(!fs.existsSync(at(repo, "approvals.json")) || !readJson(repo, "approvals.json")["old/desktop"]);
+  assert.equal((await run(repo, "approve", "home/desktop", "--user-said", "ok")).code, 0, "the other boards are not touched");
+  put(repo, "config.json", { format: 1 });
+  for (const args of tries) assert.equal((await run(repo, ...args)).code, 0, args.join(" "));
+});

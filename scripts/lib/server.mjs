@@ -96,14 +96,18 @@ export function forPage(project, base) {
       problems: problems.filter((p) => p.target === i.target).map((p) => p.message),
     };
   };
-  const boards = project.boards.map((b) => {
+  // In the order of the sidebar: out of the groups, each group, the archive.
+  const inGroups = project.groups.flatMap((g) => g.boards);
+  const archive = [...project.archived];
+  const place = (b) => (project.archived.has(b.id) ? inGroups.length + 1 + archive.indexOf(b.id) : inGroups.indexOf(b.id) + 1);
+  const boards = project.boards.toSorted((a, b) => place(a) - place(b)).map((b) => {
     const own = items.filter((i) => i.board === b.id);
-    return { id: b.id, name: b.name, group: "screens", frames: own.map(frame), problems: problems.filter((p) => (p.target === b.id || p.target.startsWith(`${b.id}/`)) && !own.some((i) => i.target === p.target)).map((p) => p.message) };
+    return { id: b.id, name: b.name, group: "screens", archived: project.archived.has(b.id), frames: own.map(frame), problems: problems.filter((p) => (p.target === b.id || p.target.startsWith(`${b.id}/`)) && !own.some((i) => i.target === p.target)).map((p) => p.message) };
   });
   boards.push({ id: "system/tokens", name: "Tokens", group: "foundations", frames: items.filter((i) => i.kind === "tokens").map(frame), problems: problems.filter((p) => p.target === "system").map((p) => p.message) });
   const components = items.filter((i) => i.kind === "component");
   for (const c of components.filter((i) => !i.alternativeOf)) boards.push({ id: c.target, name: c.name, group: "components", frames: components.filter((i) => i === c || i.alternativeOf === c.id).map(frame), problems: [] });
-  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, boards, comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map((c) => {
+  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, boards, comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map((c) => {
     // A component and its alternative share one place in the canvas.
     const i = items.find((x) => x.target === c.target);
     const board = c.board === "system" ? `system/${i?.alternativeOf || c.screen}` : c.board;

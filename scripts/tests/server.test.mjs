@@ -384,3 +384,29 @@ test("a comment of the prototype takes its steps, and an old one without them is
   assert.notEqual((await post("comment", { ...body, steps: [{ kind: "click" }] })).status, 200);
   assert.deepEqual((await state()).comments.map((c) => c.steps), [steps, []]);
 });
+
+test("the boards come in the order of the sidebar: without a group, each group, the archive", async (t) => {
+  const { repo, state } = await start(t);
+  for (const id of ["a", "b", "c", "d"]) put(repo, `boards/${id}/board.json`, { name: id, screens: [] });
+  const order = async () => (await state()).boards.filter((b) => b.group === "screens").map((b) => b.id + (b.archived ? " archived" : "")).join(", ");
+  assert.equal(await order(), "a, b, c, d, home");
+  put(repo, "config.json", { format: 1, groups: [{ name: "Two", boards: ["d", "a"] }, { name: "One", boards: ["b"] }], archive: ["home", "a"] });
+  assert.equal(await order(), "c, d, b, home archived, a archived");
+  assert.deepEqual((await state()).groups, [{ name: "Two", boards: ["d", "a"] }, { name: "One", boards: ["b"] }]);
+});
+
+test("the page writes nothing in a board of the archive", async (t) => {
+  const { repo, state, post } = await start(t);
+  const at = "2027-01-01T10:00:00Z";
+  put(repo, "boards/home/audit.json", { audits: [{ screen: "desktop", at, differences: [{ expected: "a", found: "b" }] }] });
+  const comment = { target: "home/desktop", anchor: "cta", at: [0.5, 0.5], text: "Bigger" };
+  const { id } = (await post("comment", comment)).data.comment;
+  const { seen } = (await state()).boards.find((b) => b.id === "home").frames[0];
+  put(repo, "config.json", { format: 1, archive: ["home"] });
+  for (const [action, body] of [["comment", comment], ["change", { id, reply: "x" }], ["change", { id, resolve: true }], ["approve", { target: "home/desktop", seen }], ["decide", { target: "home/desktop", at, index: 0, decision: "app" }]]) {
+    const r = await post(action, body);
+    assert.notEqual(r.status, 200, action);
+    assert.match(r.data.error, /in the archive/, action);
+  }
+  assert.equal((await state()).comments[0].replies.length, 0);
+});

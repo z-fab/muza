@@ -28,5 +28,15 @@
     "hash": "49357b42b8367c68",
     "at": "2026-12-26T23:54:10.268Z",
     "said": "Aprovado"
+  },
+  "groups/open": {
+    "hash": "aaedfe5f009df28a",
+    "at": "2026-12-27T12:22:41.761Z",
+    "said": "Aprovado, pode fazer isso"
+  },
+  "groups/archive": {
+    "hash": "6e53b2465306c1af",
+    "at": "2026-12-27T12:22:42.082Z",
+    "said": "Aprovado, pode fazer isso"
   }
 }

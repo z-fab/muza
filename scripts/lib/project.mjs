@@ -154,6 +154,34 @@ export function load(root) {
     audited.forEach((i, n) => { i.audit.differences = told[n]; });
   }
 
+  // How the canvas arranges the boards. A board that is named wrong here is still shown, out of the groups.
+  const wrong = (message) => add("bad_group", "config", `config.json: ${message}.`);
+  const known = (id, where) => boards.some((b) => b.id === id) || wrong(`${where} has ${JSON.stringify(id)}, which is not a board`);
+  const groups = [];
+  const placed = new Map();
+  if (config.groups !== undefined && !Array.isArray(config.groups)) wrong('"groups" is a list');
+  for (const g of Array.isArray(config.groups) ? config.groups : []) {
+    if (!isObject(g) || !isText(g.name) || !isLine(g.name, 60) || !Array.isArray(g.boards)) {
+      wrong('each group needs a "name" of one line, up to 60 characters, and a "boards" list');
+      continue;
+    }
+    const name = g.name.trim();
+    if (groups.some((o) => o.name === name)) {
+      wrong(`the group "${name}" appears twice`);
+      continue;
+    }
+    const own = [];
+    for (const id of g.boards) {
+      if (known(id, `the group "${name}"`) !== true) continue;
+      if (placed.has(id)) wrong(placed.get(id) === name ? `the group "${name}" has the board "${id}" twice` : `the board "${id}" is in two groups, "${placed.get(id)}" and "${name}"`);
+      else own.push(id);
+      if (!placed.has(id)) placed.set(id, name);
+    }
+    groups.push({ name, boards: own });
+  }
+  if (config.archive !== undefined && !Array.isArray(config.archive)) wrong('"archive" is a list of boards');
+  const archived = new Set((Array.isArray(config.archive) ? config.archive : []).filter((id) => known(id, '"archive"') === true));
+
   for (const i of items) {
     i.hash = fingerprint(i);
     i.situation = !approvals[i.target] ? "draft" : approvals[i.target].hash === i.hash ? "approved" : "changed";
@@ -170,7 +198,7 @@ export function load(root) {
     c.placed = Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
     c.waitsFor = c.replies?.at(-1)?.by === "agent" ? "user" : "agent";
   }
-  return { root, config, approvals, boards, items, comments, problems };
+  return { root, config, approvals, boards, groups, archived, items, comments, problems };
 }
 
 // What the approval covers: the files of the item in its own folder and how it is shown. The Design System a
@@ -200,11 +228,11 @@ export function seen(i) {
 // The components a screen uses.
 export const uses = (project, screen) => project.items.filter((i) => i.kind === "component" && screen.scan.files.some((f) => f.startsWith(i.dir + path.sep))).map((i) => i.target);
 
-// The screens that a change in this item of the Design System reaches.
+// The screens that a change in this item of the Design System reaches. The ones in the archive wait for nobody.
 export function affects(project, target) {
-  const { root, items } = project;
+  const { root, items, archived } = project;
   const i = items.find((x) => x.target === target);
-  const screens = items.filter((x) => x.kind === "screen");
+  const screens = items.filter((x) => x.kind === "screen" && !archived.has(x.board));
   if (i.kind === "tokens") {
     const official = items.find((x) => x.target === "system/tokens");
     if (i === official) return screens.filter((s) => s.scan.files.includes(official.file)).map((s) => s.target);

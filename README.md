@@ -66,6 +66,8 @@ In Cursor and Antigravity, link the folder `skills/muza` to the skills folder of
 4. The agent redraws and answers each comment. The canvas updates by itself.
 5. You approve. That screen is now the reference of the project.
 
+As the boards grow in number, the agent arranges them in groups on the sidebar. What is out of use goes to the archive when you ask: it still opens, only for reading, and waits for nobody.
+
 When you want to know if the app still looks like the design, ask for an audit. The agent opens the app, compares and writes a report. The screen gets the mark "does not conform", and you decide for each difference, once even when several screens have it: fix the app, or change the design. Nothing is checked by itself.
 
 ## Try the example

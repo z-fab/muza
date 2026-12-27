@@ -36,6 +36,8 @@ export function init(folder, { lang = "en" } = {}) {
 
 const commentsFile = (root, board) => path.join(root, ...(board === "system" ? ["system"] : ["boards", board]), "comments.json");
 const now = () => new Date().toISOString();
+// What is in the archive is only for reading, for the user and for the agent.
+const refuseArchived = ({ archived }, board) => archived.has(board) && fail(`The board "${board}" is in the archive, so it is only for reading. It has to leave "archive" in config.json first, when the user asks.`);
 
 export function addComment(root, { target, anchor = "", at, text, steps = [] }) {
   if (typeof text !== "string" || !text.trim()) fail("A comment needs a text.");
@@ -45,8 +47,10 @@ export function addComment(root, { target, anchor = "", at, text, steps = [] }) 
   // Only the known fields: what was typed in the screen has no place here.
   const done = steps.map(({ kind, name, label, times }) => ({ kind, name, label, times }));
   return locked(root, () => {
-    const { items, comments } = load(root);
+    const project = load(root);
+    const { items, comments } = project;
     const item = items.find((i) => i.target === target) || fail(`There is no "${target}".`);
+    refuseArchived(project, item.board);
     const file = commentsFile(root, item.board);
     const data = readJson(file, { comments: [] });
     let id;
@@ -62,7 +66,9 @@ export function changeComment(root, id, { reply, resolve, reopen, by = "agent" }
   if (reply !== undefined && (typeof reply !== "string" || !reply.trim())) fail("The reply is empty.");
   if (reply === undefined && !resolve && !reopen) fail("Say what to do with the comment: --reply, --resolve or --reopen.");
   return locked(root, () => {
-    const found = load(root).comments.find((c) => c.id === id) || fail(`There is no comment "${id}". See them with: muza status <board>`);
+    const project = load(root);
+    const found = project.comments.find((c) => c.id === id) || fail(`There is no comment "${id}". See them with: muza status <board>`);
+    refuseArchived(project, found.board);
     const file = commentsFile(root, found.board);
     const data = readJson(file);
     const comment = data.comments.find((c) => c.id === id);
@@ -106,7 +112,9 @@ function keepAside(root, target, file) {
 export function decide(root, { target, at, index, decision }) {
   if (![null, "app", "design"].includes(decision)) fail('The decision is "app", "design" or null.');
   return locked(root, () => {
-    const item = load(root).items.find((i) => i.target === target && i.kind === "screen");
+    const project = load(root);
+    const item = project.items.find((i) => i.target === target && i.kind === "screen");
+    if (item) refuseArchived(project, item.board);
     if (!item?.audit || item.audit.at !== at || !Number.isInteger(index) || !item.audit.differences[index]) fail("This difference is not in the last audit of the screen.");
     const file = path.join(item.dir, "audit.json");
     const report = readJson(file);
@@ -128,6 +136,7 @@ export function approve(root, target, { said, seen, page = false }) {
   return locked(root, () => {
     const project = load(root);
     const item = project.items.find((i) => i.target === target) || fail(`There is no "${target}". What there is: ${project.items.map((i) => i.target).join(", ")}.`);
+    refuseArchived(project, item.board);
     if (page && seen !== look(item)) fail(`${target} changed after the page showed it. Look at it again.`, { code: "stale" });
     const { official } = item;
     if (item.alternativeOf && !official) fail(`${target} is an alternative of "${item.alternativeOf}", which has a problem. Run: muza check`);

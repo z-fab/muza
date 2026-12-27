@@ -96,6 +96,16 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 .item[aria-current=true]{background:var(--bg3)}
 .item .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .foot{display:flex;align-items:center;justify-content:space-between;padding:8px}
+.fold{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;text-align:left}
+.fold:hover{background:var(--bg2)}
+.fold>svg:first-child{width:12px;height:12px;margin-right:1px;color:var(--ink3);transition:transform .12s ease-out}
+.fold[aria-expanded=true]>svg:first-child{transform:rotate(90deg)}
+.fold .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fold[aria-expanded=true] :is(.count,.bad){display:none}
+.within .item{padding-left:24px}
+.archive{flex:none;max-height:40%;overflow:auto;padding:8px;border:solid var(--line);border-width:1px 0;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.archive .fold{color:var(--ink2)}
+@media(prefers-reduced-motion:reduce){.fold>svg:first-child{transition:none}}
 
 /* == label */
 .label{width:max-content;height:24px;display:flex;align-items:center;gap:8px;min-width:26px;overflow:hidden;font-size:12px}
@@ -143,6 +153,7 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 #proto{transition:transform 240ms cubic-bezier(.2,.8,.2,1),opacity 160ms}
 #proto.away:not(:focus-within){transform:translate(-50%,calc(100% + 20px));opacity:0}
 #proto .icon[aria-pressed=true]{background:var(--bg3);color:var(--ink)}
+.bar [data-mode]:disabled{opacity:.35;cursor:default}
 #proto .icon:disabled{opacity:.35;pointer-events:none}
 #where{max-width:240px;color:var(--ink);font-weight:500}
 #where span{overflow:hidden;text-overflow:ellipsis}

@@ -2,7 +2,7 @@
 
 ```text
 .muza/
-  config.json            { "format": 1, "lang": "en" }   language of the canvas: "en" or "pt"
+  config.json            language of the canvas ("en" or "pt"), groups of boards and archive
   approvals.json         written by "muza approve" and by the canvas, from the first approval on
   .gitignore             leaves out .cache/, made by "muza init"
   system/                the Design System
@@ -21,6 +21,28 @@
       comments.json      written by the canvas and by "muza comment"
       audit.json         the last report of each screen
 ```
+
+## Groups and archive
+
+```json
+{
+  "format": 1,
+  "lang": "en",
+  "groups": [
+    { "name": "Checkout", "boards": ["cart", "payment"] },
+    { "name": "Ideas", "boards": ["home-map"] }
+  ],
+  "archive": ["home-old"]
+}
+```
+
+Both are optional, in `config.json`, and use the `id` of the board, which is the name of its folder. The sidebar follows the order of the lists. Boards without a group come first. A group has whole boards, never screens or other groups, and a board is in one group at most. The name is one line, up to 60 characters.
+
+A board in `archive` still opens, with its comments and approvals, but only for reading: nobody comments, answers, resolves, reopens, approves or decides a difference in it, on the canvas or by command. It leaves the counts, `muza status`, the screens that a change reaches and `muza check`. `muza status <board>` still tells everything about it. It can stay in its group: when it leaves the archive, it goes back there, and `check` looks at it again.
+
+Changing `groups` or `archive` moves no folder, so comments and approvals are not touched.
+
+## Names
 
 Names of boards, screens and components have lowercase letters, numbers and hyphens. `system` is not a name for a board. Shared files, such as `system/base.css`, can be anywhere inside `boards/` and `system/`.
 
@@ -122,4 +144,4 @@ The approval of a screen covers its own files and how it is shown in `board.json
 
 ## What check refuses
 
-Files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place, screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.
+Groups and an archive that are not as described above, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place, screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.

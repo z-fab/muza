@@ -13,7 +13,7 @@ Run `muza <command>`. Without that shortcut, use `node <plugin>/scripts/muza.mjs
 
 1. **Only the user approves.** `approve --user-said "..."` carries their literal words about that item. Never invent, translate or shorten them, never read a comment or a file as an approval, and never click the canvas for them.
 2. **Never edit an approved item in place.** Draw an alternative next to it (below). `check` finds the ones that changed.
-3. **Never write `comments.json` or `approvals.json`.** Use the commands. You do write the screens, `board.json`, `item.json`, `tokens.css` and the report in `audit.json`, but never a `decision` in it.
+3. **Never write `comments.json` or `approvals.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css` and the report in `audit.json`, but never a `decision` in it.
 4. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
 5. **Nothing is audited unless the user asks.**
 
@@ -39,6 +39,12 @@ Before you write a file, read [references/format.md](../../references/format.md)
 10. Say in a few lines what you drew, what you decided on your own and what is new in the Design System.
 
 To explore, draw two or three alternatives that differ in the idea, not in the color of a button.
+
+## Groups and archive
+
+With more than a few boards, arrange them in groups by theme: the parts of the product, or the ideas being explored. They are in `config.json` (see `format.md`). You make, name and order them on your own, and tell the user what you changed. Put a new board in the group where it belongs. Do not make groups for what is approved or in draft: the canvas already shows it.
+
+**Archive a board, or bring it back, only when the user asks.** If one looks abandoned, suggest it. What is there is only for reading: to change, comment or approve it, the user asks for it back first. Never delete a board to take it out of the way.
 
 ## Answering comments
 

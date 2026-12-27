@@ -1,0 +1,53 @@
+{
+  "name": "Grupos",
+  "screens": [
+    {
+      "id": "open",
+      "name": "Grupos na lateral",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "group.buy",
+          "title": "Abrir e fechar",
+          "trigger": "Clique em qualquer ponto da linha, ou Enter",
+          "effect": "Os boards do grupo aparecem ou somem, e a seta gira. Enquanto o canvas está aberto, ele lembra o que foi fechado",
+          "duration": "120ms, só a seta",
+          "curve": "ease-out"
+        },
+        {
+          "anchor": "group.help",
+          "title": "Grupo fechado",
+          "trigger": "O grupo está fechado",
+          "effect": "A linha mostra a soma dos comentários abertos e das diferenças dos seus boards; aberto, os números ficam só nos boards"
+        }
+      ]
+    },
+    {
+      "id": "archive",
+      "name": "Arquivo aberto",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "archive",
+          "title": "Arquivo",
+          "trigger": "Clique em Arquivo",
+          "effect": "A lista abre acima do rodapé, em até 40% da altura da lateral, e rola por dentro. Sem board arquivado, a seção não aparece"
+        },
+        {
+          "anchor": "top.archived",
+          "title": "Board arquivado",
+          "trigger": "Abrir um board do Arquivo",
+          "effect": "As telas aparecem como sempre, com a marca arquivado ao lado do nome; os comentários dele não entram no total"
+        },
+        {
+          "anchor": "bar.comment",
+          "title": "Só leitura",
+          "trigger": "O board está arquivado",
+          "effect": "Comentar fica desativado, também na tecla C, e diz Board arquivado: só leitura. Aprovar, responder, resolver, reabrir e decidir uma diferença não aparecem. O protótipo, as notas e as conversas abrem como sempre"
+        }
+      ]
+    }
+  ]
+}

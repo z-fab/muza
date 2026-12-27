@@ -11,3 +11,4 @@
 #zoom{padding:0 4px;min-width:48px;font-variant-numeric:tabular-nums}
 @container (max-width:720px){.bar kbd{display:none}}
 @container (max-width:560px){#bar .text span{display:none}}
+.bar [data-mode]:disabled{opacity:.35;cursor:default}

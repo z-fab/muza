@@ -1,4 +1,28 @@
 {
   "format": 1,
-  "lang": "pt"
+  "lang": "pt",
+  "groups": [
+    {
+      "name": "Canvas",
+      "boards": [
+        "canvas",
+        "groups",
+        "prototype"
+      ]
+    },
+    {
+      "name": "Revisão",
+      "boards": [
+        "comments",
+        "approval"
+      ]
+    },
+    {
+      "name": "Outros estados",
+      "boards": [
+        "design-system",
+        "edges"
+      ]
+    }
+  ]
 }

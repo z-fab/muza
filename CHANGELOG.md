@@ -1,5 +1,11 @@
 # muza plugin changelog
 
+## 0.4.0 - 2026-12-27
+
+- Boards can be in groups, which open and close in the sidebar. A closed group shows the open comments, the differences and the problems of its boards.
+- What is out of use goes to the archive, at the foot of the sidebar. The board still opens, only for reading, with its comments and approvals, and leaves the counts, `muza status` and `muza check`.
+- Both are lists in `config.json`, that the agent keeps. No folder moves, so comments and approvals stay as they are. A project without them looks the same as before.
+
 ## 0.3.1 - 2026-12-26
 
 - What was typed in the prototype could be kept in the steps of a comment when the screen showed it again, after the field was empty or in another format. Now a text that appears after the typing is never kept.

@@ -25,11 +25,12 @@ const MARK = { draft: "draft", approved: "approved", changed: "changed after the
 function status(root, board) {
   const project = load(root);
   if (board && board !== "system" && !project.boards.some((b) => b.id === board)) fail(`There is no board "${board}". Boards: ${["system", ...project.boards.map((b) => b.id)].join(", ")}.`);
-  const items = project.items.filter((i) => !board || i.board === board).map((i) => ({
+  const { archived } = project;
+  const items = project.items.filter((i) => (board ? i.board === board : !archived.has(i.board))).map((i) => ({
     target: i.target, name: i.name, kind: i.kind, situation: i.situation, alternativeOf: i.alternativeOf || null, audit: i.audit || null,
     ...(i.kind === "screen" ? {} : { affects: affects(project, i.target) }),
   }));
-  const comments = project.comments.filter((c) => c.status === "open" && (!board || c.board === board))
+  const comments = project.comments.filter((c) => c.status === "open" && (board ? c.board === board : !archived.has(c.board)))
     .map(({ id, target, anchor, at, text: said, steps = [], replies = [], placed, waitsFor }) => ({ id, target, anchor, at, text: said, steps, replies, placed, waitsFor }));
   const { errors, warnings } = check(root, project);
 
@@ -39,8 +40,8 @@ function status(root, board) {
   const step = (s) => `${s.kind === "fill" ? "filled" : "clicked"} ${s.label ? JSON.stringify(s.label) : "an element"}${s.name ? ` (${s.name})` : ""}${s.times > 1 ? `, ${s.times} times` : ""}`;
   const waiting = items.filter((i) => i.situation !== "approved" || i.audit?.conforms === false);
   const out = [];
-  if (board) out.push(board, ...items.flatMap((i) => [line(i), ...(i.audit?.differences || []).filter((d) => !d.repeats).map((d) => `    ${d.title ? `${d.title}: ` : ""}${d.expected} → ${d.found}${d.anchor ? ` (${d.anchor})` : ""}${d.also.length ? `, also in ${d.also.join(", ")}` : ""}: ${DECISION[d.decision] || "not decided by the user"}`)]));
-  else out.push(`${project.boards.length} boards, ${items.length} items, ${items.filter((i) => i.situation === "approved").length} approved`, ...(waiting.length ? ["", "Waits for the user", ...waiting.map(line)] : []));
+  if (board) out.push(archived.has(board) ? `${board} (archived)` : board, ...items.flatMap((i) => [line(i), ...(i.audit?.differences || []).filter((d) => !d.repeats).map((d) => `    ${d.title ? `${d.title}: ` : ""}${d.expected} → ${d.found}${d.anchor ? ` (${d.anchor})` : ""}${d.also.length ? `, also in ${d.also.join(", ")}` : ""}: ${DECISION[d.decision] || "not decided by the user"}`)]));
+  else out.push(`${project.boards.length - archived.size} boards, ${items.length} items, ${items.filter((i) => i.situation === "approved").length} approved${archived.size ? `. In the archive: ${[...archived].join(", ")}` : ""}`, ...(waiting.length ? ["", "Waits for the user", ...waiting.map(line)] : []));
   if (comments.length && board) out.push("", "Open comments", ...comments.map(talk));
   if (comments.length && !board) {
     out.push("", "Open comments");
@@ -50,7 +51,7 @@ function status(root, board) {
     }
   }
   if (errors.length) out.push("", `${errors.length} error(s): run muza check`);
-  return { data: { items, comments, errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
+  return { data: { groups: project.groups, archived: [...archived], items, comments, errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
 }
 
 const RUN = {

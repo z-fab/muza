@@ -321,8 +321,8 @@ function actions(f) {
     uses && `<button class="text" data-uses="${esc(i.id)}" aria-expanded="${opened?.kind === "uses" && opened.frame === i.id}">${uses}</button>`,
     i.src && i.notes.length && `<button class="text" data-notes="${esc(i.id)}" aria-label="${T.notesOf(i.notes.length)}" title="${T.notesOf(i.notes.length)}">${icon("notes")}${i.notes.length}</button>`,
     i.src && `<button class="btn" data-use="${esc(i.id)}" aria-label="${esc(`${T.open}: ${i.name}`)}" title="${T.openHow}  I">${icon("use")}${T.open}</button>`,
-    i.src && i.situation !== "approved" && `<button class="btn main" data-approve="${esc(i.id)}" aria-label="${esc(`${approveLabel(i)}: ${i.name}`)}">${icon("ok")}${approveLabel(i)}</button>`,
-    i.src && i.situation === "approved" && chosen && board.group === "screens" && !i.audit && `<button class="btn" data-request="${esc(T.askAuditOf(i.name, board.name))}">${icon("copy")}${T.askAudit}</button>`,
+    i.src && i.situation !== "approved" && !board.archived && `<button class="btn main" data-approve="${esc(i.id)}" aria-label="${esc(`${approveLabel(i)}: ${i.name}`)}">${icon("ok")}${approveLabel(i)}</button>`,
+    i.src && i.situation === "approved" && chosen && board.group === "screens" && !board.archived && !i.audit && `<button class="btn" data-request="${esc(T.askAuditOf(i.name, board.name))}">${icon("copy")}${T.askAudit}</button>`,
   ].filter(Boolean).join("");
 }
 const FOCUS = ["select", "pin", "mark", "approve", "uses", "notes", "use", "audit", "request"];
@@ -434,13 +434,14 @@ function box(focus = false) {
     if (focus) pop.querySelector(confirm ? "[data-confirm]" : "button")?.focus();
   } else {
     pop.setAttribute("aria-label", comment ? T.commentNumber(comment.n) : T.comment);
-    pop.innerHTML = comment ? thread(comment, T, comment.placed && isLoose(comment)) : compose(frames.get(opened.frame).info.name, T, opened.steps);
+    pop.innerHTML = comment ? thread(comment, T, comment.placed && isLoose(comment), board?.archived) : compose(frames.get(opened.frame).info.name, T, opened.steps);
     const now = pop.querySelector("textarea");
-    now.value = drafts.get(boxKey()) || "";
-    if (comment) pop.classList.toggle("writing", now.value !== "" || cursor !== null);
+    if (now) now.value = drafts.get(boxKey()) || "";
+    if (!now) pop.classList.remove("writing");
+    else if (comment) pop.classList.toggle("writing", now.value !== "" || cursor !== null);
     else pop.classList.add("writing");
-    if (focus || cursor) now.focus({ preventScroll: true });
-    if (cursor) now.setSelectionRange(...cursor);
+    if (now && (focus || cursor)) now.focus({ preventScroll: true });
+    if (now && cursor) now.setSelectionRange(...cursor);
     const said = pop.querySelector(".talk");
     if (said) said.scrollTop = keep ?? said.scrollHeight;
   }
@@ -564,9 +565,9 @@ function drawPanel() {
   const title = kind === "comments" ? T.comments : kind === "notes" ? T.notesTitle : `${T.auditTitle}: ${f.name}`;
   const head = `<header><h2>${esc(title)}</h2><button class="icon" data-close-panel aria-label="${T.closePanel}">${icon("close")}</button></header>`;
   if (kind === "comments") {
-    const number = (k) => filtered(data.comments, k).length;
+    const number = (k) => filtered(listed(), k).length;
     panel.innerHTML = `${head}<div class="tools"><label class="search">${icon("search")}<input type="search" placeholder="${T.searchAll}" aria-label="${T.search}" value="${esc(search)}"></label><div class="seg" role="group" aria-label="${T.filter}">${["open", "resolved", "all"].map((k) => `<button data-filter="${k}" aria-pressed="${filter === k}">${T.filters[k]} ${number(k)}</button>`).join("")}</div>${number("resolved") ? `<label class="check"><input type="checkbox" id="show-done"${showDone ? " checked" : ""}>${T.showDone}</label>` : ""}</div><div class="body">${found()}</div>`;
-  } else panel.innerHTML = head + (kind === "audit" ? audit(f, board.name, T, side.item, Object.fromEntries(board.frames.map((x) => [x.id, x.name]))) : notes(noteList(), T, side.item));
+  } else panel.innerHTML = head + (kind === "audit" ? audit(f, board.name, T, side.item, Object.fromEntries(board.frames.map((x) => [x.id, x.name])), board.archived) : notes(noteList(), T, side.item));
   panel.querySelector(".body").scrollTop = top;
   if (typing) {
     const input = panel.querySelector("input");
@@ -574,7 +575,9 @@ function drawPanel() {
     input?.setSelectionRange(...typing);
   } else if (again) panel.querySelector(again)?.focus({ preventScroll: true });
 }
-const found = () => list(filtered(data.comments, filter, search), T, search, opened?.id);
+// The archive is out of the list, unless its board is the one on the canvas.
+const listed = () => data.comments.filter((c) => c.board === board?.id || !isArchived(c));
+const found = () => list(filtered(listed(), filter, search), T, search, opened?.id);
 panel.addEventListener("input", (e) => {
   if (e.target.id === "show-done") {
     showDone = e.target.checked;
@@ -702,6 +705,7 @@ function askApproval(id) {
 /* ---------- modes ---------- */
 const MODE_NAMES = ["move", "comment", "use"];
 function setMode(next) {
+  if (next === "comment" && board?.archived) return toast(T.readOnly);
   mode = next;
   for (const m of MODE_NAMES) stage.classList.toggle(`m-${m}`, m === mode);
   for (const b of document.querySelectorAll(".bar [data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === mode);
@@ -747,7 +751,7 @@ function enter(id, { comment = "", withNotes = false } = {}) {
     document.body.classList.add("proto");
     protoBar.hidden = false;
     measure();
-    mode = comment ? "comment" : "use";
+    mode = comment && !board.archived ? "comment" : "use";
   }
   visit(id, true);
   if (comment) openBox({ kind: "thread", id: comment });
@@ -863,26 +867,59 @@ const situation = (b) => {
   const official = b.frames.filter((f) => !f.alternativeOf);
   return official.some((f) => f.situation === "changed") ? "changed" : official.length && official.every((f) => f.situation === "approved") ? "approved" : "draft";
 };
+// What the user opened and closed in the sidebar, by the name of the group. The archive starts closed.
+const ARCHIVE = "archive";
+const folds = (() => {
+  try {
+    return new Map(JSON.parse(stored("muza-folds") || "[]"));
+  } catch {
+    return new Map();
+  }
+})();
+const foldName = (key) => (key === ARCHIVE ? ARCHIVE : `group ${data.groups[key].name}`);
+const isOpen = (key) => folds.get(foldName(key)) ?? key !== ARCHIVE;
+function fold(key, on) {
+  folds.set(foldName(key), on);
+  store("muza-folds", JSON.stringify([...folds]));
+}
+// A board that opens is seen in the sidebar.
+function unfold(b) {
+  const key = b?.archived ? ARCHIVE : data.groups.findIndex((g) => g.boards.includes(b?.id));
+  if (key !== -1 && !isOpen(key)) fold(key, true);
+}
+const isArchived = (c) => data.boards.some((b) => b.id === c.board && b.archived);
 function sidebar() {
+  const waiting = (list) => {
+    const bad = list.reduce((n, b) => n + b.problems.length + b.frames.reduce((m, f) => m + troublesOf(f).length, 0), 0);
+    const open = data.comments.filter((c) => c.status === "open" && list.some((b) => b.id === c.board)).length;
+    const differences = list.reduce((n, b) => n + b.frames.reduce((m, f) => m + (f.audit?.differences.filter((d) => !d.repeats).length || 0), 0), 0); // One that is in several screens counts once.
+    return { bad, open, differences };
+  };
+  const signs = ({ bad, open, differences }, tag = "") => `${bad ? `<span class="bad">${count(bad, T)}</span>` : ""}${tag ? `<span class="tag">${tag}</span>` : ""}${differences ? `<span class="bad" title="${T.differs}: ${T.differences(differences)}">${differences}</span>` : ""}${open ? `<span class="count" title="${T.openOnes(open)}">${open}</span>` : ""}`;
   const item = (b) => {
-    const bad = b.problems.length + b.frames.reduce((n, f) => n + troublesOf(f).length, 0);
-    const open = data.comments.filter((c) => c.board === b.id && c.status === "open").length;
-    const differences = b.frames.reduce((n, f) => n + (f.audit?.differences.filter((d) => !d.repeats).length || 0), 0); // One that is in several screens counts once.
-    const waits = b.group === "screens" ? "" : b.frames.some((f) => f.alternativeOf) ? T.alternative : "";
-    return `<button class="item" data-board="${esc(b.id)}" aria-current="${b === board}">${dot(mark(situation(b), { problems: bad, differences }, T))}<span class="name">${esc(b.name)}</span>${bad ? `<span class="bad">${count(bad, T)}</span>` : ""}${waits ? `<span class="tag">${waits}</span>` : ""}${differences ? `<span class="bad" title="${T.differs}: ${T.differences(differences)}">${differences}</span>` : ""}${open ? `<span class="count" title="${T.openOnes(open)}">${open}</span>` : ""}</button>`;
+    const w = waiting([b]);
+    return `<button class="item" data-board="${esc(b.id)}" aria-current="${b === board}">${dot(mark(situation(b), { problems: w.bad, differences: w.differences }, T))}<span class="name" title="${esc(b.name)}">${esc(b.name)}</span>${signs(w, b.group !== "screens" && b.frames.some((f) => f.alternativeOf) ? T.alternative : "")}</button>`;
   };
-  const group = (image, title, ...kinds) => {
-    const list = kinds.flatMap((k) => data.boards.filter((b) => b.group === k));
-    return list.length ? `<h2>${icon(image)}${title}</h2>${list.map(item).join("")}` : "";
+  const folder = (key, name, list, image = "") => {
+    if (!list.length) return "";
+    const on = isOpen(key);
+    return `<button class="fold" data-fold="${key}" aria-expanded="${on}" aria-controls="in-${key}">${icon("fold")}${image}<span class="name" title="${esc(name)}">${esc(name)}</span>${key === ARCHIVE ? "" : signs(waiting(list))}</button><div class="within" id="in-${key}" role="group" aria-label="${esc(name)}"${on ? "" : " hidden"}>${list.map(item).join("")}</div>`;
   };
-  const focused = document.activeElement?.dataset?.board;
-  $("#boards").innerHTML = group("screens", T.screens, "screens") + group("system", T.system, "foundations", "components");
-  const all = data.comments.filter((c) => c.status === "open").length;
+  const section = (image, title, inside) => (inside ? `<h2>${icon(image)}${title}</h2>${inside}` : "");
+  const drawn = data.boards.filter((b) => b.group === "screens" && !b.archived);
+  const loose = drawn.filter((b) => !data.groups.some((g) => g.boards.includes(b.id)));
+  const had = document.activeElement?.dataset;
+  const again = had?.board ? `[data-board="${had.board}"]` : had?.fold ? `[data-fold="${had.fold}"]` : "";
+  $("#boards").innerHTML = section("screens", T.screens, loose.map(item).join("") + data.groups.map((g, n) => folder(n, g.name, drawn.filter((b) => g.boards.includes(b.id)))).join(""))
+    + section("system", T.system, ["foundations", "components"].flatMap((k) => data.boards.filter((b) => b.group === k)).map(item).join(""));
+  $("#archive").innerHTML = folder(ARCHIVE, T.archive, data.boards.filter((b) => b.archived), icon("archive"));
+  $("#archive").hidden = !$("#archive").innerHTML;
+  const all = data.comments.filter((c) => c.status === "open" && !isArchived(c)).length;
   $("#toggle-list").innerHTML = `${icon("list")}<span>${T.comments}</span>${all ? `<span class="count">${all}</span>` : ""}`;
-  if (focused) $(`[data-board="${focused}"]`)?.focus();
+  if (again) $(again)?.focus();
 }
 function trail() {
-  $("#trail").innerHTML = board ? `<b>${esc(board.name)}</b>` : "";
+  $("#trail").innerHTML = board ? `<b>${esc(board.name)}</b>${board.archived ? `<span class="tag" title="${T.readOnly}">${T.archived}</span>` : ""}` : "";
   document.title = board ? `${board.name}, ${data.name}` : data.name;
 }
 function emptyState() {
@@ -918,6 +955,7 @@ function show(next, wanted = "") {
   for (const f of frames.values()) f.element.remove();
   frames.clear();
   board = next;
+  unfold(board);
   opened = null;
   flyTo = "";
   if (side.kind !== "comments") side = { kind: "", frame: "", item: -1 };
@@ -951,6 +989,10 @@ function sync() {
     setMode("move");
     fitAll(false);
   }
+  for (const b of document.querySelectorAll('[data-mode="comment"]')) {
+    b.disabled = Boolean(board?.archived);
+    b.title = b.disabled ? T.readOnly : "";
+  }
   arrange();
   if (proto) drawProtoBar();
   labels();
@@ -959,6 +1001,10 @@ function sync() {
   emptyState();
   drawPanel();
   box();
+  // The board went to the archive while the user was commenting or approving.
+  if (!board?.archived) return;
+  if (mode === "comment") setMode(proto ? "use" : "move");
+  if (opened?.kind === "confirm") openBox(null);
 }
 let asking = null;
 let again = false;
@@ -1142,6 +1188,13 @@ document.addEventListener("click", (e) => {
   const d = t.dataset;
   if (e.detail && t.closest(".bar,.top,.side")) t.blur();
   if (ACTIONS[t.id]) return ACTIONS[t.id]();
+  if (d.fold) {
+    const key = d.fold === ARCHIVE ? ARCHIVE : Number(d.fold);
+    fold(key, !isOpen(key));
+    t.setAttribute("aria-expanded", isOpen(key));
+    t.nextElementSibling.hidden = !isOpen(key);
+    return undefined;
+  }
   if (d.board) return show(data.boards.find((b) => b.id === d.board));
   if (d.mode) return setMode(d.mode);
   if (d.select) return select(d.select);

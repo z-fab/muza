@@ -1,6 +1,6 @@
 // The words of the page, in the language of config.json.
 const en = {
-  screens: "Screens", system: "Design System", boards: "Boards and Design System", canvas: "Canvas",
+  screens: "Screens", system: "Design System", archive: "Archive", archived: "archived", readOnly: "Archived board: read only", boards: "Boards and Design System", canvas: "Canvas",
   draft: "Draft", approved: "Approved", changed: "Changed after the approval",
   problem: "problem", problems: (n) => `${n} problems`, noScreen: "This screen did not open",
   scriptError: (m) => `The script of this screen failed: ${m}`,
@@ -36,7 +36,7 @@ const en = {
   askAudit: "Copy audit request", copyDecisions: "Copy decisions",
 };
 const pt = {
-  screens: "Telas", system: "Design System", boards: "Boards e Design System", canvas: "Canvas",
+  screens: "Telas", system: "Design System", archive: "Arquivo", archived: "arquivado", readOnly: "Board arquivado: só leitura", boards: "Boards e Design System", canvas: "Canvas",
   draft: "Rascunho", approved: "Aprovada", changed: "Mudou depois da aprovação",
   problem: "problema", problems: (n) => `${n} problemas`, noScreen: "Esta tela não abriu",
   scriptError: (m) => `O script desta tela falhou: ${m}`,

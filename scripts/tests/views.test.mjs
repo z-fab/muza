@@ -79,3 +79,13 @@ test("a comment in use says the steps, and not that its place is gone", () => {
   assert.match(compose("Mobile", T, used.steps), /Depois de clicar em <b>Menu/);
   assert.doesNotMatch(compose("Mobile", T), /class="turn/);
 });
+
+test("in the archive a conversation and an audit have nothing to press, and keep what was decided", () => {
+  const T = WORDS.en;
+  const talk = thread(c(), T, false, true);
+  assert.match(talk, /Bigger button/);
+  assert.doesNotMatch(talk, /data-resolve|data-send|<textarea/);
+  const report = audit({ name: "Desktop", audit: { at: "2027-01-01T10:00:00Z", app: "", differences: [{ expected: "a", found: "b", decision: "app" }] } }, "Home", T, -1, {}, true);
+  assert.match(report, /Fix the app/);
+  assert.doesNotMatch(report, /data-decision|data-request/);
+});
