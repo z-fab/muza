@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { audit, filtered, list, mark, dot, notes, requestOfDecisions, thread } from "../../app/views.mjs";
+import { audit, compose, filtered, hint, list, mark, dot, notes, requestOfDecisions, thread } from "../../app/views.mjs";
 import { WORDS } from "../../app/words.mjs";
 
 const bad = '<img src=x onerror="a()">';
-const c = (over) => ({ id: "a1", n: 1, board: "home", frame: "desktop", frameName: "Desktop", boardName: "Home", anchor: "cta", at: [0, 0], text: "Bigger button", status: "open", created: "2027-01-01T10:00:00Z", replies: [], placed: true, waitsFor: "agent", ...over });
+const c = (over) => ({ id: "a1", n: 1, board: "home", frame: "desktop", frameName: "Desktop", boardName: "Home", anchor: "cta", at: [0, 0], text: "Bigger button", status: "open", created: "2027-01-01T10:00:00Z", replies: [], placed: true, waitsFor: "agent", steps: [], ...over });
 
 test("both languages have the same words", () => {
   assert.deepEqual(Object.keys(WORDS.pt).sort(), Object.keys(WORDS.en).sort());
@@ -67,4 +67,15 @@ test("a difference that is in other screens says where, in the panel and in the 
   assert.equal(html.split(`<dt>${T.alsoIn}</dt>`).length, 2);
   assert.doesNotMatch(html, /<img/);
   assert.match(requestOfDecisions(frame, "Home", T, { mobile: "Mobile" }), /Color, also in Mobile: fix the app/);
+});
+
+test("a comment in use says the steps, and not that its place is gone", () => {
+  const T = WORDS.pt;
+  const used = c({ placed: false, steps: [{ kind: "click", name: "top.menu", label: "Menu", times: 1 }, { kind: "fill", name: "email", label: "", times: 1 }, { kind: "click", name: "", label: bad, times: 3 }] });
+  const html = thread(used, T, true);
+  assert.match(html, /Depois de clicar em <b>Menu<\/b>, preencher <b>email<\/b>, clicar em <b>[^<]*<\/b> 3 vezes/);
+  assert.ok(!html.includes(T.lostPlace) && !html.includes(T.hiddenNow));
+  assert.ok(hint(used, T).includes(T.inUse) && list([used], T, "", "").includes(T.inUse));
+  assert.match(compose("Mobile", T, used.steps), /Depois de clicar em <b>Menu/);
+  assert.doesNotMatch(compose("Mobile", T), /class="turn/);
 });

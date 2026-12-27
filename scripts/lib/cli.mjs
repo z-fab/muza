@@ -30,12 +30,13 @@ function status(root, board) {
     ...(i.kind === "screen" ? {} : { affects: affects(project, i.target) }),
   }));
   const comments = project.comments.filter((c) => c.status === "open" && (!board || c.board === board))
-    .map(({ id, target, anchor, at, text: said, replies = [], placed, waitsFor }) => ({ id, target, anchor, at, text: said, replies, placed, waitsFor }));
+    .map(({ id, target, anchor, at, text: said, steps = [], replies = [], placed, waitsFor }) => ({ id, target, anchor, at, text: said, steps, replies, placed, waitsFor }));
   const { errors, warnings } = check(root, project);
 
   const line = (i) => [`  ${i.target}: ${MARK[i.situation]}`, i.alternativeOf && `alternative of ${i.alternativeOf}`, i.audit && (i.audit.conforms ? "conforms" : `does not conform (${i.audit.differences.length})`),
     i.situation !== "approved" && i.affects?.length && `affects ${i.affects.join(", ")}`].filter(Boolean).join(" · ");
-  const talk = (c) => [`  ${c.id} · ${c.target} · ${c.anchor || "no element"}${c.placed ? "" : " (no place)"} · waits for the ${c.waitsFor}`, `    user: ${c.text}`, ...c.replies.map((r) => `    ${r.by}: ${r.text}`)].join("\n");
+  const talk = (c) => [`  ${c.id} · ${c.target} · ${c.anchor || "no element"}${c.placed ? "" : " (no place)"} · waits for the ${c.waitsFor}`, ...(c.steps.length ? [`    seen after: ${c.steps.map(step).join(", ")}`] : []), `    user: ${c.text}`, ...c.replies.map((r) => `    ${r.by}: ${r.text}`)].join("\n");
+  const step = (s) => `${s.kind === "fill" ? "filled" : "clicked"} ${s.label ? `"${s.label}"` : "an element"}${s.name ? ` (${s.name})` : ""}${s.times > 1 ? `, ${s.times} times` : ""}`;
   const waiting = items.filter((i) => i.situation !== "approved" || i.audit?.conforms === false);
   const out = [];
   if (board) out.push(board, ...items.flatMap((i) => [line(i), ...(i.audit?.differences || []).filter((d) => !d.repeats).map((d) => `    ${d.title ? `${d.title}: ` : ""}${d.expected} → ${d.found}${d.anchor ? ` (${d.anchor})` : ""}${d.also.length ? `, also in ${d.also.join(", ")}` : ""}: ${DECISION[d.decision] || "not decided by the user"}`)]));

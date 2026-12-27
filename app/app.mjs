@@ -1,5 +1,5 @@
-import { GAP, actionsAt, apart, areaAt, beside, center, elementAt, fit, isMissing, near, over, partOf, place, pointOf, roomOf, seenOf, spread, toWorld, zoomAt } from "./geometry.mjs";
-import { audit, compose, count, day, dot, esc, filtered, hint, icon, list, mark, notes, thread } from "./views.mjs";
+import { GAP, actionsAt, apart, areaAt, beside, center, destination, elementAt, fit, isMissing, near, over, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "./geometry.mjs";
+import { audit, compose, count, day, dot, esc, filtered, hint, icon, list, mark, notes, screens, thread } from "./views.mjs";
 import { WORDS } from "./words.mjs";
 
 const $ = (s) => document.querySelector(s);
@@ -28,6 +28,8 @@ const areas = $("#areas");
 const marks = $("#marks");
 const pop = $("#pop");
 const panel = $("#panel");
+const protoBar = $("#proto");
+const menu = $("#menu");
 const COMMAND = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 let T = WORDS.en;
 let data = null;
@@ -36,7 +38,8 @@ let selected = "";
 let cam = { x: 0, y: 0, z: 1 };
 let layout = place([]);
 let untouched = true; // Nobody moved the camera since the board opened: keep it fitted while the screens load.
-let mode = "move"; // "move", "comment" or "interact"
+let mode = "move"; // "move" or "comment" on the canvas; "use" or "comment" in the prototype
+let proto = null; // The screen open as a prototype: { id, first, cam, untouched, past, steps }
 let slow = false;
 let opened = null; // The box on the canvas: { kind: "new", frame, anchor, at }, { kind: "thread", id } { kind: "confirm", frame, seen } or { kind: "uses", frame }
 let side = { kind: "", frame: "", item: -1 }; // The panel: "comments", "audit" or "notes", and the item chosen in it.
@@ -58,6 +61,7 @@ let points = []; // The marks of an audit or of the notes: { d, spot }
 const heightOf = (f) => (f.fixed || !f.src ? f.view : Math.max(board.group === "screens" ? f.view : 0, heights.get(f.target) || f.view));
 
 function arrange() {
+  if (proto) return arrangeProto();
   layout = place([...frames.values()].map((f) => ({ ...f.info, height: heightOf(f.info) })));
   for (const [id, f] of frames) {
     const b = layout.boxes[id];
@@ -70,6 +74,7 @@ const KEEP = 12;
 function mount() {
   if (!board) return;
   const view = bounds;
+  const live = proto?.id;
   const wanted = new Set(near(layout.boxes, cam, view, 0.5));
   const keep = new Set(near(layout.boxes, cam, view, 2));
   let living = [...frames.values()].filter((f) => f.iframe).length;
@@ -78,10 +83,12 @@ function mount() {
     if (!f.iframe && wanted.has(id) && f.info.src) {
       const iframe = document.createElement("iframe");
       iframe.sandbox = "allow-scripts allow-forms";
-      iframe.name = `${mode === "interact" ? "live" : ""} ${slow ? "slow" : ""}`;
-      iframe.tabIndex = mode === "interact" ? 0 : -1;
+      iframe.name = `${id === live ? "live" : ""} ${slow ? "slow" : ""}`;
+      iframe.tabIndex = id === live && mode === "use" ? 0 : -1;
       iframe.title = f.info.name;
-      iframe.src = f.info.src;
+      // On the canvas "vh" is a part of the first window; in the prototype, of the window there is.
+      iframe.src = id === live ? f.info.src.replace(/([?&])h=\d+/, `$1h=${layout.boxes[id].height}`) : f.info.src;
+      if (id === live) proto.steps = [];
       f.iframe = iframe;
       f.src = f.info.src;
       failures.delete(f.info.target);
@@ -103,7 +110,7 @@ addEventListener("message", (e) => {
   const f = [...frames.values()].find((x) => x.iframe && x.iframe.contentWindow === e.source);
   const said = e.data;
   if (!f || said === null || typeof said !== "object") return;
-  const interacting = mode === "interact";
+  const live = f.info.id === proto?.id;
   if (said.muza === "places" && Array.isArray(said.list)) {
     const list = said.list.slice(0, 5000).filter((o) => Array.isArray(o) && typeof o[0] === "string" && (o.length === 5 || o.length === 9) && o.slice(1).every(Number.isFinite));
     const names = (l) => l && JSON.stringify(l.map((o) => o[0]));
@@ -118,27 +125,33 @@ addEventListener("message", (e) => {
     }
     draw();
     const waiting = data.comments.find((c) => c.id === flyTo);
-    if (waiting?.frame === f.info.id && waiting.board === board.id && isKnown(waiting)) toPin(waiting);
+    if (waiting?.frame === f.info.id && waiting.board === board.id && isKnown(waiting)) reach(waiting);
   } else if (said.muza === "top" && typeof said.name === "string") {
     top = { frame: f.info.id, x: said.x, y: said.y, name: said.name };
     answered();
     hover();
-  } else if (said.muza === "wheel" && interacting && [said.x, said.y, said.dx, said.dy].every(Number.isFinite)) {
-    const b = layout.boxes[f.info.id];
-    wheel({ deltaX: said.dx, deltaY: said.dy, deltaMode: said.mode, shiftKey: said.shift, zoom: said.zoom }, cam.x + (b.x + said.x) * cam.z, cam.y + (b.y + said.y) * cam.z);
-  } else if (said.muza === "key" && interacting && typeof said.key === "string") {
-    if (said.key === " ") hold(said.down === true);
-    else if (said.down) press(said.key);
+  } else if (live && said.muza === "key" && typeof said.key === "string") press(said.key);
+  else if (live && said.muza === "pointer" && Number.isFinite(said.y)) stir(cam.y + said.y * cam.z);
+  else if (live && said.muza === "go" && typeof said.to === "string") {
+    const to = destination(said.to.trim().split(/\s+/), f.info, board.frames);
+    if (to) visit(to.id);
+    else toast(T.deadLink);
+  } else if (live && said.muza === "deadlink") toast(T.deadLink);
+  else if (live && said.muza === "step" && mode === "use" && ["click", "fill"].includes(said.kind) && [said.name, said.label].every((v) => typeof v === "string")) {
+    proto.steps = withStep(proto.steps, { kind: said.kind, name: said.name.slice(0, 200), label: said.label.slice(0, 60) });
   } else if (said.muza === "size" && Number.isFinite(said.height)) {
     const height = Math.max(1, Math.min(20000, Math.ceil(said.height)));
     if (heights.get(f.info.target) === height) return;
+    if (live) return; // There it is as tall as the window.
     heights.set(f.info.target, height);
+    if (proto) return;
     arrange();
     labels();
     if (untouched) look(opening());
     else draw();
   } else if (said.muza === "error" && !failure(f.info)) {
     failures.set(f.info.target, { src: f.src, text: T.scriptError(String(said.message).slice(0, 300)) });
+    if (live) toast(failure(f.info), true);
     labels();
     sidebar();
     draw();
@@ -202,7 +215,7 @@ function settle() {
     });
     const [named, plain] = bar.sizes;
     // A screen shows its actions when there is room to read it and to hold them, or when it is the selected one.
-    if (!rank(bar) && !(cam.z >= 0.6 ? plain.width <= bar.room * cam.z - 8 : o.width >= plain.width + 150)) return [];
+    if (!rank(bar) && !(cam.z >= 0.6 ? plain.width <= bar.room * cam.z - 8 : o.width >= plain.width + 96)) return [];
     const tall = isTall(bar.name, nameWidth(o)) ? 42 : 26;
     // With the name out of the window, the actions say whose they are.
     const first = actionsAt(o, plain, size(), tall);
@@ -221,6 +234,7 @@ function settle() {
   points.forEach((p, n) => { p.spot = places[n]; });
 }
 function move(next) {
+  if (proto) return;
   untouched = false;
   cancelAnimationFrame(flying);
   look(next);
@@ -248,6 +262,7 @@ function opening() {
   return board.group === "screens" || whole.z > z * 0.8 ? whole : { z, x: (size().width - layout.size.width * z) / 2, y: over(layout.areas.length > 0) };
 }
 function fitAll(smooth = true, to = layout.size && fit(layout.size, size(), layout.areas.length > 0)) {
+  if (proto) return;
   untouched = true;
   if (!layout.size) return;
   if (smooth) fly(to);
@@ -256,7 +271,7 @@ function fitAll(smooth = true, to = layout.size && fit(layout.size, size(), layo
 const zoomBy = (factor, x = size().width / 2, y = bounds.height / 2) => layout.size && move(zoomAt(cam, factor, x, y));
 function goTo(id) {
   const b = layout.boxes[id];
-  if (!b) return;
+  if (!b || proto) return;
   untouched = false;
   const z = Math.min(1, (size().width - 120) / b.width);
   const to = center(b, size(), z);
@@ -286,7 +301,7 @@ const pinPoint = (c) => {
 const isLoose = (c) => !c.placed || isMissing(spotsOf(c.frame), c.anchor, entering.has(frames.get(c.frame)?.info.target));
 const isKnown = (c) => isLoose(c) || !c.anchor || !!spotsOf(c.frame)?.some((o) => o[0] === c.anchor);
 const ownComments = () => (board ? data.comments.filter((c) => c.board === board.id) : []);
-const noteList = () => board.frames.flatMap((f) => f.notes.map((n) => ({ ...n, frame: f.id, frameName: f.name })));
+const noteList = () => (proto ? frames.get(proto.id).info.notes.map((n) => ({ ...n, frame: proto.id })) : []);
 const items = () => (side.kind === "audit" ? frames.get(side.frame)?.info.audit?.differences.map((d) => ({ ...d, frame: side.frame })) || [] : side.kind === "notes" ? noteList() : []);
 const around = (b, d) => ({ x: b.x - d, y: b.y - d, width: b.width + 2 * d, height: b.height + 2 * d });
 
@@ -303,11 +318,13 @@ function actions(f) {
     i.audit?.differences.length && `<button class="text bad" data-audit="${esc(i.id)}" title="${T.auditOn(day(i.audit.at, T))}">${icon("alert")}${T.differs} ${i.audit.differences.length}</button>`,
     i.audit && !i.audit.differences.length && chosen && `<button class="text" data-audit="${esc(i.id)}" title="${T.auditOn(day(i.audit.at, T))}">${T.seeAudit}</button>`,
     uses && `<button class="text" data-uses="${esc(i.id)}" aria-expanded="${opened?.kind === "uses" && opened.frame === i.id}">${uses}</button>`,
+    i.src && i.notes.length && `<button class="text" data-notes="${esc(i.id)}" aria-label="${T.notesOf(i.notes.length)}" title="${T.notesOf(i.notes.length)}">${icon("notes")}${i.notes.length}</button>`,
+    i.src && `<button class="btn" data-use="${esc(i.id)}" aria-label="${esc(`${T.open}: ${i.name}`)}" title="${T.openHow}  I">${icon("use")}${T.open}</button>`,
     i.src && i.situation !== "approved" && `<button class="btn main" data-approve="${esc(i.id)}" aria-label="${esc(`${approveLabel(i)}: ${i.name}`)}">${icon("ok")}${approveLabel(i)}</button>`,
     i.src && i.situation === "approved" && chosen && board.group === "screens" && !i.audit && `<button class="btn" data-request="${esc(T.askAuditOf(i.name, board.name))}">${icon("copy")}${T.askAudit}</button>`,
   ].filter(Boolean).join("");
 }
-const FOCUS = ["select", "pin", "mark", "approve", "uses", "audit", "request"];
+const FOCUS = ["select", "pin", "mark", "approve", "uses", "notes", "use", "audit", "request"];
 function labels() {
   const had = marks.contains(document.activeElement) ? document.activeElement.dataset : null;
   const key = had && FOCUS.find((k) => k in had);
@@ -329,7 +346,8 @@ function labels() {
     }, areas);
   }
   const own = ownComments();
-  for (const [id, f] of frames) {
+  if (proto && !frames.get(proto.id).info.src) add(`<div class="broken"><b>${T.noScreen}</b></div>`, () => onScreen(layout.boxes[proto.id]));
+  for (const [id, f] of proto ? [] : frames) {
     const i = f.info;
     const others = board.frames.some((x) => x.alternativeOf === id);
     const role = i.alternativeOf ? T.alternative : others ? T.current : "";
@@ -342,7 +360,7 @@ function labels() {
     if (!i.src) add(`<div class="broken"><b>${T.noScreen}</b></div>`, area);
     const loose = own.filter((c) => c.frame === id && c.status === "open" && isLoose(c));
     const m = mark(i.situation, { problems: troubles(f).length, differences: i.audit?.differences.length }, T);
-    const label = add(`<div class="label small${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${dot(m)}<b>${esc(i.name)}</b><span>${i.width} × ${heightOf(i)}</span></button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}</div>`, () => {
+    const label = add(`<div class="label small${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${dot(m)}<b>${esc(i.name)}</b><span>${i.width} × ${heightOf(i)}</span></button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : c.placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}</div>`, () => {
       const o = area();
       if (!o) return null;
       const beside = bar?.spot;
@@ -362,7 +380,9 @@ function labels() {
       bars.push(bar);
     }
   }
-  const chosen = items()[side.item];
+  // While the user comments, the numbers of the notes would look like the ones of the comments.
+  const shown = side.kind === "notes" && mode !== "use" ? [] : items();
+  const chosen = shown[side.item];
   if (chosen) add(`<div class="target ${side.kind}"></div>`, () => {
     const o = elementBox(chosen.frame, chosen.anchor);
     return o && around(onScreen(o), 1.5);
@@ -380,11 +400,11 @@ function labels() {
   for (const c of own) {
     if (c.status === "resolved" && !showDone && opened?.id !== c.id) continue;
     // A pin over a button would take the click of who is using the screen.
-    if (!frames.has(c.frame) || isLoose(c) || (mode === "interact" && opened?.id !== c.id)) continue;
+    if (!frames.has(c.frame) || isLoose(c) || (proto && (c.frame !== proto.id || mode !== "comment"))) continue;
     add(`<button class="pin${c.status === "resolved" ? " done" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}${c.status === "resolved" ? `, ${T.resolvedOne}` : ""}">${c.n}</button>`, () => pinPoint(c));
   }
-  points = items().map((d) => ({ d, spot: null }));
-  points.forEach((p, n) => add(`<button class="mark ${side.kind}${side.item === n ? " on" : ""}" data-mark="${n}" aria-label="${side.kind === "audit" ? T.point : T.notesShort} ${n + 1}">${n + 1}</button>`, () => p.spot));
+  points = shown.map((d) => ({ d, spot: null }));
+  points.forEach((p, n) => add(`<button class="mark ${side.kind}${side.item === n ? " on" : ""}" data-mark="${n}" aria-label="${side.kind === "audit" ? T.point : T.note} ${n + 1}">${n + 1}</button>`, () => p.spot));
   if (key) marks.querySelector(`[data-${key}="${CSS.escape(value)}"]`)?.focus();
 }
 
@@ -413,7 +433,7 @@ function box(focus = false) {
     if (focus) pop.querySelector(confirm ? "[data-confirm]" : "button")?.focus();
   } else {
     pop.setAttribute("aria-label", comment ? T.commentNumber(comment.n) : T.comment);
-    pop.innerHTML = comment ? thread(comment, T, comment.placed && isLoose(comment)) : compose(frames.get(opened.frame).info.name, T);
+    pop.innerHTML = comment ? thread(comment, T, comment.placed && isLoose(comment)) : compose(frames.get(opened.frame).info.name, T, opened.steps);
     const now = pop.querySelector("textarea");
     now.value = drafts.get(boxKey()) || "";
     if (comment) pop.classList.toggle("writing", now.value !== "" || cursor !== null);
@@ -460,7 +480,7 @@ function openBox(next) {
 }
 
 /* ---------- where a comment would go ---------- */
-const frameAt = (p) => [...frames.keys()].find((k) => {
+const frameAt = (p) => Object.keys(layout.boxes).find((k) => {
   const b = layout.boxes[k];
   return p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
 });
@@ -515,8 +535,12 @@ function under([x, y]) {
 /* ---------- the panel: comments, audit or notes ---------- */
 function openPanel(kind, frame = "") {
   side = { kind, frame, item: -1 };
-  if (untouched) fitAll(true, layout.size && opening());
-  else if (selected && (kind === "audit" || kind === "notes")) goTo(selected); // The panel must not cover it.
+  if (proto) {
+    drawPanel(); // The screen goes to the middle of what the panel leaves.
+    arrange();
+    look(cam);
+  } else if (untouched) fitAll(true, layout.size && opening());
+  else if (selected && kind === "audit") goTo(selected); // The panel must not cover it.
   drawPanel();
   labels();
   draw();
@@ -567,8 +591,9 @@ function choose(n, fromPanel) {
   labels();
   draw();
   const d = items()[n];
+  if (proto) frames.get(proto.id).iframe?.contentWindow.postMessage({ muza: "show", name: d.anchor || "" }, "*");
   if (!fromPanel) return panel.querySelector(`[data-item="${n}"]`)?.scrollIntoView({ block: "nearest" });
-  if (narrow()) return undefined;
+  if (narrow() || proto) return undefined;
   const o = elementBox(d.frame, d.anchor);
   if (!o) return goTo(d.frame);
   const view = size();
@@ -578,6 +603,12 @@ function choose(n, fromPanel) {
 }
 
 /* ---------- comments ---------- */
+// What the canvas does not show is in a state of the screen: it opens in the prototype, with the steps to get there.
+const inUse = (c) => c.steps.length > 0 && isLoose(c);
+const reach = (c) => {
+  flyTo = "";
+  return inUse(c) ? enter(c.frame, { comment: c.id }) : toPin(c);
+};
 function toPin(c) {
   flyTo = "";
   const places = c.anchor ? spotsOf(c.frame) : [];
@@ -596,7 +627,7 @@ function goComment(id) {
   if (home && home !== board) show(home);
   openBox({ kind: "thread", id });
   if (!frames.has(c.frame) || !home) return;
-  if (isKnown(c)) return toPin(c);
+  if (isKnown(c)) return reach(c);
   flyTo = id;
   goTo(c.frame);
 }
@@ -634,7 +665,7 @@ async function sendText() {
   const from = opened;
   const key = boxKey();
   if (from.kind === "new") {
-    const made = await write("comment", { target: frames.get(from.frame).info.target, anchor: from.anchor, at: from.at, text });
+    const made = await write("comment", { target: frames.get(from.frame).info.target, anchor: from.anchor, at: from.at, text, steps: from.steps });
     if (!made) return undefined;
     drafts.delete(key);
     const c = data.comments.find((x) => x.id === made.comment.id);
@@ -668,31 +699,146 @@ function askApproval(id) {
 }
 
 /* ---------- modes ---------- */
+const MODE_NAMES = ["move", "comment", "use"];
 function setMode(next) {
   mode = next;
-  for (const m of ["move", "comment", "interact"]) {
-    stage.classList.toggle(`m-${m}`, m === mode);
-    $(`[data-mode=${m}]`).setAttribute("aria-pressed", m === mode);
-  }
+  for (const m of MODE_NAMES) stage.classList.toggle(`m-${m}`, m === mode);
+  for (const b of document.querySelectorAll(".bar [data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === mode);
   if (document.activeElement?.tagName === "IFRAME") document.activeElement.blur();
-  if (mode !== "comment" && opened?.kind === "new") openBox(null);
-  if (mode !== "interact" && side.kind === "notes") openPanel("");
+  if (opened && (mode === "use" || (mode !== "comment" && opened.kind === "new"))) openBox(null);
   tellScreens();
   labels();
   draw();
+  stir();
 }
 function tellScreens() {
   $("#slow").setAttribute("aria-pressed", slow);
-  for (const f of frames.values()) {
+  for (const [id, f] of frames) {
     if (!f.iframe) continue;
-    f.iframe.tabIndex = mode === "interact" ? 0 : -1;
-    f.iframe.contentWindow.postMessage({ muza: "state", live: mode === "interact", slow }, "*");
+    f.iframe.tabIndex = id === proto?.id && mode === "use" ? 0 : -1;
+    f.iframe.contentWindow.postMessage({ muza: "state", live: id === proto?.id, slow }, "*");
   }
 }
-function repeat() {
-  for (const f of frames.values()) if (f.iframe) unmount(f);
-  mount();
+
+/* ---------- the prototype: one screen in the whole window ---------- */
+// It is the same stage with one screen in it, so comments, notes and pins work as on the canvas.
+function arrangeProto() {
+  const f = frames.get(proto.id);
+  const room = size();
+  const { width, height, scale } = prototypeSize(f.info, room);
+  layout = { size: { width, height }, areas: [], boxes: { [proto.id]: { x: 0, y: 0, width, height } } };
+  f.element.style.cssText = `transform:none;width:${width}px;height:${height}px`;
+  cam = { x: (room.width - width * scale) / 2, y: (room.height - height * scale) / 2, z: scale };
 }
+// A screen starts from the beginning each time, on the canvas and in the prototype.
+function restart(f) {
+  if (f.iframe) unmount(f);
+  spots.delete(f.info.target);
+  entering.delete(f.info.target);
+}
+function enter(id, { comment = "", withNotes = false } = {}) {
+  if (!frames.has(id)) return;
+  if (!proto) {
+    cancelAnimationFrame(flying);
+    proto = { id, first: id, cam, untouched, past: [], steps: [] };
+    opened = null;
+    side = { kind: withNotes ? "notes" : "", frame: "", item: -1 };
+    document.body.classList.add("proto");
+    protoBar.hidden = false;
+    measure();
+    mode = comment ? "comment" : "use";
+  }
+  visit(id, true);
+  if (comment) openBox({ kind: "thread", id: comment });
+}
+function visit(id, back = false) {
+  const before = frames.get(proto.id);
+  before.element.classList.remove("on");
+  restart(before);
+  if (!back && id !== proto.id) proto.past.push(proto.id);
+  proto.id = id;
+  proto.steps = [];
+  const f = frames.get(id);
+  restart(f);
+  f.element.classList.add("on");
+  opened = null;
+  if (side.kind === "notes") side = { kind: f.info.notes.length ? "notes" : "", frame: "", item: -1 };
+  $("#toast").hidden = true;
+  showMenu(false);
+  drawPanel();
+  arrange();
+  box();
+  select(id);
+  look(cam);
+  mount();
+  drawProtoBar();
+  setMode(mode);
+}
+const goBack = () => {
+  // A screen that left the board while the prototype was open is skipped.
+  let id = proto.past.pop();
+  while (id && !frames.has(id)) id = proto.past.pop();
+  if (id) visit(id, true);
+};
+// Takes the prototype off the stage. The caller says what comes in its place.
+function shut() {
+  const last = frames.get(proto.id);
+  if (last) {
+    last.element.classList.remove("on");
+    restart(last);
+  }
+  proto = null;
+  slow = false;
+  opened = null;
+  side = { kind: "", frame: "", item: -1 };
+  $("#toast").hidden = true;
+  protoBar.hidden = true;
+  showMenu(false);
+  document.body.classList.remove("proto");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  measure();
+  arrange();
+}
+function leave() {
+  const { id, first, cam: before, untouched: was } = proto;
+  shut();
+  cam = before;
+  untouched = was;
+  setMode("move");
+  sync();
+  select(id);
+  if (untouched) fitAll(false, layout.size && opening());
+  else look(cam);
+  mount();
+  if (selected && id !== first) goTo(id);
+}
+function drawProtoBar() {
+  const { info } = frames.get(proto.id);
+  $("#where").innerHTML = `<span>${esc(info.name)}</span>${icon("down")}`;
+  $("#where").title = T.change;
+  $("#back").disabled = !proto.past.some((id) => frames.has(id));
+  $("#notes").disabled = !info.notes.length;
+  const focused = menu.contains(document.activeElement) && document.activeElement.dataset.screen;
+  menu.innerHTML = screens(board.frames, proto.id, T);
+  if (focused) menu.querySelector(`[data-screen="${CSS.escape(focused)}"]`)?.focus();
+}
+function showMenu(on) {
+  menu.hidden = !on;
+  $("#where").setAttribute("aria-expanded", on);
+  stir();
+}
+// The bar leaves while the user uses the screen, and comes back with the pointer at the bottom of the window.
+let leaving = 0;
+function stir(y = 0) {
+  if (proto && mode === "use" && menu.hidden && y < bounds.height - 80) {
+    leaving ||= setTimeout(() => protoBar.classList.add("away"), 3000);
+    return;
+  }
+  clearTimeout(leaving);
+  leaving = 0;
+  protoBar.classList.remove("away");
+}
+const fill = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 
 /* ---------- the sidebar, the top and what an item reaches ---------- */
 const reached = (targets, title) => {
@@ -766,6 +912,8 @@ function select(id) {
   draw();
 }
 function show(next, wanted = "") {
+  if (proto) shut();
+  if (mode === "use") setMode("move");
   for (const f of frames.values()) f.element.remove();
   frames.clear();
   board = next;
@@ -797,7 +945,13 @@ function sync() {
     f.info = info;
     frames.set(info.id, f);
   }
+  if (proto && !frames.has(proto.id)) {
+    shut(); // Its screen left the board.
+    setMode("move");
+    fitAll(false);
+  }
   arrange();
+  if (proto) drawProtoBar();
   labels();
   sidebar();
   trail();
@@ -881,7 +1035,8 @@ stage.addEventListener("pointerdown", (e) => {
 stage.addEventListener("pointermove", (e) => {
   pointer = e.target.closest(".bar,.acts,#pop,#panel,button") ? null : spot(e);
   if (!drag) hover();
-  if (!drag || !layout.size) return;
+  if (proto) stir(e.clientY - bounds.top);
+  if (!drag || !layout.size || proto) return;
   const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   if (!drag.moved) drag.cam = cam;
@@ -900,15 +1055,15 @@ const drop = (e) => {
   stage.classList.remove("drag");
   if (moved || !pick || e.type !== "pointerup") return hover();
   // What was already typed goes along to the new point.
-  if (mode === "comment" && under(spot(e))) return pointed(spot(e)).then((place) => place && mode === "comment" && openBox({ kind: "new", ...place }));
+  if (mode === "comment" && under(spot(e))) return pointed(spot(e)).then((place) => place && mode === "comment" && openBox({ kind: "new", ...place, steps: proto ? [...proto.steps] : [] }));
   if (opened && !(opened.kind === "new" && drafts.get("new"))) openBox(null);
-  if (mode !== "comment") select(id);
+  if (mode !== "comment" && !proto) select(id);
   return undefined;
 };
 stage.addEventListener("pointerup", drop);
 stage.addEventListener("pointercancel", drop);
 stage.addEventListener("dblclick", (e) => {
-  if (mode === "comment") return;
+  if (mode === "comment" || proto) return;
   const id = e.target.closest(".frame")?.dataset.id || e.target.closest("[data-select]")?.dataset.select;
   if (id) goTo(id);
 });
@@ -916,6 +1071,10 @@ const spot = (e) => [e.clientX - bounds.left, e.clientY - bounds.top];
 function wheel(e, x, y) {
   if (!layout.size) return;
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? bounds.height : 1;
+  if (proto) {
+    const to = { x: (x - cam.x) / cam.z, y: (y - cam.y) / cam.z, dx: (e.deltaX * unit) / cam.z, dy: (e.deltaY * unit) / cam.z };
+    return e.zoom ? undefined : frames.get(proto.id).iframe?.contentWindow.postMessage({ muza: "scroll", ...to }, "*");
+  }
   if (e.zoom) return zoomBy(Math.exp(Math.max(-60, Math.min(60, -e.deltaY * unit)) * 0.01), x, y);
   const flat = e.shiftKey && !e.deltaX;
   move({ ...cam, x: cam.x - (flat ? e.deltaY : e.deltaX) * unit, y: cam.y - (flat ? 0 : e.deltaY) * unit });
@@ -952,7 +1111,11 @@ const ACTIONS = {
   zoom: () => zoomBy(1 / cam.z),
   fit: () => fitAll(),
   "toggle-list": () => openPanel(side.kind === "comments" ? "" : "comments"),
-  repeat,
+  exit: leave,
+  back: goBack,
+  where: () => showMenu(menu.hidden),
+  full: fill,
+  repeat: () => visit(proto.id),
   slow: () => {
     slow = !slow;
     tellScreens();
@@ -973,6 +1136,7 @@ function open(target) {
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest("button,[data-item]");
+  if (!menu.hidden && !e.target.closest("#menu,#where")) showMenu(false);
   if (!t) return undefined;
   const d = t.dataset;
   if (e.detail && t.closest(".bar,.top,.side")) t.blur();
@@ -980,6 +1144,9 @@ document.addEventListener("click", (e) => {
   if (d.board) return show(data.boards.find((b) => b.id === d.board));
   if (d.mode) return setMode(d.mode);
   if (d.select) return select(d.select);
+  if (d.screen) return visit(d.screen);
+  if (d.use) return enter(d.use);
+  if (d.notes) return enter(d.notes, { withNotes: true });
   if (d.open) return open(d.open);
   if (d.approve) return opened?.kind === "confirm" && opened.frame === d.approve ? openBox(null) : askApproval(d.approve);
   if (d.uses) return openBox(opened?.kind === "uses" && opened.frame === d.uses ? null : { kind: "uses", frame: d.uses });
@@ -990,7 +1157,10 @@ document.addEventListener("click", (e) => {
   }
   if (d.request) return copy(d.request);
   if ("copy" in d) return copy(t.previousElementSibling.textContent);
-  if (d.pin) return openBox({ kind: "thread", id: d.pin });
+  if (d.pin) {
+    const c = data.comments.find((x) => x.id === d.pin);
+    return !proto && inUse(c) ? enter(c.frame, { comment: c.id }) : openBox({ kind: "thread", id: d.pin });
+  }
   if (d.go) return goComment(d.go);
   if (d.filter) {
     filter = d.filter;
@@ -1050,9 +1220,23 @@ const KEYS = {
   "\\": "toggle-side", t: "toggle-theme", "?": "show-keys", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", 0: "zoom", 1: "fit",
 };
 const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
-const MODES = { v: "move", c: "comment", i: "interact" };
+const MODES = { v: "move", c: "comment" };
+const PROTO_KEYS = { r: "repeat", s: "slow", f: "full", b: "notes" };
+function pressProto(key) {
+  const k = key.toLowerCase();
+  if (key === "Escape") {
+    if (!menu.hidden) showMenu(false);
+    else if (opened) openBox(null);
+    else if (side.kind) openPanel("");
+    else leave();
+  } else if (k === "c") setMode(mode === "comment" ? "use" : "comment");
+  else if (PROTO_KEYS[k]) $(`#${PROTO_KEYS[k]}`).disabled || ACTIONS[PROTO_KEYS[k]]();
+  else return false;
+  return true;
+}
 // A shortcut only moves and shows things: a screen passes keys on, so none of them may write.
 function press(key, big = false) {
+  if (proto) return pressProto(key);
   const k = key.toLowerCase();
   if (key === "Escape") {
     if (opened) openBox(null);
@@ -1063,11 +1247,7 @@ function press(key, big = false) {
   else if (MODES[k] && frames.size) setMode(MODES[k]);
   else if (k === "n") nextComment();
   else if (k === "l") ACTIONS["toggle-list"]();
-  else if (k === "b" && frames.size) {
-    if (mode !== "interact") setMode("interact");
-    ACTIONS.notes();
-  } else if (k === "r" && mode === "interact") repeat();
-  else if (k === "s" && mode === "interact") ACTIONS.slow();
+  else if ((k === "i" || k === "b") && frames.size) enter(selected || [...frames.keys()][0], { withNotes: k === "b" });
   else if (k === "2" && selected) goTo(selected);
   else if (ARROWS[key] && layout.size) move({ ...cam, x: cam.x + ARROWS[key][0] * (big ? 240 : 60), y: cam.y + ARROWS[key][1] * (big ? 240 : 60) });
   else return false;
@@ -1082,17 +1262,27 @@ addEventListener("keydown", (e) => {
   const field = e.target.matches?.("input,textarea");
   if (field && e.key !== "Escape") return;
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".fact")) e.target.click();
-  else if (e.key === " " && !e.target.closest?.("button")) hold(true);
+  else if (e.key === " " && !proto && !e.target.closest?.("button")) hold(true);
   else if (ARROWS[e.key] && e.target.closest?.(".side,#panel,#pop")) return;
   else if (!press(e.key, e.shiftKey)) return;
   e.preventDefault();
 });
 addEventListener("keyup", (e) => e.key === " " && hold(false));
-addEventListener("blur", () => document.activeElement?.tagName === "IFRAME" || hold(false));
-new ResizeObserver(() => {
+addEventListener("blur", () => {
+  if (document.activeElement?.tagName === "IFRAME") showMenu(false);
+  else hold(false);
+});
+function measure() {
   const { width, height, left, top } = stage.getBoundingClientRect();
   bounds = { width, height, left, top };
+}
+new ResizeObserver(() => {
+  measure();
   if (data) drawPanel();
+  if (proto) {
+    arrange();
+    return look(cam);
+  }
   if (!board || !layout.size) return;
   if (untouched) fitAll(false, layout.size && opening());
   else look(cam);
@@ -1111,21 +1301,18 @@ function start() {
   stage.setAttribute("aria-label", T.canvas);
   $("#bar").setAttribute("aria-label", T.canvas);
   $(".top").setAttribute("aria-label", T.view);
-  for (const m of ["move", "comment", "interact"]) {
-    const b = $(`[data-mode=${m}]`);
-    b.innerHTML = `${icon(m)}<span>${T.modes[m]}</span><kbd>${{ move: "V", comment: "C", interact: "I" }[m]}</kbd>`;
-    b.setAttribute("aria-label", T.modes[m]);
-  }
-  for (const [id, text, key, image, name] of [["repeat", T.repeat, "R", "repeat", T.repeat], ["slow", T.slow, "S", "slow", T.slow], ["notes", T.notesTitle, "B", "notes", T.notesShort]]) {
-    const b = $(`#${id}`);
-    b.innerHTML = `${icon(image)}<span>${name}</span><kbd>${key}</kbd>`;
-    if (name !== text) b.title = text;
-    b.setAttribute("aria-label", text);
+  protoBar.setAttribute("aria-label", T.prototype);
+  for (const b of document.querySelectorAll(".bar [data-mode]")) {
+    const m = b.dataset.mode;
+    const name = m === "use" ? T.use : T.modes[m];
+    b.innerHTML = `${icon(m)}<span>${name}</span>${m === "use" ? "" : `<kbd>${{ move: "V", comment: "C" }[m]}</kbd>`}`;
+    b.setAttribute("aria-label", name);
   }
   $("#toggle-list").title = `${T.list}  L`;
-  for (const [id, text, key, image] of [["toggle-side", T.sidebar, "\\", "side"], ["toggle-theme", T.theme, "T"], ["zoom-out", T.zoomOut, "−", "out"], ["zoom", T.zoomTo, "0"], ["zoom-in", T.zoomIn, "+", "in"], ["fit", T.fit, "1", "fit"]]) {
+  for (const [id, text, key, image] of [["toggle-side", T.sidebar, "\\", "side"], ["toggle-theme", T.theme, "T"], ["zoom-out", T.zoomOut, "−", "out"], ["zoom", T.zoomTo, "0"], ["zoom-in", T.zoomIn, "+", "in"], ["fit", T.fit, "1", "fit"],
+    ["exit", T.exit, "Esc", "close"], ["back", T.previous, "", "back"], ["notes", T.notesTitle, "B", "notes"], ["repeat", T.repeat, "R", "repeat"], ["slow", T.slow, "S", "slow"], ["full", T.full, "F", "fit"]]) {
     const b = $(`#${id}`);
-    b.title = `${text}  ${key}`;
+    b.title = `${text}  ${key}`.trim();
     if (id !== "zoom") b.setAttribute("aria-label", text);
     if (image) b.innerHTML = icon(image);
   }
@@ -1134,7 +1321,8 @@ function start() {
   $("#keys").innerHTML = `<header><h2 id="keys-title">${T.keys}</h2><button class="icon" id="close-keys" aria-label="${T.close}">${icon("close")}</button></header><div class="columns">
     <section><h3>${T.canvas}</h3>${key(T.move, T.moveHow)}${key(T.moveKeys, "←", "↑", "↓", "→")}${key(T.anyMode, T.space, T.spaceDrag)}${key(T.zoomCursor, COMMAND, T.zoomHow)}${key(T.zoomKeys, "+", "−")}${key(T.zoomTo, "0")}${key(T.fit, "1")}${key(T.selected, "2")}
     <h3>${T.comments}</h3>${key(T.list, "L")}${key(T.next, "N")}${key(T.sendKeys, COMMAND, "↵")}</section>
-    <section><h3>${T.modeKeys}</h3>${key(T.modes.move, "V")}${key(T.modes.comment, "C")}${key(T.modes.interact, "I")}${key(T.repeat, "R")}${key(T.slow, "S")}${key(T.notesTitle, "B")}
+    <section><h3>${T.modeKeys}</h3>${key(T.modes.move, "V")}${key(T.modes.comment, "C")}${key(T.openHow, "I")}${key(T.notesTitle, "B")}
+    <h3>${T.prototype}</h3>${key(`${T.use}, ${T.modes.comment.toLowerCase()}`, "C")}${key(T.repeat, "R")}${key(T.slow, "S")}${key(T.full, "F")}${key(T.exit, "Esc")}
     <h3>${T.view}</h3>${key(T.sidebar, "\\")}${key(T.theme, "T")}${key(T.dismiss, "Esc")}${key(T.keys, "?")}</section></div>`;
   setMode("move");
 }

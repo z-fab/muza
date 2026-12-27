@@ -1,0 +1,105 @@
+{
+  "name": "Protótipo",
+  "screens": [
+    {
+      "id": "canvas",
+      "name": "Entrada pelo canvas",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "open.desktop",
+          "title": "Abrir",
+          "trigger": "Clique em Abrir, ou tecla I com a tela selecionada",
+          "effect": "O protótipo ocupa a janela inteira, com a tela em tamanho real"
+        },
+        {
+          "anchor": "notes.desktop",
+          "title": "Notas da tela",
+          "trigger": "Clique, ou tecla B com a tela selecionada",
+          "effect": "O protótipo abre com o painel de notas"
+        },
+        {
+          "anchor": "pin.3",
+          "title": "Comentário em uso",
+          "trigger": "Clique no pino",
+          "effect": "O protótipo abre no modo Comentar, com a conversa e os passos"
+        }
+      ]
+    },
+    {
+      "id": "use",
+      "name": "Usar",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "bar",
+          "title": "Barra",
+          "trigger": "3 segundos sem o ponteiro na borda de baixo, no modo Usar",
+          "effect": "A barra desce e some; volta com o ponteiro a 80px da borda de baixo ou com o foco do teclado",
+          "duration": "240ms",
+          "curve": "desacelera no fim"
+        },
+        {
+          "anchor": "prototype.screen",
+          "title": "Link para outra tela",
+          "trigger": "Clique num link ligado a uma tela do board",
+          "effect": "A outra tela abre no lugar, do começo; Voltar fica disponível"
+        },
+        {
+          "anchor": "bar.back",
+          "title": "Voltar",
+          "trigger": "Clique",
+          "effect": "A tela anterior abre, do começo"
+        },
+        {
+          "anchor": "bar.exit",
+          "title": "Sair",
+          "trigger": "Clique, ou Esc sem nada aberto",
+          "effect": "Volta ao canvas, na última tela vista"
+        }
+      ]
+    },
+    {
+      "id": "comment",
+      "name": "Comentar",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "bar.comment",
+          "title": "Usar e Comentar",
+          "trigger": "Clique, ou tecla C",
+          "effect": "Troca o modo; a tela fica no estado em que está"
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "name": "Notas abertas",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "panel.item-2",
+          "title": "Escolher uma nota",
+          "trigger": "Clique na nota ou no número",
+          "effect": "O lugar dela ganha contorno e rola até aparecer; a tela continua respondendo"
+        },
+        {
+          "anchor": "bar.notes",
+          "title": "Abrir as notas",
+          "trigger": "Clique, ou tecla B",
+          "effect": "A tela vai para o centro do espaço livre e diminui só se não couber"
+        }
+      ]
+    },
+    {
+      "id": "screens",
+      "name": "Trocar de tela",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

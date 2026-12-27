@@ -1,5 +1,12 @@
 # muza plugin changelog
 
+## 0.3.0 - 2026-12-26
+
+- A screen opens as a prototype, in the whole window and in its real size, with **Open** or `I`. It takes the place of the mode Interact.
+- A link with `data-go` leads to another screen of the board, and the bar goes back. `check` refuses one that leads to no screen.
+- Comments can be made in the prototype, in the state the screen is in. The comment keeps the clicks that led there, never what was typed, and `muza status` shows them. On the canvas it is marked as in use, and opens in the prototype.
+- The notes of behavior are read in the prototype, with `B`. A note of one size also holds for the others that have the same element.
+
 ## 0.2.2 - 2026-12-26
 
 - A pin no longer looks as if its comment had lost its place while the screen is still entering. The canvas waits for the entrance to end.

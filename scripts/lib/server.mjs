@@ -5,7 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { MuzaError } from "./store.mjs";
-import { affects, load, seen, uses } from "./project.mjs";
+import { affects, load, notesOf, seen, uses } from "./project.mjs";
 import { addComment, approve, changeComment, decide } from "./actions.mjs";
 import { BIGGEST } from "./scan.mjs";
 import { specimen } from "./specimen.mjs";
@@ -35,7 +35,7 @@ function screenHtml(html, height, script) {
 
 // What the page may write. Who writes there is the user, whatever the request says.
 const WRITES = new Map(Object.entries({
-  comment: (root, { target, anchor, at, text }) => ({ comment: addComment(root, { target, anchor, at, text }) }),
+  comment: (root, { target, anchor, at, text, steps }) => ({ comment: addComment(root, { target, anchor, at, text, steps }) }),
   change: (root, { id, reply, resolve, reopen }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, by: "user" }) }),
   approve: (root, { target, seen: shown }) => approve(root, target, { seen: shown, page: true }),
   decide: (root, { target, at, index, decision }) => ({ difference: decide(root, { target, at, index, decision }) }),
@@ -92,7 +92,7 @@ export function forPage(project, base) {
     return {
       id: i.id, target: i.target, name: i.name, width, view, fixed, situation: i.situation, alternativeOf: i.alternativeOf, version: v,
       src: !there ? null : i.kind === "tokens" ? address("system/.tokens.html", `of=${i.id}&`) : address(path.relative(root, i.file)),
-      seen: seen(i), notes: i.notes || [], audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }),
+      seen: seen(i), page: path.basename(i.file), notes: notesOf(project, i), audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }),
       problems: problems.filter((p) => p.target === i.target).map((p) => p.message),
     };
   };
@@ -107,7 +107,7 @@ export function forPage(project, base) {
     // A component and its alternative share one place in the canvas.
     const i = items.find((x) => x.target === c.target);
     const board = c.board === "system" ? `system/${i?.alternativeOf || c.screen}` : c.board;
-    return { id: c.id, n: c.n, board, frame: c.screen, anchor: c.anchor, at: c.at, text: c.text, status: c.status, created: c.created, replies: c.replies, placed: c.placed, waitsFor: c.waitsFor };
+    return { id: c.id, n: c.n, board, frame: c.screen, anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed, waitsFor: c.waitsFor };
   }) };
 }
 

@@ -376,3 +376,28 @@ test("the approval of an alternative says which files were left without use", as
   assert.match(r.out, /boards\/home\/home\.css/);
   assert.doesNotMatch(r.out, /older/); // It was already there.
 });
+
+const steps = [{ kind: "click", name: "top.menu", label: "Menu", times: 2 }, { kind: "fill", name: "", label: "", times: 1 }];
+test("the steps before a comment are kept without anything else, and the agent reads them", async (t) => {
+  const repo = await project(t);
+  const c = add(repo, { steps: steps.map((s) => ({ ...s, value: "secret" })) });
+  assert.deepEqual(c.steps, steps);
+  assert.doesNotMatch(read(repo, "boards/home/comments.json"), /secret/);
+  assert.match((await run(repo, "status", "home")).out, /seen after: clicked "Menu" \(top\.menu\), 2 times, filled an element/);
+  assert.equal("steps" in add(repo), false, "a comment made on the canvas has no steps");
+  assert.equal((await run(repo, "check")).code, 0);
+});
+test("steps that are not a list of known steps are refused", async (t) => {
+  const repo = await project(t);
+  const [one] = steps;
+  for (const wrong of ["Menu", [null], [{ ...one, kind: "drag" }], [{ ...one, label: "x".repeat(61) }], [{ ...one, times: 0 }], Array(21).fill(one)]) assert.throws(() => add(repo, { steps: wrong }), /steps/);
+});
+test("check refuses a data-go that leads to no screen of the board", async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/mobile.html", page('<a data-mk="title" href="#" data-go="desktop mobile">Hi</a>'));
+  assert.equal((await run(repo, "check")).code, 0);
+  put(repo, "boards/home/mobile.html", page('<a data-mk="title" href="#" data-go="desktop gone">Hi</a>'));
+  const { code, data } = await json(repo, "check");
+  assert.equal(code, 1);
+  assert.deepEqual(data.errors.map((e) => [e.code, e.target]), [["goes_nowhere", "home/mobile"]]);
+});

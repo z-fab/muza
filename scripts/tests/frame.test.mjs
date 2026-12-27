@@ -22,7 +22,8 @@ function open() {
   return {
     window,
     screen,
-    fire: (type) => on[type].forEach((run) => run({})),
+    said,
+    fire: (type, e = {}) => on[type].forEach((run) => run(e)),
     wait: () => timers.splice(0).forEach((run) => run()),
     last: () => said.findLast((m) => m.muza === "places"),
   };
@@ -62,4 +63,77 @@ test("after the entrance, a new animation does not make the screen enter again",
   page.wait();
   assert.deepEqual(page.last().list.map((o) => o[0]), ["menu"]);
   assert.equal(page.last().entering, false);
+});
+
+// An element of a screen: "is" are the parts of the selectors it answers to.
+function part(page, { is = [], up = null, text = "", mk, go, href, value, aria, label, type }) {
+  const e = Object.create(page.window.Element.prototype);
+  const matches = (selector) => selector.split(/,(?![^(]*\))/).some((s) => is.includes(s.replace(/:not\(.*$/, "")));
+  return Object.assign(e, {
+    dataset: { ...(mk ? { mk } : {}), ...(go !== undefined ? { go } : {}) }, textContent: text, value, type, matches,
+    labels: label ? [{ textContent: label }] : undefined, getAttribute: (n) => ({ href, "aria-label": aria })[n] ?? null,
+    closest: (s) => (matches(s) ? e : up?.closest(s) ?? null),
+  });
+}
+const click = (target) => ({ target, isTrusted: true, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } });
+const prototype = () => {
+  const page = open();
+  page.fire("message", { source: page.window.parent, data: { muza: "state", live: true, slow: false } });
+  page.told = (type) => page.said.filter((m) => m.muza === type).map(({ muza, ...m }) => m);
+  return page;
+};
+
+test("in the prototype a screen tells what was clicked and filled, and never what was typed", () => {
+  const page = prototype();
+  const name = part(page, { is: ["input", "[data-mk]"], mk: "field.name", label: "Name", value: "Rita Moreira" });
+  page.fire("input", { target: name, isTrusted: true });
+  page.fire("click", click(part(page, { is: ["button", "[data-mk]"], mk: "send", text: "  Book for\n Rita " })));
+  page.fire("click", click(part(page, { is: ["button", "[data-mk]"], mk: "menu", aria: "Menu" })));
+  assert.deepEqual(page.told("step"), [
+    { kind: "fill", name: "field.name", label: "Name" },
+    { kind: "click", name: "send", label: "" },
+    { kind: "click", name: "menu", label: "Menu" },
+  ]);
+  assert.doesNotMatch(JSON.stringify(page.said), /rita|moreira/i);
+});
+test("a click of a script and a click that does nothing are not steps, and a long text is cut", () => {
+  const page = prototype();
+  const button = part(page, { is: ["button"], text: "x".repeat(200) });
+  page.fire("click", { ...click(button), isTrusted: false });
+  page.fire("click", click(part(page, { is: ["[data-mk]"], mk: "title", text: "Hello" })));
+  assert.deepEqual(page.told("step"), []);
+  page.fire("click", click(button));
+  assert.equal(page.told("step")[0].label.length, 60);
+});
+test("a link with data-go leads to a screen, and one without it says that it leads nowhere", () => {
+  const page = prototype();
+  const link = part(page, { is: ["a[href]", "a", "[data-go]"], href: "booking", go: "done", text: "Book" });
+  const went = click(link);
+  page.fire("click", went);
+  assert.equal(went.defaultPrevented, true);
+  assert.deepEqual(page.told("go"), [{ to: "done" }]);
+  const dead = click(part(page, { is: ["a[href]", "a"], href: "booking" }));
+  page.fire("click", dead);
+  page.wait();
+  assert.equal(dead.defaultPrevented, true);
+  assert.equal(page.told("deadlink").length, 1);
+  const own = click(part(page, { is: ["a[href]", "a"], href: "cart" }));
+  page.fire("click", own);
+  own.preventDefault(); // The script of the screen uses this link for itself.
+  page.wait();
+  page.fire("click", click(part(page, { is: ["a[href]", "a"], href: "#today" })));
+  page.wait();
+  assert.equal(page.told("deadlink").length, 1);
+  page.fire("muza:go", { detail: "mobile" });
+  assert.deepEqual(page.told("go").at(-1), { to: "mobile" });
+});
+test("on the canvas a screen says nothing about clicks, and its links still open no page", () => {
+  const page = open();
+  page.told = (type) => page.said.filter((m) => m.muza === type);
+  const link = click(part(page, { is: ["a[href]", "a"], href: "booking" }));
+  page.fire("click", link);
+  page.fire("muza:go", { detail: "mobile" });
+  page.wait();
+  assert.equal(link.defaultPrevented, true);
+  for (const type of ["step", "go", "deadlink"]) assert.deepEqual(page.told(type), []);
 });

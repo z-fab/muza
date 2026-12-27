@@ -12,6 +12,10 @@ const DECISIONS = ["app", "design"]; // What changes for a difference of the aud
 const isSize = (v) => Number.isInteger(v) && v > 0;
 const isDate = (v) => isText(v) && !Number.isNaN(Date.parse(v));
 const isPoint = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isFinite(n) && n >= 0 && n <= 1);
+// What the user did in the prototype before a comment: names of elements, never what was typed.
+export const MOST_STEPS = 20;
+export const isSteps = (v) => Array.isArray(v) && v.length <= MOST_STEPS && v.every((s) => isObject(s) && ["click", "fill"].includes(s.kind) && typeof s.name === "string" && s.name.length <= 200
+  && typeof s.label === "string" && s.label.length <= 60 && Number.isInteger(s.times) && s.times > 0);
 const folders = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => !n.startsWith(".") && fs.statSync(path.join(dir, n), { throwIfNoEntry: false })?.isDirectory()).sort() : []);
 
 // The same name and the same expectation in two screens of a board is one difference, and one decision of the user.
@@ -57,7 +61,7 @@ export function load(root) {
     const data = json(`${dir}/comments.json`, { comments: [] }, board);
     if (!Array.isArray(data.comments)) return add("bad_json", board, `${dir}/comments.json has no "comments" list.`);
     data.comments.forEach((c, index) => {
-      const right = isObject(c) && [c.id, c.screen, c.text].every(isText) && typeof c.anchor === "string" && isPoint(c.at) && ["open", "resolved"].includes(c.status) && isDate(c.created)
+      const right = isObject(c) && [c.id, c.screen, c.text].every(isText) && typeof c.anchor === "string" && isPoint(c.at) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created)
         && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
       if (right) comments.push({ ...c, replies: c.replies || [], board, target: `${board}/${c.screen}` });
       else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "muza comment", never by hand.`);
@@ -213,6 +217,16 @@ export function affects(project, target) {
   }
   const dir = path.join(root, "system", i.alternativeOf || i.id) + path.sep;
   return screens.filter((s) => s.scan.files.some((f) => f.startsWith(dir))).map((s) => s.target);
+}
+// The notes that hold for a screen. A behavior is noted once, on the main size: the other sizes that have its element show it too.
+export function notesOf({ items }, i) {
+  if (i.kind !== "screen") return i.notes || [];
+  const same = (a, b) => a.title === b.title && (a.anchor || "") === (b.anchor || "");
+  const out = [...i.notes];
+  for (const o of items.filter((x) => x !== i && x.kind === "screen" && x.board === i.board && !x.alternativeOf)) {
+    for (const n of o.notes) if ((n.anchor ? hasAnchor(i.scan, n.anchor) : o.file === i.file) && !out.some((x) => same(x, n))) out.push(n);
+  }
+  return out;
 }
 function scanAlone(root, file) {
   const official = path.join(root, "system", "tokens.css");

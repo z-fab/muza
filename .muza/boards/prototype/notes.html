@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Muza: Notas</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/pin/style.css">
+<link rel="stylesheet" href="../../system/conversation/style.css">
+<link rel="stylesheet" href="../../system/panel/style.css">
+<link rel="stylesheet" href="../../system/notice/style.css">
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+<main aria-label="Protótipo" class="stage" id="stage" data-mk="prototype" data-board="booking" data-screen="desktop" data-mode="use">
+<div id="view" data-mk="prototype.screen"><div id="page"></div></div>
+<div id="marks"></div>
+<div aria-label="Protótipo" class="bar" data-mk="bar" id="bar" role="toolbar">
+<button aria-label="Sair do protótipo" class="icon" data-mk="bar.exit" id="exit" title="Sair do protótipo  Esc"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+<button aria-label="Voltar à tela anterior" class="icon" data-mk="bar.back" id="back" title="Voltar à tela anterior" disabled><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></button>
+<button aria-expanded="false" aria-label="Trocar de tela" class="text" data-mk="bar.screen" id="where"><span>Desktop</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button>
+<i class="gap"></i>
+<button aria-label="Usar" aria-pressed="true" class="text" data-mk="bar.use" data-mode="use"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Usar</span></button>
+<button aria-label="Comentar" aria-pressed="false" class="text" data-mk="bar.comment" data-mode="comment"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/></svg><span>Comentar</span><kbd>C</kbd></button>
+<i class="gap"></i>
+<button aria-label="Notas de comportamento" aria-pressed="false" class="icon" data-mk="bar.notes" id="notes" title="Notas de comportamento  B"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/></svg></button>
+<button aria-label="Repetir animação" class="icon" data-mk="bar.repeat" id="repeat" title="Repetir animação  R"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.2M12.6 2.6v2.6H10"/></svg></button>
+<button aria-label="Câmera lenta" aria-pressed="false" class="icon" data-mk="bar.slow" id="slow" title="Câmera lenta  S"><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></button>
+<button aria-label="Ocupar o monitor" class="icon" data-mk="bar.full" id="full" title="Ocupar o monitor  F"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3"/></svg></button>
+<div data-mk="menu" id="menu" hidden>
+<button data-screen="desktop" data-mk="menu.desktop"><i class="dot draft" title="Rascunho"></i><b>Desktop</b><small>1280</small></button>
+<button data-screen="desktop-done" data-mk="menu.desktop-done"><i class="dot draft" title="Rascunho"></i><b>Desktop, reservado</b><small>1280</small></button>
+<button data-screen="mobile" data-mk="menu.mobile"><i class="dot draft" title="Rascunho"></i><b>Mobile</b><small>390</small></button>
+<button data-screen="mobile-done" data-mk="menu.mobile-done"><i class="dot draft" title="Rascunho"></i><b>Mobile, reservado</b><small>390</small></button>
+</div>
+</div>
+<section data-kind="notes" data-mk="panel" id="panel">
+<header data-mk="panel.title"><h2>Notas de comportamento</h2><button aria-label="Fechar painel" class="icon" data-close-panel><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+<div class="body">
+<div class="fact note" data-mk="panel.item-1" tabindex="0"><span class="num">1</span><h3>Erro no campo</h3><dl><dt>Gatilho</dt><dd>Sair do campo ou enviar com um valor errado</dd><dt>Efeito</dt><dd>A borda fica vermelha e a mensagem desce</dd><dt>Duração</dt><dd>260ms (--time-base)</dd><dt>Curva</dt><dd>--ease-out</dd></dl></div>
+<div class="fact note" data-mk="panel.item-2" tabindex="0"><span class="num">2</span><h3>Envio</h3><dl><dt>Gatilho</dt><dd>Clicar em Reservar com tudo certo</dd><dt>Efeito</dt><dd>O botão mostra o anel girando e o bilhete toma o lugar do formulário</dd><dt>Duração</dt><dd>700ms (--time-slow)</dd><dt>Curva</dt><dd>--ease-out</dd></dl></div>
+</div></section>
+</main>
+<script src="prototype.js"></script>
+</body>
+</html>

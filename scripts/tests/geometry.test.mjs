@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GAP, HEAD, LINE, actionsAt, apart, areaAt, beside, center, elementAt, fit, isMissing, near, partOf, place, pointOf, roomOf, seenOf, spread, toWorld, zoomAt } from "../../app/geometry.mjs";
+import { GAP, HEAD, LINE, actionsAt, apart, areaAt, MOST_STEPS, beside, center, destination, elementAt, fit, isMissing, near, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "../../app/geometry.mjs";
 
 const frame = (id, width, height, alternativeOf = "") => ({ id, width, height, alternativeOf });
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -179,4 +179,40 @@ test("an element is only missing after the screen finished entering", () => {
   assert.equal(isMissing(places, "title", false), false);
   assert.equal(isMissing(undefined, "late", false), false, "the screen did not say anything yet");
   assert.equal(isMissing(places, "", false), false, "a comment on the whole screen always has a place");
+});
+
+test("in the prototype a screen has its real size, and only shrinks when the window is narrower", () => {
+  const room = { width: 1440, height: 900 };
+  assert.deepEqual(prototypeSize({ width: 1280, view: 800, fixed: false }, room), { width: 1280, height: 900, scale: 1 });
+  const covered = prototypeSize({ width: 1440, view: 800, fixed: false }, { width: 1096, height: 900 });
+  assert.equal(covered.scale, 1096 / 1440);
+  assert.ok(covered.height * covered.scale >= 900 && covered.height * covered.scale < 901, "it fills the height of the window");
+  assert.equal(prototypeSize({ width: 1440, view: 800, fixed: false }, { width: 800, height: 700 }).scale, 800 / 1440);
+});
+test("a phone has the height of a phone, or of the window when that is less", () => {
+  const phone = (over, height) => prototypeSize({ width: 390, view: 844, fixed: false, ...over }, { width: 1440, height }).height;
+  assert.equal(phone({}, 900), 844);
+  assert.equal(phone({ view: 700, fixed: true }, 900), 700);
+  assert.equal(phone({}, 600), 600);
+});
+test("a link leads to the screen that it names, in the size on the window", () => {
+  const screens = [{ id: "desktop", width: 1280, page: "book.html" }, { id: "mobile", width: 390, page: "book.html" }, { id: "done", width: 1280, page: "done.html" }, { id: "done-m", width: 390, page: "done-m.html" }, { id: "mobile-b", width: 390, page: "book.html", alternativeOf: "mobile" }];
+  const [desktop, mobile] = screens;
+  const to = (ids, from) => destination(ids, from, screens)?.id;
+  assert.equal(to(["done"], desktop), "done");
+  assert.equal(to(["done"], mobile), "done", "one name, with no other size of that page");
+  assert.equal(to(["done", "done-m"], mobile), "done-m");
+  assert.equal(to(["done", "done-m"], desktop), "done");
+  assert.equal(to(["desktop"], { width: 390 }), "mobile", "the same page in the size on the window");
+  assert.equal(to(["nothing"], desktop), undefined);
+  assert.equal(to(["nothing", "done"], mobile), "done");
+});
+test("the steps count what repeats and keep the last ones", () => {
+  const click = (label) => ({ kind: "click", name: label, label });
+  const fill = { kind: "fill", name: "email", label: "Email" };
+  const all = [click("Menu"), click("Menu"), fill, fill, click("Send")].reduce(withStep, []);
+  assert.deepEqual(all.map((s) => [s.label, s.times]), [["Menu", 2], ["Email", 1], ["Send", 1]]);
+  const many = Array.from({ length: 30 }, (_, i) => click(`b${i}`)).reduce(withStep, []);
+  assert.equal(many.length, MOST_STEPS);
+  assert.equal(many.at(-1).label, "b29");
 });

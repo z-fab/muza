@@ -61,8 +61,8 @@ In Cursor and Antigravity, link the folder `skills/muza` to the skills folder of
 ## How it works
 
 1. You ask for a screen. The agent writes it in `.muza/`, with the tokens and components of the Design System.
-2. You open the canvas and look. **Interact** lets you use the screen, play its animations again and see them in slow motion.
-3. You choose **Comment** and click where something should change. The canvas does not talk to the agent: go back to your session and ask for the changes.
+2. You open the canvas and look. **Open** shows a screen as a prototype, in the whole window: use it, follow its links to the other screens, play its animations again or see them in slow motion.
+3. You choose **Comment** and click where something should change, on the canvas or in the prototype, with the menu open or the form filled. The canvas does not talk to the agent: go back to your session and ask for the changes.
 4. The agent redraws and answers each comment. The canvas updates by itself.
 5. You approve. That screen is now the reference of the project.
 
@@ -80,12 +80,13 @@ node scripts/muza.mjs open --repo example
 
 | | |
 |---|---|
-| `V` `C` `I` | move, comment, interact |
+| `V` `C` | move, comment |
+| `I` `B` | open as a prototype, with the notes of behavior |
 | wheel, or drag | move the view |
 | `⌘` or `Ctrl` + wheel, pinch | zoom |
 | `1` `0` `2` | fit, 100%, go to the selected screen |
 | `L` `N` | list of comments, next open comment |
-| `R` `S` `B` | play again, slow motion, notes of behavior |
+| `C` `R` `S` `F` `Esc` | in the prototype: use or comment, play again, slow motion, fill the monitor, leave |
 | `?` | all the shortcuts |
 
 It is served only to your computer, at an address with a key that changes each time. Each screen runs isolated, with no network and no access to the canvas.

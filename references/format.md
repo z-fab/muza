@@ -54,7 +54,7 @@ The canvas follows the order of the list.
 { "anchor": "form.send", "title": "Sending", "trigger": "Click with everything right", "effect": "The button shows a ring, then the ticket comes up", "duration": "700ms (--time-slow)", "curve": "--ease-out" }
 ```
 
-`title`, `trigger` and `effect` are needed. `anchor` is the `data-mk` of the element.
+`title`, `trigger` and `effect` are needed. `anchor` is the `data-mk` of the element. A note also holds for the other sizes of the board that have that element, so it is written once.
 
 ## A component
 
@@ -70,13 +70,24 @@ The canvas follows the order of the list.
 - Every address is relative and stays inside `.muza/`. Files that are used from outside, or from the network, are refused: keep fonts and images in the folder.
 - Files that a script loads count when their name is written in it (`import "./menu.js"`, `"photo.svg"`). A name that is put together while it runs is not seen by `check` nor by the approval.
 - `data-mk` names an element, once in each screen. The canvas uses it for comments, notes and differences.
-- It runs isolated: no network, no storage (`localStorage` and cookies fail), no other pages. A link does not leave the screen, and a form is not sent, but its `submit` event happens. Keep the state in JavaScript variables.
-- The canvas shows the page in its full height. `vh` keeps the value of the first window: 800 pixels for a wide screen, 844 for a phone, or the `height` of the screen.
+- It runs isolated: no network, no storage (`localStorage` and cookies fail), no other pages. A link only leads to another screen of its board (below), and a form is not sent, but its `submit` event happens. Keep the state in JavaScript variables.
+- `data-go="<id>"` on a link or a button leads to another screen of the same board, in the prototype. When the target has one screen for each size, name them all, `data-go="done done-mobile"`: the one with the nearest width opens. A script that decides when to go, after a form is checked for example, uses `dispatchEvent(new CustomEvent("muza:go", { detail: "done" }))`. A link without `data-go` tells the user that it leads nowhere yet, unless a script of the screen handles it.
+- The canvas shows the page in its full height. `vh` keeps the value of the first window: 800 pixels for a wide screen, 844 for a phone, or the `height` of the screen. In the prototype the page is as tall as the window, and `vh` is a part of that.
 - Slow motion reaches CSS transitions, CSS animations and the Web Animations API, not timers.
 
 ## The tokens
 
 Custom properties in `:root`. A comment of one line inside the block, such as `/* Color */`, gives the title of the group that comes after it, in the language of the project. A theme is another block, such as `@media (prefers-color-scheme: dark)`, with the same names.
+
+## A comment
+
+The canvas writes it. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
+
+```json
+"steps": [{ "kind": "click", "name": "top.menu", "label": "Menu", "times": 1 }]
+```
+
+`kind` is `click` or `fill`, `name` is the `data-mk` of the element, or of the one around it, and `label` is what is written on it. What the user typed is never recorded.
 
 ## An audit
 
@@ -111,4 +122,4 @@ The approval of a screen covers its own files and how it is shown in `board.json
 
 ## What check refuses
 
-Files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals that are not complete, a `data-mk` used twice, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place, screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.
+Files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place, screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.

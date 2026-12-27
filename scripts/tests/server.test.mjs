@@ -361,3 +361,26 @@ test("a decision about a difference that is in several screens holds for all of 
   assert.deepEqual(await decisions(), [[null, null], [null, null]]);
   assert.deepEqual(Object.keys(readJson(repo, "boards/home/audit.json").audits[0].differences[0]), ["title", "expected", "found"]); // What was worked out is not written.
 });
+
+test("a note of one size holds for the other sizes that have its element", async (t) => {
+  const { repo, state } = await start(t);
+  const note = (anchor, title) => ({ ...(anchor ? { anchor } : {}), title, trigger: "Click", effect: "It moves" });
+  put(repo, "boards/home/board.json", { name: "Home", screens: [
+    { id: "desktop", name: "Desktop", width: 1280, notes: [note("title", "Title"), note("cta", "Button"), note("", "Page")] },
+    { id: "mobile", name: "Mobile", width: 390, notes: [note("title", "Title")] },
+    { id: "tablet", name: "Tablet", width: 800, file: "desktop.html" },
+    { id: "mobile-b", name: "Mobile B", width: 390, file: "mobile.html", alternativeOf: "mobile", notes: [note("title", "Only here")] },
+  ] });
+  const { frames } = (await state()).boards.find((b) => b.id === "home");
+  const titles = Object.fromEntries(frames.map((f) => [f.id, f.notes.map((n) => n.title)]));
+  assert.deepEqual(titles, { desktop: ["Title", "Button", "Page"], mobile: ["Title"], tablet: ["Title", "Button", "Page"], "mobile-b": ["Only here", "Title"] });
+});
+test("a comment of the prototype takes its steps, and an old one without them is read", async (t) => {
+  const { post, state } = await start(t);
+  const steps = [{ kind: "click", name: "cta", label: "Go", times: 1 }];
+  const body = { target: "home/desktop", anchor: "cta", at: [0, 0], text: "Here" };
+  assert.equal((await post("comment", { ...body, steps })).status, 200);
+  assert.equal((await post("comment", body)).status, 200);
+  assert.notEqual((await post("comment", { ...body, steps: [{ kind: "click" }] })).status, 200);
+  assert.deepEqual((await state()).comments.map((c) => c.steps), [steps, []]);
+});

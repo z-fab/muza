@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fail, inside, locked, readJson, remove, writeFile, writeJson } from "./store.mjs";
-import { load, sameDifference, seen as look, uses } from "./project.mjs";
+import { isSteps, load, sameDifference, seen as look, uses } from "./project.mjs";
 import { check, unused } from "./check.mjs";
 
 const TOKENS = new URL("../../assets/tokens.css", import.meta.url);
@@ -37,10 +37,13 @@ export function init(folder, { lang = "en" } = {}) {
 const commentsFile = (root, board) => path.join(root, ...(board === "system" ? ["system"] : ["boards", board]), "comments.json");
 const now = () => new Date().toISOString();
 
-export function addComment(root, { target, anchor = "", at, text }) {
+export function addComment(root, { target, anchor = "", at, text, steps = [] }) {
   if (typeof text !== "string" || !text.trim()) fail("A comment needs a text.");
   if (typeof anchor !== "string" || anchor.length > 200) fail("The element of the comment is the text of its data-mk.");
   if (!Array.isArray(at) || at.length !== 2 || !at.every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) fail("A comment needs the point where it was made: [x, y], each from 0 to 1.");
+  if (!isSteps(steps)) fail("The steps before a comment are a list of what was clicked or filled, with its name.");
+  // Only the known fields: what was typed in the screen has no place here.
+  const done = steps.map(({ kind, name, label, times }) => ({ kind, name, label, times }));
   return locked(root, () => {
     const { items, comments } = load(root);
     const item = items.find((i) => i.target === target) || fail(`There is no "${target}".`);
@@ -48,7 +51,7 @@ export function addComment(root, { target, anchor = "", at, text }) {
     const data = readJson(file, { comments: [] });
     let id;
     do id = crypto.randomBytes(3).toString("hex"); while (comments.some((c) => c.id === id));
-    const comment = { id, screen: item.id, anchor, at, text: text.trim(), status: "open", created: now(), replies: [] };
+    const comment = { id, screen: item.id, anchor, at, text: text.trim(), ...(done.length ? { steps: done } : {}), status: "open", created: now(), replies: [] };
     writeJson(root, file, { ...data, comments: [...data.comments, comment] });
     return comment;
   });

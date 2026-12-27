@@ -23,20 +23,22 @@ function scanHtml(source) {
   const markup = html.replace(/(<(script|style)\b[^>]*>)[\s\S]*?<\/\2>/gi, "$1");
   const links = [];
   const anchors = [];
+  const goes = [];
   for (const [, name, rest] of markup.matchAll(TAG)) {
     const a = attributes(rest);
     if (a["data-mk"]) anchors.push(a["data-mk"]);
+    if (a["data-go"] !== undefined) goes.push(...(a["data-go"].trim() ? a["data-go"].trim().split(/\s+/) : [""]));
     if (a.style) styles.push(a.style);
     for (const key of ["src", "poster", ...(["a", "area", "base"].includes(name.toLowerCase()) ? [] : ["href", "xlink:href"])]) if (a[key]) links.push(a[key]);
     if (a.srcset) links.push(...a.srcset.split(/,\s+/).map((s) => s.trim().split(/\s+/)[0]));
   }
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
-  return { links: [...links, ...styles.flatMap(cssLinks)], anchors, css: styles.join("\n"), script: scripts.join("\n") };
+  return { links: [...links, ...styles.flatMap(cssLinks)], anchors, goes, css: styles.join("\n"), script: scripts.join("\n") };
 }
 
 // Follows a file and everything it uses. `files` are real files inside .muza/, the first one included.
 export function scan(root, start) {
-  const out = { files: [], anchors: [], css: "", script: "", problems: [] };
+  const out = { files: [], anchors: [], goes: [], css: "", script: "", problems: [] };
   const seen = new Set();
   const visit = (file, from) => {
     if (seen.has(file)) return;
@@ -67,7 +69,7 @@ export function scan(root, start) {
       out.css += `\n${h.css}`;
       out.script += `\n${h.script}`;
       fromScript(h.script);
-      if (!from) out.anchors = h.anchors;
+      if (!from) [out.anchors, out.goes] = [h.anchors, h.goes];
     } else if (ext === ".css") {
       const css = noCssComments(fs.readFileSync(file, "utf8"));
       links = cssLinks(css);

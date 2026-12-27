@@ -28,21 +28,28 @@
     <div id="world"></div>
     <div id="over"><div id="marks"></div><div id="hover" class="target" hidden><s></s></div><div id="hint" hidden></div><div id="pop" role="dialog" hidden></div></div>
     <div id="empty" hidden></div>
-    <div class="bar more" role="toolbar">
-      <button class="text" id="repeat"></button>
-      <button class="text" id="slow" aria-pressed="false"></button>
-      <i class="gap"></i>
-      <button class="text" id="notes" aria-pressed="false"></button>
-    </div>
     <div class="bar" role="toolbar" id="bar">
       <button class="text" data-mode="move"></button>
       <button class="text" data-mode="comment"></button>
-      <button class="text" data-mode="interact"></button>
       <i class="gap"></i>
       <button class="icon" id="zoom-out"></button>
       <button class="text" id="zoom"></button>
       <button class="icon" id="zoom-in"></button>
       <button class="icon" id="fit"></button>
+    </div>
+    <div class="bar" role="toolbar" id="proto" hidden>
+      <button class="icon" id="exit"></button>
+      <button class="icon" id="back"></button>
+      <button class="text" id="where" aria-expanded="false"></button>
+      <i class="gap"></i>
+      <button class="text" data-mode="use"></button>
+      <button class="text" data-mode="comment"></button>
+      <i class="gap"></i>
+      <button class="icon" id="notes" aria-pressed="false"></button>
+      <button class="icon" id="repeat"></button>
+      <button class="icon" id="slow" aria-pressed="false"></button>
+      <button class="icon" id="full"></button>
+      <div id="menu" hidden></div>
     </div>
     <section id="panel" hidden></section>
     <div id="toast" role="status" hidden></div>

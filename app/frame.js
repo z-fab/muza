@@ -1,5 +1,5 @@
-// Runs inside each screen, before its own scripts. It tells the canvas how tall the screen is, where its elements
-// are and what broke, and passes on the wheel and the shortcuts while the user interacts with the screen.
+// Runs inside each screen, before its own scripts. It tells the page how tall the screen is, where its elements
+// are and what broke. In the prototype ("live") it also tells where a link goes, what the user did and the shortcuts.
 (() => {
   const say = (type, data) => parent.postMessage({ muza: type, ...data }, "*");
   const every = (type, run) => addEventListener(type, run, true);
@@ -110,6 +110,8 @@
   addEventListener("message", (e) => {
     if (e.source !== parent) return;
     if (e.data?.muza === "at") return say("top", { x: e.data.x, y: e.data.y, name: top(e.data.x, e.data.y) });
+    if (e.data?.muza === "scroll") return scrollAt(e.data);
+    if (e.data?.muza === "show") return named.get(e.data.name)?.scrollIntoView({ block: "center" });
     if (e.data?.muza !== "state") return;
     live = e.data.live;
     if (slow === e.data.slow) return;
@@ -120,41 +122,86 @@
   every("error", (e) => e.message && say("error", { message: String(e.message) }));
   addEventListener("unhandledrejection", (e) => say("error", { message: String(e.reason?.message || e.reason || "") }));
 
-  /* a link or a form shows its behavior, and does not leave the screen */
+  /* what the user did, to be written in a comment: names only, never what was typed */
+  const FIELD = "input:not([type=button],[type=submit],[type=reset],[type=image],[type=checkbox],[type=radio],[type=range],[type=color]),textarea,select,[contenteditable]:not([contenteditable=false])";
+  const typed = new Map(); // By field, the words of its value.
+  const tidy = (text) => (text || "").replace(/\s+/g, " ").trim();
+  const nameOf = (e) => e.closest("[data-mk]")?.dataset.mk || "";
+  const labelOf = (e, field) => {
+    const own = tidy(e.getAttribute("aria-label")) || tidy(e.labels?.[0]?.textContent);
+    // A button may repeat what was typed ("Book for Ana"): then only its data-mk is told.
+    const text = own || tidy(field ? e.getAttribute("placeholder") : e.textContent) || tidy(e.getAttribute("title"));
+    return [...typed.values()].flat().some((t) => text.toLowerCase().includes(t)) ? "" : text.slice(0, 60);
+  };
+  const step = (kind, e) => say("step", { kind, name: nameOf(e).slice(0, 200), label: labelOf(e, kind === "fill") });
+  const acts = (e) => {
+    const known = e.closest("a,button,summary,input,[role],[tabindex],[onclick]");
+    if (known) return known;
+    return getComputedStyle(e).cursor === "pointer" ? e.closest("[data-mk]") || e : null;
+  };
   every("click", (e) => {
-    const link = e.target.closest?.("a[href],area[href]");
-    if (link && !link.getAttribute("href").startsWith("#")) e.preventDefault();
+    if (!live || !e.isTrusted || !(e.target instanceof Element) || e.target.closest(FIELD) || e.target.closest("label")?.control) return;
+    const what = acts(e.target);
+    if (what) step("click", what);
   });
+  every("input", (e) => {
+    const field = live && e.isTrusted && e.target instanceof Element && e.target.closest(FIELD);
+    if (!field) return;
+    if (!field.matches("select")) typed.set(field, tidy(field.value ?? field.textContent).toLowerCase().split(" ").filter((w) => w.length > 2));
+    step("fill", field);
+  });
+
+  /* a link goes to another screen of the board, or stays: it never opens a page by itself */
+  const go = (to) => live && say("go", { to: String(to).slice(0, 500) });
+  every("click", (e) => {
+    if (!(e.target instanceof Element)) return;
+    const link = e.target.closest("a[href],area[href]");
+    const out = link && !link.getAttribute("href").startsWith("#");
+    const way = e.target.closest("[data-go]");
+    if (way) {
+      e.preventDefault();
+      return go(way.dataset.go);
+    }
+    if (!link) return;
+    // A script of the screen that takes the click for itself says so with preventDefault.
+    let taken = false;
+    if (out) {
+      e.preventDefault();
+      e.preventDefault = () => { taken = true; };
+    }
+    if (live && (out || link.getAttribute("href") === "#")) setTimeout(() => taken || (!out && e.defaultPrevented) || say("deadlink", {}));
+  });
+  addEventListener("muza:go", (e) => go(e.detail));
   every("submit", (e) => e.preventDefault());
 
-  /* the canvas keeps working while the screen has the pointer or the keyboard */
-  const scrolls = (from, dx, dy) => {
-    for (let e = from; e instanceof Element; e = e.parentElement) {
-      const root = e === document.documentElement;
-      const style = getComputedStyle(e);
-      const can = (way) => (root ? way !== "hidden" && way !== "clip" : way === "auto" || way === "scroll");
-      if (dy && can(style.overflowY) && e.scrollHeight > e.clientHeight + 1 && (dy > 0 ? e.scrollTop + e.clientHeight < e.scrollHeight - 1 : e.scrollTop > 0)) return true;
-      if (dx && can(style.overflowX) && e.scrollWidth > e.clientWidth + 1 && (dx > 0 ? e.scrollLeft + e.clientWidth < e.scrollWidth - 1 : e.scrollLeft > 0)) return true;
-    }
-    return false;
+  /* the page keeps working while the screen has the pointer or the keyboard */
+  const scrolls = (e, dy) => {
+    const root = e === document.scrollingElement;
+    const { overflowY } = getComputedStyle(e);
+    return (root ? overflowY !== "hidden" && overflowY !== "clip" : overflowY === "auto" || overflowY === "scroll") && e.scrollHeight > e.clientHeight + 1 && (dy > 0 ? e.scrollTop + e.clientHeight < e.scrollHeight - 1 : e.scrollTop > 0);
   };
-  addEventListener("wheel", (e) => {
-    const zoom = e.ctrlKey || e.metaKey;
-    if (!live || (!zoom && (e.defaultPrevented || scrolls(e.target, e.deltaX, e.deltaY)))) return;
-    e.preventDefault();
-    say("wheel", { x: e.clientX, y: e.clientY, dx: e.deltaX, dy: e.deltaY, mode: e.deltaMode, shift: e.shiftKey, zoom });
-  }, { passive: false });
-  const key = (down) => (e) => {
+  // While the user comments, the page has the wheel, and the screen still scrolls.
+  const scrollAt = ({ x, y, dx, dy }) => {
+    let e = document.elementFromPoint(x, y);
+    while (e && !scrolls(e, dy)) e = e.parentElement;
+    (e || document.scrollingElement)?.scrollBy({ left: dx, top: dy, behavior: "instant" });
+  };
+  let moved = 0;
+  addEventListener("pointermove", (e) => {
+    if (!live || e.timeStamp - moved < 80) return;
+    moved = e.timeStamp;
+    say("pointer", { y: e.clientY });
+  });
+  addEventListener("keydown", (e) => {
     if (!live || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     const at = document.activeElement;
-    const busy = at?.matches("input,textarea,select,[contenteditable]");
-    if (busy && down && e.key === "Escape") return at.blur();
-    if (busy || (e.key === " " && at?.matches("button,a,summary,[role=button],[tabindex]")) || !(e.key.length === 1 || e.key === "Escape")) return;
-    if (e.key === " ") e.preventDefault();
-    say("key", { key: e.key, down });
-  };
-  addEventListener("keydown", key(true));
-  addEventListener("keyup", key(false));
+    const busy = at?.closest("input,textarea,select,[contenteditable]");
+    if (busy && e.key === "Escape") return at.blur();
+    if (!busy && (e.key.length === 1 || e.key === "Escape")) say("key", { key: e.key });
+  });
+  // "vh" follows the window of the prototype.
+  addEventListener("resize", () => live && document.documentElement.style.setProperty("--mk-vh", `${innerHeight / 100}px`));
+  every("scroll", () => live && requestAnimationFrame(places));
 
   addEventListener("DOMContentLoaded", () => {
     const sizes = new ResizeObserver(look);

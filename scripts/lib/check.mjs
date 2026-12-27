@@ -27,6 +27,7 @@ export function check(root, project = load(root)) {
     if (!anchors.length && !hasAnchor(i.scan, "data-mk")) add("warning", "no_anchor", i.target, `${i.target} has no data-mk: comments will not follow its elements.`);
     const defined = definedTokens(i.scan);
     for (const name of neededTokens(i.scan)) if (!defined.has(name)) add("error", "unknown_token", i.target, `${i.target} uses ${name}, which no file it links to defines.`);
+    if (i.kind === "screen") for (const id of new Set(i.scan.goes)) if (!items.some((o) => o.board === i.board && o.kind === "screen" && o.id === id)) add("error", "goes_nowhere", i.target, `${i.target} has data-go="${id}", which is not a screen of its board.`);
     for (const n of i.notes) if (n.anchor && !hasAnchor(i.scan, n.anchor)) add("warning", "note_without_place", i.target, `A behavior note of ${i.target} points to "${n.anchor}", which is not in the screen.`);
   }
   for (const c of comments) if (c.status === "open" && !c.placed) add("warning", "comment_without_place", c.target, `Comment ${c.id} on ${c.target} points to "${c.anchor}", which is not in the screen.`);

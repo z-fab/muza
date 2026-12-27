@@ -148,3 +148,26 @@ export function beside(point, box, view) {
   const last = view.height > box.height + 140 ? view.height - box.height - 62 : view.height - box.height - 8;
   return { x: clamp(x, 8, Math.max(8, view.width - box.width - 8)), y: clamp(y, 8, Math.max(8, last)) };
 }
+
+/* the prototype: one screen in its real size, in the whole window */
+const PHONE = 600;
+export function prototypeSize({ width, view, fixed }, room) {
+  const scale = Math.min(1, room.width / width);
+  const window = Math.ceil(room.height / scale);
+  return { width, height: width < PHONE ? Math.min(fixed ? view : 844, window) : window, scale };
+}
+// Where a link leads: the ids it names, and the screen of the board that suits the size on the window.
+export function destination(ids, current, screens) {
+  const named = ids.map((id) => screens.find((s) => s.id === id)).filter(Boolean);
+  if (named.length > 1) return named.reduce((a, b) => (Math.abs(b.width - current.width) < Math.abs(a.width - current.width) ? b : a));
+  const [one] = named;
+  if (!one || one.width === current.width) return one || null;
+  return screens.find((s) => s.page === one.page && s.width === current.width && !s.alternativeOf) || one;
+}
+// The steps since the screen opened: the last ones, with a repeated one counted.
+export const MOST_STEPS = 20;
+export function withStep(steps, { kind, name, label }) {
+  const last = steps.at(-1);
+  if (last?.kind === kind && last.name === name && last.label === label) return kind === "fill" ? steps : [...steps.slice(0, -1), { ...last, times: last.times + 1 }];
+  return [...steps, { kind, name, label, times: 1 }].slice(-MOST_STEPS);
+}
