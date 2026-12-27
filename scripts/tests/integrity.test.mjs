@@ -142,15 +142,13 @@ test("the address of the canvas in the cache is used only when it is of this pro
   t.after(() => stranger.close());
   const other = await serve(rootOf(await project(t)));
   t.after(() => other.close());
-  const quit = [];
   for (const url of [`http://127.0.0.1:${stranger.address().port}/abc/`, other.url]) {
     put(repo, ".cache/server.json", { url });
     const { url: got, reused, close } = await open(rootOf(repo), { browser: false });
-    quit.push(close);
     assert.equal(reused, false);
     assert.notEqual(got, url);
+    await close();
   }
-  for (const close of quit) await close();
 });
 test("a request that is too long is cut", async (t) => {
   const server = await serve(rootOf(await project(t)));

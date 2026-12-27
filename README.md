@@ -91,7 +91,7 @@ node scripts/muza.mjs open --repo example
 | `C` `R` `S` `F` `Esc` | in the prototype: use or comment, play again, slow motion, fill the monitor, leave |
 | `?` | all the shortcuts |
 
-It is served only to your computer, at an address with a key that changes each time. Each screen runs isolated, with no network and no access to the canvas.
+It is served only to your computer, at an address that is always the same in each project. Other sites cannot read it or change it. Each screen runs isolated, with no network and no access to the canvas.
 
 ## What it does not do
 

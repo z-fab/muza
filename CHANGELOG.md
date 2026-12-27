@@ -1,5 +1,13 @@
 # muza plugin changelog
 
+## 0.5.0 - 2026-12-27
+
+- The address of the canvas is short and always the same in each project, with no key: `http://127.0.0.1:<port>/`. When the canvas closes and opens again, the page that was open connects by itself. If another program uses the port, the canvas opens in another one that time and says so.
+- The address alone opens the list of boards, with none on the canvas. The address of a board or of a screen opens it.
+- After an update of the plugin, `muza open` takes the place of the old canvas at the same address, and the open pages show a button to reload. A canvas from 0.4.1 or before has to be closed once.
+- `muza status` says the address of the canvas, or how to open it.
+- In Safari, and in browsers made with it, two fingers over a screen move the canvas.
+
 ## 0.4.1 - 2026-12-27
 
 - An update of the plugin no longer leaves an open canvas blank. The canvas goes on in the version it was opened with, and the next `muza open` starts the new one: the old one ends by itself and its page shows the link.

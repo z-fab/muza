@@ -1,5 +1,5 @@
-// The local page. Two keys, new each time: one for the page and its data, one for the files of the screens.
-// A screen knows only the second, runs in a sandbox and has no network.
+// The local page, only for this computer. Another site cannot read it or write to it: Host and Origin are checked in each request.
+// The files of the screens have a key, new each time. A screen runs in a sandbox and has no network.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -122,8 +122,7 @@ export function forPage(project, base) {
   }) };
 }
 
-export async function serve(root) {
-  const pageKey = newKey();
+export async function serve(root, { port = 0, onLeave } = {}) {
   const filesKey = newKey();
   const files = `/v/${filesKey}/`;
   const listeners = new Set();
@@ -133,11 +132,11 @@ export async function serve(root) {
   let origin;
 
   const send = (res, status, body, type = "text/plain; charset=utf-8", headers = {}) => res.writeHead(status, {
-    "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-dns-prefetch-control": "off", ...headers,
+    "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin", "referrer-policy": "no-referrer", "x-dns-prefetch-control": "off", ...headers,
   }).end(body);
 
   function screens(res, asked, query) {
-    const free = { "access-control-allow-origin": "*" }; // Fonts and modules of a sandboxed page need it; the key is the lock.
+    const free = { "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" }; // Fonts and modules of a sandboxed page need it; the key is the lock.
     if ([".frame.js", ".tokens.js"].includes(asked)) return send(res, 200, app.get(asked.slice(1)), TYPES[".js"], free);
     const place = `${origin}${files}`;
     // Forms are allowed so that their "submit" event exists; form-action keeps them from going anywhere.
@@ -162,19 +161,20 @@ export async function serve(root) {
     return send(res, 200, screenHtml(fs.readFileSync(file, "utf8"), Number.isInteger(height) && height > 0 ? height : 0, `${files}.frame.js`), TYPES[ext], { "content-security-policy": policy });
   }
 
+  // An open page goes on when the canvas opens again, with another key for the files: it may show any of them.
   function page(res, asked) {
     if (asked === "project") return send(res, 200, JSON.stringify({ ...forPage(load(root), files), edition: own }), "application/json; charset=utf-8");
     if (asked === "events") {
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
-      res.write(": hello\n\n");
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "cross-origin-resource-policy": "same-origin" });
+      res.write("retry: 1000\n\n");
       listeners.add(res);
       return res.on("close", () => listeners.delete(res));
     }
     const name = asked || "index.html";
     if (!PAGE.includes(name)) return send(res, 404, "Not found");
     return send(res, 200, app.get(name), TYPES[path.extname(name)], {
-      "content-security-policy": `default-src 'none'; script-src ${origin}; style-src ${origin}; img-src ${origin} data:; connect-src ${origin}; frame-src ${origin}${files}; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
-      "cross-origin-opener-policy": "same-origin", "cross-origin-resource-policy": "same-origin",
+      "content-security-policy": `default-src 'none'; script-src ${origin}; style-src ${origin}; img-src ${origin} data:; connect-src ${origin}; frame-src ${origin}/v/; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
+      "cross-origin-opener-policy": "same-origin",
     });
   }
 
@@ -192,6 +192,12 @@ export async function serve(root) {
       data = JSON.parse(text);
     } catch { /* the next line answers */ }
     if (data === null || typeof data !== "object" || Array.isArray(data)) return answer(400, { error: "Send a JSON object." });
+    // The next canvas of this project, of another edition, takes the address of this one.
+    if (asked === "leave") {
+      if (!onLeave || data.root !== path.resolve(root)) return answer(409, { error: "This is the canvas of another project." });
+      res.on("close", onLeave);
+      return answer(200, {});
+    }
     try {
       return answer(200, WRITES.get(asked)(root, data));
     } catch (error) {
@@ -202,11 +208,12 @@ export async function serve(root) {
 
   const server = http.createServer(async (req, res) => {
     try {
-      const [, area, key, asked, query = ""] = req.url.match(/^\/(v\/)?([^/?]*)\/([^?]*)(?:\?(.*))?$/) || [];
+      const [, key, asked, query = ""] = req.url.match(/^\/(?:v\/([^/?]*)\/)?([^?]*)(?:\?(.*))?$/) || [];
+      const area = key !== undefined;
       const from = req.headers.origin;
       if (`http://${req.headers.host}` !== origin || (from !== undefined && from !== origin && !(area && from === "null"))) return send(res, 403, "Forbidden");
-      if (key === undefined || !same(key, area ? filesKey : pageKey)) return send(res, 404, "Not found");
-      if (req.method === "POST" && !area && WRITES.has(asked)) return await write(req, res, asked);
+      if (asked === undefined || (area && !same(key, filesKey))) return send(res, 404, "Not found");
+      if (req.method === "POST" && !area && (WRITES.has(asked) || asked === "leave")) return await write(req, res, asked);
       if (req.method !== "GET") return send(res, 405, "Method not allowed", undefined, { allow: "GET" });
       return area ? screens(res, asked, query) : page(res, asked);
     } catch (error) {
@@ -214,7 +221,7 @@ export async function serve(root) {
       return send(res, 500, error.message);
     }
   });
-  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  await new Promise((resolve, reject) => server.once("error", reject).listen(port, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
 
   const tell = (text) => { for (const res of listeners) res.write(text); };
@@ -232,14 +239,8 @@ export async function serve(root) {
     return new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
   };
   return {
-    url: `${origin}/${pageKey}/`,
+    url: `${origin}/`,
     address: server.address().address,
     close,
-    // Another canvas took the place of this one: the open pages get its address before this one ends.
-    moved: async (url) => {
-      tell(`event: moved\ndata: ${url}\n\n`);
-      await new Promise((resolve) => { setTimeout(resolve, 300); });
-      return close();
-    },
   };
 }

@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { findRoot } from "../lib/store.mjs";
+import { portOf } from "../lib/open.mjs";
 import { serve } from "../lib/server.mjs";
 import { at, page, project, put, readJson, run, TOKENS } from "./helpers.mjs";
 
@@ -32,7 +33,7 @@ async function start(t) {
   return { repo, server, canvas, files, state, post, origin, get: (where, options) => ask(server.url, where, options) };
 }
 
-test("listens only on 127.0.0.1 and gives the page to who has the key", async (t) => {
+test("listens only on 127.0.0.1 and gives the page at the root", async (t) => {
   const { server, canvas, get } = await start(t);
   assert.equal(new URL(server.url).hostname, "127.0.0.1");
   assert.equal(server.address, "127.0.0.1");
@@ -43,14 +44,24 @@ test("listens only on 127.0.0.1 and gives the page to who has the key", async (t
   assert.match(res.headers["content-security-policy"], /frame-ancestors 'none'/);
 });
 
-test("refuses a request without the key, for the page, the data and the files", async (t) => {
+test("the address has no key, the files of the screens have one, and another site gets nothing", async (t) => {
   const { canvas, files, get } = await start(t);
-  const wrong = "0".repeat(canvas.length - 2);
-  for (const where of ["/", "/project", `/${wrong}/`, `/${wrong}/project`, `/${wrong}/events`, `/v/${wrong}/system/tokens.css`, "/v/", "/boards/home/desktop.html"]) assert.equal((await get(where)).status, 404, where);
-  // The key of the files does not open the data, nor the other way around.
-  const view = files.split("/")[2];
-  assert.equal((await get(`/${view}/project`)).status, 404);
-  assert.equal((await get(`/v${canvas}system/tokens.css`)).status, 404);
+  assert.equal(canvas, "/");
+  const wrong = "0".repeat(files.split("/")[2].length);
+  for (const where of [`/v/${wrong}/system/tokens.css`, "/v/", "/v/x", `/${wrong}/`, "/boards/home/desktop.html", "/system/tokens.css", `${files}project`]) assert.equal((await get(where)).status, 404, where);
+  for (const where of ["/", "/project"]) {
+    const { status, headers } = await get(where);
+    assert.equal(status, 200, where);
+    assert.equal(headers["cross-origin-resource-policy"], "same-origin", where);
+    assert.equal(headers["access-control-allow-origin"], undefined, where);
+  }
+});
+
+test("a page that was open can show the screens after the canvas opens again", async (t) => {
+  const { origin, get, files } = await start(t);
+  const allowed = (await get("/")).headers["content-security-policy"].match(/frame-src (\S+);/)[1];
+  assert.equal(allowed, `${origin}/v/`);
+  assert.ok(!allowed.includes(files.split("/")[2]));
 });
 
 test("refuses another Host, a strange Origin and a method it does not know", async (t) => {
@@ -196,10 +207,10 @@ test("open starts the server, and a second open finds the same one", async (t) =
     child.stdout.setEncoding("utf8").on("data", (d) => { out += d; if (out.includes("\n")) resolve(out); });
     child.on("exit", () => reject(new Error("ended")));
   });
-  const url = line.match(/http:\/\/127\.0\.0\.1:\d+\/\w+\//)[0];
+  const url = line.match(/http:\/\/127\.0\.0\.1:\d+\//)[0];
   assert.equal((await ask(url, new URL(url).pathname)).status, 200);
   assert.ok((await run(repo, "open", "--no-browser")).out.includes(url));
-  assert.equal(fs.statSync(at(repo, ".cache/server.json")).mode & 0o077, 0, "the key is only for the user");
+  assert.equal(fs.statSync(at(repo, ".cache/server.json")).mode & 0o077, 0, "the note is only for the user");
   child.kill();
   await new Promise((r) => child.on("exit", r));
   assert.equal(fs.existsSync(at(repo, ".cache/server.json")), false);
@@ -428,7 +439,8 @@ function openWith(t, dir, repo) {
     ended.then(() => reject(new Error(`ended: ${out}`)));
   });
 }
-test("an update of the plugin does not reach a canvas that is open, and the next open takes its place", async (t) => {
+const quit = (canvas) => (canvas.child.kill(), canvas.ended);
+test("an update of the plugin does not reach a canvas that is open, and the next open takes its address", async (t) => {
   const repo = await project(t);
   const dir = copyOfMuza(t);
   const old = await openWith(t, dir, repo);
@@ -436,27 +448,56 @@ test("an update of the plugin does not reach a canvas that is open, and the next
   const before = (await page(old.url, "app.mjs")).body;
   fs.writeFileSync(path.join(dir, "app/app.mjs"), "throw new Error('another edition');");
   assert.equal((await page(old.url, "app.mjs")).body, before);
-  let events = "";
-  http.get(`${old.url}events`, (res) => res.setEncoding("utf8").on("data", (d) => (events += d)).on("error", () => {})).on("error", () => {});
+  http.get(`${old.url}events`, (res) => res.resume().on("error", () => {})).on("error", () => {});
   const next = await openWith(t, dir, repo);
-  assert.notEqual(next.url, old.url);
-  assert.match(next.out, /another version of Muza/);
+  assert.equal(next.url, old.url);
+  assert.match(next.out, /took the place of the one of another version/);
   assert.equal(await old.ended, 0);
-  assert.ok(events.includes(`event: moved\ndata: ${next.url}\n\n`));
-  assert.equal(readJson(repo, ".cache/server.json").url, next.url);
-  assert.equal((await page(next.url, "project")).status, 200);
+  assert.notEqual((await page(next.url, "app.mjs")).body, before);
+  assert.equal(readJson(repo, ".cache/server.json").url, next.url, "the old one does not take the note of the new one away");
 });
-test("a note of another project, or of nothing, does not end the canvas", async (t) => {
+test("the address is the same each time, and each project has its own", async (t) => {
   const dir = copyOfMuza(t);
-  const [first, second, third, other] = await Promise.all([1, 2, 3, 4].map(async () => {
-    const repo = await project(t);
-    return { repo, ...(await openWith(t, dir, repo)) };
-  }));
-  put(first.repo, ".cache/server.json", { url: other.url });
-  put(second.repo, ".cache/server.json", { url: "http://127.0.0.1:1/abc/" });
-  put(third.repo, ".cache/server.json", { url: "http://example.com/" });
-  await new Promise((r) => { setTimeout(r, 2600); }); // It looks every 2 seconds.
-  for (const { url } of [first, second, third]) assert.equal((await ask(url, new URL(url).pathname)).status, 200, url);
+  const [repo, other] = [await project(t), await project(t)];
+  const [first, theirs] = await Promise.all([openWith(t, dir, repo), openWith(t, dir, other)]);
+  assert.notEqual(first.url, theirs.url);
+  assert.equal(first.url, `http://127.0.0.1:${portOf(findRoot(repo))}/`);
+  assert.match((await run(repo, "status")).out, new RegExp(`^Canvas: ${first.url}`));
+  await quit(first);
+  assert.match((await run(repo, "status")).out, /^The canvas is closed\. To open it: muza open/);
+  assert.equal(JSON.parse((await run(repo, "status", "--json")).out).canvas, null);
+  assert.equal((await openWith(t, dir, repo)).url, first.url);
+});
+test("with the port in use by another program, the canvas opens in another one, only that time", async (t) => {
+  const dir = copyOfMuza(t);
+  const repo = await project(t);
+  const port = portOf(findRoot(repo));
+  const program = http.createServer((_, res) => res.end("{}"));
+  await new Promise((r) => { program.listen(port, "127.0.0.1", r); });
+  t.after(() => program.close());
+  const canvas = await openWith(t, dir, repo);
+  assert.notEqual(new URL(canvas.url).port, String(port));
+  assert.match(canvas.out, new RegExp(`Another program uses the port ${port}`));
+  assert.ok((await run(repo, "open", "--no-browser")).out.startsWith(canvas.url), "it is found again");
+  assert.match((await run(repo, "status")).out, new RegExp(`^Canvas: ${canvas.url}`));
+  await quit(canvas);
+  program.closeAllConnections();
+  await new Promise((r) => { program.close(r); });
+  assert.equal(new URL((await openWith(t, dir, repo)).url).port, String(port));
+});
+test("only the next canvas of the same project can ask this one to end", async (t) => {
+  const dir = copyOfMuza(t);
+  const repo = await project(t);
+  const { url } = await openWith(t, dir, repo);
+  const root = findRoot(repo);
+  const { origin } = new URL(url);
+  const send = async (headers, data) => (await ask(url, "/leave", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(data) })).status;
+  assert.equal(await send({}, { root }), 403);
+  assert.equal(await send({ origin: "null" }, { root }), 403, "a screen");
+  assert.equal(await send({ origin: "https://evil.example" }, { root }), 403);
+  assert.equal(await send({ origin }, { root: "/another" }), 409);
+  for (const other of ["http://127.0.0.1:1/", "http://example.com/"]) put(repo, ".cache/server.json", { url: other });
+  assert.equal((await ask(url, "/")).status, 200);
 });
 test("an element that a script makes keeps the comment on the canvas", async (t) => {
   const { repo, state, post } = await start(t);

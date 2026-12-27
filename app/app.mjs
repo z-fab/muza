@@ -931,6 +931,10 @@ function emptyState() {
   $("#bar").hidden = frames.size === 0;
   $("#stage").classList.toggle("bare", !frames.size);
   if (frames.size) return;
+  if (!board && data.boards.some((b) => b.group !== "foundations")) {
+    box.innerHTML = `<div class="ghost" aria-hidden="true"></div><h2>${T.choose}</h2><p>${T.chooseAsk}</p>`;
+    return;
+  }
   const bad = board?.problems || [];
   const request = board ? T.askScreen(board.name) : T.askBoard;
   box.innerHTML = `<div class="ghost" aria-hidden="true"></div>${bad.length
@@ -1045,6 +1049,12 @@ async function pull() {
   if (!res.ok) throw new Error(await res.text());
   const first = !data;
   const fresh = await res.json();
+  // This page may not understand the data of another edition. It does not reload by itself: a comment may be half written here.
+  if (ready && fresh.edition !== data.edition) {
+    $("#outdated").innerHTML = `${T.outdated}<button class="btn" id="reload">${T.reload}</button>`;
+    $("#outdated").hidden = false;
+    return;
+  }
   T = { ...WORDS[fresh.lang], command: COMMAND };
   for (const b of fresh.boards) {
     if (b.group !== "foundations") continue;
@@ -1058,13 +1068,14 @@ async function pull() {
   }
   data = fresh;
   if (first) start();
-  const next = data.boards.find((b) => b.id === board?.id);
-  if (first || !next) {
-    const [id, screen] = first ? decodeURIComponent(location.hash.slice(1)).split(":") : [];
-    show(data.boards.find((b) => b.id === id) || data.boards.find((b) => b.group === "screens" && b.frames.length) || data.boards.find((b) => b.group === "screens") || (data.boards.length > 1 ? data.boards[0] : null), screen);
-    return;
+  const next = data.boards.find((b) => b.id === board?.id) || null;
+  if (first) {
+    // The address alone opens the list, with no board on the canvas.
+    const [id, screen] = decodeURIComponent(location.hash.slice(1)).split(":");
+    return show(data.boards.find((b) => b.id === id) || null, screen);
   }
-  const others = next.frames.length !== frames.size;
+  if (board && !next) return show(null); // The board left the project.
+  const others = (next?.frames.length || 0) !== frames.size;
   board = next;
   sync();
   if (selected && !frames.has(selected)) select("");
@@ -1075,24 +1086,22 @@ async function pull() {
 const quietly = () => refresh().catch(failing); // The next change, or the return of the connection, asks again.
 let lost = false;
 function listen() {
-  const events = new EventSource("events");
-  events.addEventListener("change", quietly);
-  // It does not go there by itself: a comment may be half written here.
-  events.addEventListener("moved", (e) => {
-    events.close();
-    if (!T || !/^http:\/\/127\.0\.0\.1:\d+\/\w+\/$/.test(e.data)) return;
-    $("#moved").innerHTML = `${T.moved}<a href="${esc(e.data + location.hash)}">${T.goThere}</a>`;
-    $("#moved").hidden = false;
-  });
-  events.onopen = () => {
-    if (lost) toast(T.back);
-    lost = false;
-    quietly();
+  const connect = () => {
+    const events = new EventSource("events");
+    events.addEventListener("change", quietly);
+    events.onopen = () => {
+      if (lost) toast(T.back);
+      lost = false;
+      quietly();
+    };
+    events.onerror = () => {
+      if (!lost) toast(T.lost, true);
+      lost = true;
+      if (events.readyState === EventSource.CLOSED) setTimeout(connect, 2000); // Some browsers give up.
+    };
   };
-  events.onerror = () => {
-    if (!lost) toast(T.lost, true);
-    lost = true;
-  };
+  connect();
+  $("#outdated").addEventListener("click", (e) => e.target.id === "reload" && location.reload());
   document.addEventListener("visibilitychange", () => document.hidden || lost || quietly());
 }
 
@@ -1100,7 +1109,7 @@ function listen() {
 let space = false;
 let drag = null;
 stage.addEventListener("pointerdown", (e) => {
-  if (e.target.closest("button,.bar,.acts,#empty,#moved,.broken p,#pop,#panel") && !space && e.button !== 1) return;
+  if (e.target.closest("button,.bar,.acts,#empty,#outdated,.broken p,#pop,#panel") && !space && e.button !== 1) return;
   if (e.button !== 0 && e.button !== 1) return;
   e.preventDefault();
   document.activeElement?.blur();
@@ -1109,7 +1118,7 @@ stage.addEventListener("pointerdown", (e) => {
   stage.setPointerCapture(e.pointerId);
 });
 stage.addEventListener("pointermove", (e) => {
-  pointer = e.target.closest(".bar,.acts,#moved,#pop,#panel,button") ? null : spot(e);
+  pointer = e.target.closest(".bar,.acts,#outdated,#pop,#panel,button") ? null : spot(e);
   if (!drag) hover();
   if (proto) stir(e.clientY - bounds.top);
   if (!drag || !layout.size || proto) return;

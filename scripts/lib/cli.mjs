@@ -5,7 +5,7 @@ import { MuzaError, fail, findRoot } from "./store.mjs";
 import { affects, load } from "./project.mjs";
 import { check } from "./check.mjs";
 import { approve, changeComment, init } from "./actions.mjs";
-import { open } from "./open.mjs";
+import { open, running } from "./open.mjs";
 
 const text = { type: "string" };
 const flag = { type: "boolean" };
@@ -61,9 +61,13 @@ const RUN = {
   },
   open: async (root, _, v) => {
     const r = await open(root, { browser: !v["no-browser"] });
-    return { data: r, text: `${r.url}\n${r.reused ? "The canvas was already open." : "The canvas is open while this command runs. The address changes each time."}${r.replaced ? " The one that was open is of another version of Muza: use this address." : ""}` };
+    return { data: r, text: `${r.url}\n${r.reused ? "The canvas was already open." : "The canvas is open while this command runs."}${r.replaced ? (r.left ? " It took the place of the one of another version of Muza: open pages ask to reload." : " Another one, of an older version of Muza, is still open: close it.") : ""}${r.busy ? ` Another program uses the port ${r.busy}, so the address is not the usual one this time.` : ""}\nTell the user this address.` };
   },
-  status: (root, [board]) => status(root, board),
+  status: async (root, [board]) => {
+    const { data, text: said } = status(root, board);
+    const canvas = await running(root);
+    return { data: { canvas: canvas?.url || null, ...data }, text: `${canvas ? `Canvas: ${canvas.url}` : "The canvas is closed. To open it: muza open"}\n\n${said}` };
+  },
   comment: (root, [id], v) => {
     const c = changeComment(root, id, v);
     return { data: { comment: c }, text: `Comment ${id}: ${c.status}.` };

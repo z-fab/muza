@@ -1,28 +1,56 @@
-// "muza open": one server for each project, found again through .muza/.cache/server.json.
+// "muza open": one address for each project, always the same in this computer.
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { readJson, remove, writeFile } from "./store.mjs";
 import { edition, serve } from "./server.mjs";
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
-const readNote = (note) => {
+const noteOf = (root) => path.join(root, ".cache", "server.json");
+// Below the ports that the systems give by chance.
+export const portOf = (root) => 20000 + crypto.createHash("sha256").update(fs.realpathSync(root)).digest().readUInt32BE() % 10000;
+const addressOf = (root) => `http://127.0.0.1:${portOf(root)}/`;
+
+async function answers(url, root) {
   try {
-    return readJson(note, {}).url;
-  } catch {
-    return "";
-  }
-};
-// The note is a file of the project: it may be old, or come from someone else.
-async function running(note, root) {
-  try {
-    const { url } = readJson(note, {});
-    if (!/^http:\/\/127\.0\.0\.1:\d+\/\w+\/$/.test(url)) return null;
-    const res = await fetch(`${url}project`, { signal: AbortSignal.timeout(2000), redirect: "error" });
+    const res = await fetch(`${url}project`, { signal: AbortSignal.timeout(1500), redirect: "error" });
     const data = res.ok ? await res.json() : {};
     return data.root === path.resolve(root) ? { url, edition: data.edition } : null;
   } catch {
     return null;
+  }
+}
+// The note says where the canvas is when it could not have the address of the project. It is a file: it may be old, or come from someone else.
+// Up to 0.4.1 the address had a key.
+export async function running(root) {
+  const usual = await answers(addressOf(root), root);
+  if (usual) return usual;
+  let url;
+  try {
+    ({ url } = readJson(noteOf(root), {}));
+  } catch { /* there is no note to trust */ }
+  return typeof url === "string" && url !== addressOf(root) && /^http:\/\/127\.0\.0\.1:\d+\/(\w+\/)?$/.test(url) ? answers(url, root) : null;
+}
+// Asks the canvas of another edition to end. One from before 0.5.0 does not know the request.
+async function leave(url, root) {
+  try {
+    const res = await fetch(`${url}leave`, { method: "POST", headers: { origin: new URL(url).origin, "content-type": "application/json" }, body: JSON.stringify({ root: path.resolve(root) }), signal: AbortSignal.timeout(1500) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+const TAKEN = ["EADDRINUSE", "EACCES"];
+async function start(root, onLeave, patience) {
+  for (let i = 0; ; i += 1) {
+    try {
+      return await serve(root, { port: portOf(root), onLeave });
+    } catch (error) {
+      if (!TAKEN.includes(error.code)) throw error;
+      if (i >= patience) return null;
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+    }
   }
 }
 function show(url) {
@@ -30,41 +58,41 @@ function show(url) {
   spawn(command, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
 }
 
-const EVERY = 2000;
 export async function open(root, { browser = true } = {}) {
-  const note = path.join(root, ".cache", "server.json");
-  let close = null;
-  const before = await running(note, root);
-  const reused = Boolean(before) && before.edition === edition();
-  let url = before?.url;
-  if (!reused) {
-    const server = await serve(root);
-    url = server.url;
-    writeFile(root, note, JSON.stringify({ url, pid: process.pid }), { mode: 0o600 });
-    // Each canvas looks if it is still the one of the project, and ends itself when it is not.
-    const looking = setInterval(async () => {
-      const now = readNote(note);
-      if (!now || now === url) return;
-      const other = await running(note, root);
-      if (!other || other.url === url) return;
-      clearInterval(looking);
-      for (const signal of SIGNALS) process.off(signal, stop);
-      await server.moved(other.url);
-    }, EVERY);
-    close = () => {
-      clearInterval(looking);
-      for (const signal of SIGNALS) process.off(signal, stop);
-      return server.close();
-    };
-    const stop = () => {
-      try {
-        if (readJson(note, {}).url === url) remove(root, note);
-      } finally {
-        process.exit(0);
-      }
-    };
-    for (const signal of SIGNALS) process.once(signal, stop);
+  const note = noteOf(root);
+  const done = (r) => {
+    if (browser) show(r.url);
+    return { reused: false, replaced: false, left: true, busy: 0, close: null, ...r };
+  };
+  const before = await running(root);
+  if (before?.edition === edition()) return done({ url: before.url, reused: true });
+  const left = before ? await leave(before.url, root) : true;
+
+  let server;
+  const free = () => {
+    for (const signal of SIGNALS) process.off(signal, stop);
+    try {
+      if (readJson(note, {}).url === server.url) remove(root, note);
+    } catch { /* a note that cannot be read is not of this canvas */ }
+  };
+  const close = () => {
+    free();
+    return server.close();
+  };
+  function stop() {
+    free();
+    process.exit(0);
   }
-  if (browser) show(url);
-  return { url, reused, replaced: Boolean(before) && !reused, close };
+  server = await start(root, close, before && left ? 30 : 0);
+  let busy = 0;
+  if (!server) {
+    // Two commands at the same time: the other one was first.
+    const other = await running(root);
+    if (other?.edition === edition()) return done({ url: other.url, reused: true });
+    busy = portOf(root);
+    server = await serve(root, { onLeave: close });
+  }
+  writeFile(root, note, JSON.stringify({ url: server.url, pid: process.pid }), { mode: 0o600 });
+  for (const signal of SIGNALS) process.once(signal, stop);
+  return done({ url: server.url, replaced: Boolean(before), left, busy, close });
 }
