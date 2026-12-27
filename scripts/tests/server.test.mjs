@@ -143,9 +143,11 @@ test("the data has the boards, the components and what is wrong with each one", 
   const data = await state();
   assert.equal(data.name, path.basename(repo));
   assert.equal(data.lang, "en");
-  assert.deepEqual(data.boards.map((b) => [b.id, b.name, b.group, b.frames.length]), [["bad", "bad", "screens", 0], ["empty", "Empty", "screens", 0], ["home", "Home", "screens", 3], ["system/tokens", "Tokens", "foundations", 1], ["system/button", "Button", "components", 1]]);
+  assert.deepEqual(data.boards.map((b) => [b.id, b.name, b.group, b.frames.length]), [["bad", "bad", "screens", 0], ["empty", "Empty", "screens", 0], ["home", "Home", "screens", 2], ["system/tokens", "Tokens", "foundations", 1], ["system/button", "Button", "components", 1], ["~home/desktop", "Home, Desktop", "proposals", 2]]);
   assert.equal(data.boards[0].problems.length, 1);
-  const [desktop, mobile, b] = data.boards[2].frames;
+  const [desktop, mobile] = data.boards[2].frames;
+  const b = frameOf(data, "~home/desktop", "home/desktop-b");
+  assert.deepEqual([desktop.proposals, mobile.proposals], [["~home/desktop"], []]);
   assert.deepEqual([desktop.id, desktop.width, desktop.view, desktop.fixed, desktop.situation, desktop.problems], ["desktop", 1280, 800, false, "approved", []]);
   assert.deepEqual([mobile.view, mobile.fixed, mobile.situation], [844, true, "draft"]);
   assert.equal(b.alternativeOf, "desktop");
@@ -300,10 +302,14 @@ test("the page approves an alternative, which takes the place of the official sc
   const { repo, state, post } = await start(t);
   put(repo, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "Desktop", width: 1280 }, { id: "desktop-b", name: "B", width: 1280, alternativeOf: "desktop" }] });
   put(repo, "boards/home/desktop-b.html", page('<h1 data-mk="title">B</h1>'));
-  const { seen } = frameOf(await state(), "home", "desktop-b");
-  const res = await post("approve", { target: "home/desktop-b", seen });
-  assert.deepEqual([res.status, res.data.target, res.data.replaced], [200, "home/desktop", "home/desktop-b"]);
-  const { frames } = (await state()).boards.find((b) => b.id === "home");
+  const { seen } = frameOf(await state(), "~home/desktop", "home/desktop-b");
+  const wish = { proposal: "~home/desktop", round: 0, option: 0 };
+  assert.equal((await post("choose", { ...wish, seen: {} })).data.code, "stale");
+  const res = await post("choose", { ...wish, seen: { "home/desktop-b": seen } });
+  assert.deepEqual([res.status, res.data.approved[0].target, res.data.approved[0].replaced], [200, "home/desktop", "home/desktop-b"]);
+  const { boards } = await state();
+  assert.ok(!boards.some((b) => b.rounds), "nothing is left to decide");
+  const { frames } = boards.find((b) => b.id === "home");
   assert.deepEqual(frames.map((f) => [f.id, f.situation]), [["desktop", "approved"]]);
 });
 
@@ -320,7 +326,7 @@ test("the data tells what a screen uses, what an item reaches and where it was i
   assert.deepEqual(frameOf(data, "system/tokens", "tokens").affects, ["home/desktop", "home/mobile"]);
   put(repo, "system/tokens-b.css", TOKENS.replace("8px", "9px"));
   data = await state();
-  assert.deepEqual(frameOf(data, "system/tokens", "tokens-b").affects, ["home/mobile"]);
+  assert.deepEqual(frameOf(data, "~system/tokens", "system/tokens-b").affects, ["home/mobile"]);
 });
 
 test("the user decides each difference of the audit they are looking at", async (t) => {
@@ -347,7 +353,7 @@ test("the tokens become a page, in the groups of the file, and nothing in them b
   assert.match(res.body, /data-mk="--blue"/);
   assert.match(res.body, /#88f/, "the value of the dark theme too");
   put(repo, "system/tokens-b.css", ":root { --blue: #00c; }");
-  const b = await get(frameOf(await state(), "system/tokens", "tokens-b").src);
+  const b = await get(frameOf(await state(), "~system/tokens", "system/tokens-b").src);
   assert.match(b.body, /#00f/, "the value it had");
   assert.match(b.body, /--mark/, "the one that goes away");
   assert.equal((await get(frame.src.replace("of=tokens", "of=../config"))).status, 404);
@@ -382,9 +388,10 @@ test("a note of one size holds for the other sizes that have its element", async
     { id: "tablet", name: "Tablet", width: 800, file: "desktop.html" },
     { id: "mobile-b", name: "Mobile B", width: 390, file: "mobile.html", alternativeOf: "mobile", notes: [note("title", "Only here")] },
   ] });
-  const { frames } = (await state()).boards.find((b) => b.id === "home");
+  const { boards } = await state();
+  const frames = [...boards.find((b) => b.id === "home").frames, ...boards.find((b) => b.id === "~home/mobile").frames.filter((f) => !f.current)];
   const titles = Object.fromEntries(frames.map((f) => [f.id, f.notes.map((n) => n.title)]));
-  assert.deepEqual(titles, { desktop: ["Title", "Button", "Page"], mobile: ["Title"], tablet: ["Title", "Button", "Page"], "mobile-b": ["Only here", "Title"] });
+  assert.deepEqual(titles, { desktop: ["Title", "Button", "Page"], mobile: ["Title"], tablet: ["Title", "Button", "Page"], "home/mobile-b": ["Only here", "Title"] });
 });
 test("a comment of the prototype takes its steps, and an old one without them is read", async (t) => {
   const { post, state } = await start(t);

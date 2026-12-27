@@ -42,7 +42,7 @@ test("nothing is written through a link that leaves .muza", async (t) => {
   assert.deepEqual(fs.readdirSync(path.join(repo, "out")), []);
 });
 
-test("comments are numbered inside what the canvas shows: a board, or one item of the Design System", async (t) => {
+test("comments are numbered inside what the canvas shows: a board, a proposal or one item of the Design System", async (t) => {
   const { addComment } = await import(actions);
   const { load } = await import(new URL("../lib/project.mjs", import.meta.url).href);
   const repo = await project(t);
@@ -55,5 +55,5 @@ test("comments are numbered inside what the canvas shows: a board, or one item o
   const say = (target) => addComment(root, { target, anchor: "", at: [0, 0], text: target });
   ["system/one", "system/two", "system/two-b", "home/desktop", "home/desktop"].forEach(say);
   const numbers = load(root).comments.map((c) => `${c.target} ${c.n}`).sort();
-  assert.deepEqual(numbers, ["home/desktop 1", "home/desktop 2", "system/one 1", "system/two 1", "system/two-b 2"]);
+  assert.deepEqual(numbers, ["home/desktop 1", "home/desktop 2", "system/one 1", "system/two 1", "system/two-b 1"], "an alternative is in its proposal");
 });

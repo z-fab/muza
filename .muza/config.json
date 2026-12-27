@@ -7,14 +7,16 @@
       "boards": [
         "canvas",
         "groups",
-        "prototype"
+        "prototype",
+        "proposals"
       ]
     },
     {
       "name": "Revisão",
       "boards": [
         "comments",
-        "approval"
+        "approval",
+        "news"
       ]
     },
     {

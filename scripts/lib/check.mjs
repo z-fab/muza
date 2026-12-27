@@ -15,7 +15,7 @@ export function unused({ root, items, problems }) {
 }
 
 export function check(root, project = load(root)) {
-  const { items, comments, approvals } = project;
+  const { items, comments, approvals, choices } = project;
   const problems = [...project.problems];
   const add = (level, code, target, message) => problems.push({ level, code, target, message });
 
@@ -36,6 +36,7 @@ export function check(root, project = load(root)) {
   }
   for (const c of comments) if (c.status === "open" && !c.placed && !c.byScript) add("warning", "comment_without_place", c.target, `Comment ${c.id} on ${c.target} points to "${c.anchor}", which is not in the screen.`);
   for (const target of Object.keys(approvals)) if (!items.some((i) => i.target === target)) add("warning", "approval_of_nothing", target, `${target} was approved and does not exist any more.`);
+  for (const id of Object.keys(choices)) if (!project.proposals.some((p) => p.id === id)) add("warning", "choice_of_nothing", id, `The proposal ${id} was decided and does not exist any more.`);
   for (const b of project.boards.filter((x) => !x.broken)) {
     const known = new Set(items.filter((i) => i.board === b.id).map((i) => path.basename(i.file)));
     // A screen refused in board.json already has its own error.

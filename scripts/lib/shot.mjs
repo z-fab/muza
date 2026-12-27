@@ -31,12 +31,12 @@ export function sweep(folder = shotsFolder(), now = Date.now(), temporary = os.t
 }
 
 function wanted(data, target) {
-  const all = data.boards.flatMap((b) => b.frames.map((f) => ({ ...f, group: b.group })));
-  const found = target === "system" ? all.filter((f) => f.group !== "screens") : all.filter((f) => f.target === target);
+  const all = data.boards.flatMap((b) => b.frames.filter((f) => !f.current).map((f) => ({ ...f, group: b.group })));
+  const found = target === "system" ? all.filter((f) => f.kind !== "screen") : all.filter((f) => f.target === target);
   if (found.length) return found;
-  const board = data.boards.find((b) => b.group === "screens" && b.id === target);
-  if (board) return board.frames.length ? board.frames.map((f) => ({ ...f, group: "screens" })) : fail(`The board "${target}" has no screens.`);
-  return fail(`There is no "${target}". Give a board, a board/screen, "system" or a system/item. There are: ${[...data.boards.filter((b) => b.group === "screens").map((b) => b.id), ...all.map((f) => f.target)].join(", ")}.`);
+  const board = data.boards.find((b) => ["screens", "proposals"].includes(b.group) && b.id === target);
+  if (board) return board.frames.length ? board.frames.filter((f) => !f.current) : fail(`The board "${target}" has no screens.`);
+  return fail(`There is no "${target}". Give a board, a board/screen, "system" or a system/item. There are: ${[...data.boards.filter((b) => ["screens", "proposals"].includes(b.group) && !b.id.startsWith("~")).map((b) => b.id), ...all.map((f) => f.target)].join(", ")}.`);
 }
 
 /* ---------- what runs inside the screen ---------- */
@@ -104,7 +104,7 @@ async function take(browser, frame, { url, files, asks, name }) {
   // As on the canvas: the window grows until the whole screen is in it.
   const grow = async () => {
     for (let i = 0; i < 3 && !frame.fixed; i += 1) {
-      const h = Math.min(TALLEST, Math.max(frame.group === "screens" ? frame.view : 1, await run(HEIGHT)));
+      const h = Math.min(TALLEST, Math.max(frame.kind === "screen" ? frame.view : 1, await run(HEIGHT)));
       if (h === height) return;
       height = h;
       await size(h);
@@ -148,7 +148,9 @@ async function take(browser, frame, { url, files, asks, name }) {
     const box = asks.element ? await find(asks.element) : { x: 0, y: 0, width: frame.width, height };
     const clip = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.x + box.width) - Math.floor(box.x), height: Math.ceil(box.y + box.height) - Math.floor(box.y), scale: 1 };
     if (!clip.width || !clip.height) throw Object.assign(new Error(`"${asks.element}" has no size.`), { known: true });
-    const { data } = await page.send("Page.captureScreenshot", { format: "png", clip });
+    // One at a time: with two together the browser may repeat a corner of the screen over the whole picture.
+    const taken = browser.taking = (browser.taking || Promise.resolve()).catch(() => {}).then(() => page.send("Page.bringToFront")).then(() => page.send("Page.captureScreenshot", { format: "png", clip }));
+    const { data } = await taken;
     fs.writeFileSync(name, Buffer.from(data, "base64"));
     return { target: frame.target, file: name, width: clip.width, height: clip.height, problems };
   } catch (error) {

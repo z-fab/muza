@@ -20,6 +20,12 @@
           "title": "Grupo fechado",
           "trigger": "O grupo está fechado",
           "effect": "A linha mostra a soma dos comentários abertos e das diferenças dos seus boards; aberto, os números ficam só nos boards"
+        },
+        {
+          "anchor": "side.screens",
+          "title": "Seções",
+          "trigger": "Clique no título de uma seção",
+          "effect": "Os itens dela somem ou voltam. Fechada, a linha mostra a soma dos comentários e das diferenças, e a bolinha se houver algo novo"
         }
       ]
     },
@@ -33,7 +39,7 @@
           "anchor": "archive",
           "title": "Arquivo",
           "trigger": "Clique em Arquivo",
-          "effect": "A lista abre acima do rodapé, em até 40% da altura da lateral, e rola por dentro. Sem board arquivado, a seção não aparece"
+          "effect": "A lista abre no pé da lateral, em até 40% da altura dela, e rola por dentro. Sem board arquivado, a seção não aparece"
         },
         {
           "anchor": "top.archived",

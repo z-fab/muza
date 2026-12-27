@@ -1,0 +1,71 @@
+{
+  "name": "Propostas",
+  "screens": [
+    {
+      "id": "open",
+      "name": "Proposta em aberto",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "side.proposals",
+          "title": "Seções que fecham",
+          "trigger": "Clique no título de uma seção",
+          "effect": "Os itens dela aparecem ou somem. Fechada, a linha mostra a soma dos comentários e das diferenças, e a bolinha se houver algo novo. Sem proposta, a seção Propostas não existe"
+        },
+        {
+          "anchor": "choose.paradas",
+          "title": "Escolher",
+          "trigger": "Clique em Escolher",
+          "effect": "A opção ganha a marca escolhida, as outras ficam mais claras e a proposta desce para Decididas. Nenhuma tela é aprovada"
+        },
+        {
+          "anchor": "top.rounds",
+          "title": "Rodadas",
+          "trigger": "Clique em Rodada 2",
+          "effect": "A lista de rodadas abre, da mais nova para a mais antiga. Escolher uma troca as opções do canvas. A proposta abre na última; com uma rodada só, o seletor não aparece"
+        }
+      ]
+    },
+    {
+      "id": "decided",
+      "name": "Proposta decidida",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "top.reopen",
+          "title": "Reabrir",
+          "trigger": "Clique em Reabrir",
+          "effect": "A proposta volta para as abertas e os botões Escolher reaparecem. O que já foi feito a partir dela não muda"
+        },
+        {
+          "anchor": "group.decided",
+          "title": "Decididas",
+          "trigger": "Clique em Decididas",
+          "effect": "A lista abre ou fecha. Uma proposta decidida é só para leitura: Comentar fica desativado"
+        }
+      ]
+    },
+    {
+      "id": "change",
+      "name": "Mudar uma tela aprovada",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "option.home",
+          "title": "Versão atual",
+          "trigger": "A proposta muda uma tela ou um componente que já existe",
+          "effect": "A versão atual aparece antes das opções, sem letra e sem Aprovar, para comparar"
+        },
+        {
+          "anchor": "choose.home-b",
+          "title": "Aprovar",
+          "trigger": "Clique em Aprovar",
+          "effect": "A opção entra no lugar da tela atual, em Telas, já aprovada. A proposta vai para Decididas"
+        }
+      ]
+    }
+  ]
+}

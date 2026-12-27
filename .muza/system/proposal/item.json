@@ -1,0 +1,21 @@
+{
+  "name": "Proposta",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "option, letter, rounds"
+  },
+  "notes": [
+    {
+      "anchor": "option.a",
+      "title": "Escolher ou aprovar",
+      "trigger": "Clique no botão cheio",
+      "effect": "A opção ganha a borda verde e a marca, e as outras ficam mais claras"
+    },
+    {
+      "anchor": "rounds",
+      "title": "Rodadas",
+      "trigger": "Clique no seletor",
+      "effect": "A lista abre, da mais nova para a mais antiga. Com uma rodada só, o seletor não aparece"
+    }
+  ]
+}

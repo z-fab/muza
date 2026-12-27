@@ -26,15 +26,16 @@ You only talk to your agent, in your language:
 >
 > *"Make the changes I asked for on the canvas."*
 >
-> *"Show me another idea for the booking screen."*
+> *"Give me three ideas for the page that follows the trip."*
 >
 > *"Compare what we built with the design."*
 
 ## Why use it
 
 - **You decide before the code exists.** A screen is cheap to change while it is a drawing.
+- **You compare before you choose.** Ideas come as a proposal, with the options side by side. Ask for a mix, get another round, choose one.
 - **You comment on the screen itself.** Click a point, write, and a pin stays there. It follows the element when the agent redraws the screen.
-- **An approval means something.** It belongs to what you saw. If an approved screen changes, Muza says so, and a new idea comes as an alternative next to it.
+- **An approval means something.** It belongs to what you saw. If an approved screen changes, Muza says so, and a new idea comes as a proposal, beside the current version.
 - **The Design System is part of it.** The screens use its tokens and components. Before you approve a change in it, you see which screens it reaches.
 - **The next agent knows how it should look.** The design stays in Git with the code, after the screen is built too.
 
@@ -65,6 +66,8 @@ In Cursor and Antigravity, link the folder `skills/muza` to the skills folder of
 3. You choose **Comment** and click where something should change, on the canvas or in the prototype, with the menu open or the form filled. The canvas does not talk to the agent: go back to your session and ask for the changes.
 4. The agent redraws, looks at the result with `muza shot` and answers each comment. The canvas updates by itself.
 5. You approve. That screen is now the reference of the project.
+
+A blue dot shows what changed since you last opened each screen. When the agent needs a decision from you, it may ask with a comment on the screen.
 
 As the boards grow in number, the agent arranges them in groups on the sidebar. What is out of use goes to the archive when you ask: it still opens, only for reading, and waits for nobody.
 

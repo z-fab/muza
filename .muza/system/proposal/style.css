@@ -1,0 +1,26 @@
+/* An option of a proposal: the same area, with its head. */
+.area:is(.option,.now){container-type:inline-size}
+.area.now{border-style:solid;border-color:var(--line2);background:none}
+.area header{display:flex;align-items:center;gap:4px;height:28px;font-size:13px}
+.area header b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.area header .btn{pointer-events:auto}
+.letter{flex:none;min-width:20px;height:20px;margin-right:4px;padding:0 4px;border-radius:4px;background:var(--area);color:var(--bg);font-size:12px;font-weight:600;font-style:normal;display:grid;place-items:center}
+.btn.quiet{border-color:transparent;background:none;padding:0 8px}
+.btn.quiet:hover{background:var(--bg)}
+.won{display:inline-flex;align-items:center;gap:4px;color:var(--ok);font-weight:600;font-size:12px}
+.won svg{width:14px;height:14px;stroke-width:2}
+.area.chosen{border:1.5px solid var(--ok);background:color-mix(in srgb,var(--ok) 6%,transparent);box-shadow:0 0 0 1px var(--ok)}
+.chosen .letter{background:var(--ok)}
+@container (max-width:290px){.area .quiet span{display:none}}
+@container (max-width:200px){.area .quiet{display:none}}
+@container (max-width:140px){.area .btn,.area .won{display:none}}
+/* The round, beside the name of the proposal. */
+.rounds{position:relative;flex:none}
+.rounds>.text svg{width:12px;height:12px}
+.menu{position:absolute;left:0;top:32px;z-index:9;width:180px;max-height:320px;overflow:auto;padding:4px;background:var(--bg);border-radius:10px;box-shadow:0 0 0 1px var(--line2),var(--shadow)}
+.menu button{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;text-align:left}
+.menu button:hover{background:var(--bg2)}
+.trail .menu b{flex:1;font-weight:400}
+.menu span{color:var(--ink3);font-size:12px}
+.menu svg{width:14px;height:14px;visibility:hidden}
+.menu [aria-checked=true] svg{visibility:visible}

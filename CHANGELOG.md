@@ -1,5 +1,14 @@
 # muza plugin changelog
 
+## 0.7.0 - 2026-12-27
+
+- **Proposals**: a section of the canvas for what is still to be decided. The options stay side by side and the user chooses one. New ideas come as rounds of the same proposal, and what was decided stays there, only for reading, until it is reopened.
+- A change to something approved is a proposal too, with the current version beside it. Approving an option puts all its screens in place at once, already approved, and the previous version stays in sight. The alternatives that a project already has appear there, with no change to its files.
+- A blue dot marks what changed since the user opened each screen, on the screen and on the sidebar. It goes away when the screen is opened.
+- The agent can ask something on a screen, with `muza comment <screen> --ask`. The user answers it as any other comment.
+- The sidebar has sections with their own color that open and close, groups with a folder, and the shortcuts and the theme at the top. The canvas has a dotted background.
+- `muza shot` of several screens no longer repeats a corner of the screen over the whole picture.
+
 ## 0.6.0 - 2026-12-27
 
 - `muza shot` gives the agent pictures in real size of a screen, a board, one element, or the Design System, with the pointer over something, the focus on it or after clicks. It uses the browser of the computer, with no window.

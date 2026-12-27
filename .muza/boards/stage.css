@@ -1,0 +1,24 @@
+/* A moldura da interface: colunas, topo e a área do canvas. */
+html,body{height:100%}
+body{display:grid;grid-template-columns:236px minmax(0,1fr);overflow:hidden}
+body.no-side{grid-template-columns:minmax(0,1fr)}
+body.no-side .side{display:none}
+.main{display:grid;grid-template-rows:44px minmax(0,1fr);min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--line);min-width:0}
+.trail{display:flex;align-items:center;gap:4px;min-width:0;flex:1;white-space:nowrap}
+.trail b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.stage{position:relative;container-type:inline-size;overflow:hidden;background:var(--canvas) radial-gradient(var(--dots) 1px,transparent 1.5px) 0 0/24px 24px;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage.space,.stage.space *{cursor:grab!important}
+.stage.drag,.stage.drag *{cursor:grabbing!important}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+.frame{position:absolute;left:0;top:0;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 10px rgba(0,0,0,.06);overflow:hidden;color-scheme:light}
+.frame.off{background:#f7f7f8}
+#areas{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#over>*{position:absolute;left:0;top:0;pointer-events:auto}
+#over>#marks{inset:0;pointer-events:none}
+#marks>*{position:absolute;left:0;top:0;pointer-events:auto}
+.m-comment{cursor:crosshair}
+@media(max-width:860px){body{grid-template-columns:190px minmax(0,1fr)}#toggle-list>span:first-of-type{display:none}}
+.frame img{display:block;width:100%;height:100%}
+.stage.decided .frame:not(.won){opacity:.45}

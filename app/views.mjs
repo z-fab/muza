@@ -6,6 +6,8 @@ const ICONS = {
   sun: '<circle cx="8" cy="8" r="2.5"/><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1M11.2 11.2l1 1M3.8 12.2l1-1M11.2 4.8l1-1"/>', moon: '<path d="M12.5 9.5A5 5 0 0 1 6.5 3.5a5 5 0 1 0 6 6z"/>',
   move: '<path d="M3.5 2.5l9 4.2-3.9 1.3-1.4 3.9z"/>', comment: '<path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/>', use: '<path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/>',
   next: '<path d="M6 4l4 4-4 4"/>', screens: '<rect x="2" y="3" width="8" height="10" rx="1.5"/><rect x="12" y="6" width="2.5" height="7" rx="1"/>', system: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><circle cx="11.2" cy="4.8" r="2.3"/><path d="M4.8 9.3l2.4 4.2H2.4z"/><rect x="9" y="9.2" width="4.5" height="4.3" rx="1"/>', keys: '<rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4 6.8h.1M6.7 6.8h.1M9.3 6.8h.1M12 6.8h.1M5 9.8h6"/>',
+  proposals: '<path d="M5.8 11.2C5.6 9.6 3.8 8.9 3.8 6.2a4.2 4.2 0 0 1 8.4 0c0 2.7-1.8 3.4-2 5zM6.3 13.8h3.4"/>', done: '<circle cx="8" cy="8" r="5.7"/><path d="M5.6 8.2l1.7 1.7 3.1-3.6"/>', undo: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.5 4L3 6.5 5.5 9"/>',
+  folder: '<path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.5 1.7H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/>', folderOpen: '<path d="M2.3 12.6V4.5a1 1 0 0 1 1-1h3l1.5 1.7h4.4a1 1 0 0 1 1 1v1M2.5 13l1.8-5.3H15L13.2 13z"/>',
   fold: '<path d="M6 3.5l4.5 4.5L6 12.5"/>', archive: '<path d="M2.5 3h11v3h-11zM3.5 6v7h9V6M6.5 8.8h3"/>',
   list: '<path d="M3 4h10M3 8h10M3 12h6"/>', ok: '<path d="M3.5 8.5l3 3 6-7"/>', repeat: '<path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.2M12.6 2.6v2.6H10"/>', search: '<circle cx="7" cy="7" r="3.5"/><path d="M10 10l3 3"/>',
   back: '<path d="M9.5 3.5L5 8l4.5 4.5"/>', down: '<path d="M4 6l4 4 4-4"/>',
@@ -44,7 +46,7 @@ const steps = (list, T) => {
 // A conversation of the archive is only for reading, and so is an audit.
 export function thread(c, T, hidden = false, readOnly = false) {
   const done = c.status === "resolved";
-  const said = [{ by: "user", at: c.created, text: c.text }, ...c.replies];
+  const said = [{ by: c.by || "user", at: c.created, text: c.text }, ...c.replies];
   const place = done || c.steps?.length ? "" : !c.placed ? T.lostPlace : hidden ? T.hiddenNow : "";
   return `<header><span class="where" title="${esc(c.anchor || T.whole)}">${esc(c.frameName)}</span>${readOnly ? "" : `<button class="btn" data-resolve>${done ? T.reopen : icon("ok") + T.resolve}</button>`}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
   <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div><b>${m.by === "agent" ? T.agent : T.you}</b><time>${moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${readOnly ? "" : `
@@ -52,7 +54,7 @@ export function thread(c, T, hidden = false, readOnly = false) {
 }
 export function hint(c, T, hidden = false) {
   const end = c.replies.at(-1);
-  const state = c.status === "resolved" ? T.resolvedOne : c.steps?.length && (hidden || !c.placed) ? T.inUse : !c.placed ? T.noPlace : hidden ? T.notShown : end?.by === "agent" ? T.agentReplied : "";
+  const state = c.status === "resolved" ? T.resolvedOne : c.steps?.length && (hidden || !c.placed) ? T.inUse : !c.placed ? T.noPlace : hidden ? T.notShown : end?.by === "agent" ? T.agentReplied : !end && c.by === "agent" ? T.agentAsked : "";
   return `${esc(c.text.length > 90 ? `${c.text.slice(0, 88)}…` : c.text)}<small>${[state, moment(end?.at || c.created, T)].filter(Boolean).join(", ")}</small>`;
 }
 export function list(comments, T, search, open) {
@@ -61,7 +63,7 @@ export function list(comments, T, search, open) {
   return [...groups.values()].map((own) => `<h3 class="group">${esc(own[0].boardName)}</h3>${own.map((c) => {
     const end = c.replies.at(-1);
     const state = c.status === "resolved" ? T.resolvedOne : c.placed ? "" : c.steps?.length ? T.inUse : T.noPlace;
-    return `<button class="entry${c.status === "resolved" ? " done" : ""}${c.id === open ? " on" : ""}" data-go="${esc(c.id)}"><span class="num">${c.n}</span><span class="words">${esc(c.text)}</span><span class="meta"><span>${esc(c.frameName)}</span>${state ? `<span${c.placed || c.steps?.length ? "" : ' class="lost"'}>${state}</span>` : ""}<span>${end?.by === "agent" ? `${T.agentReplied} ` : ""}${moment(end?.at || c.created, T)}</span></span></button>`;
+    return `<button class="entry${c.status === "resolved" ? " done" : ""}${c.id === open ? " on" : ""}" data-go="${esc(c.id)}"><span class="num">${c.n}</span><span class="words">${esc(c.text)}</span><span class="meta"><span>${esc(c.frameName)}</span>${state ? `<span${c.placed || c.steps?.length ? "" : ' class="lost"'}>${state}</span>` : ""}<span>${end?.by === "agent" ? `${T.agentReplied} ` : !end && c.by === "agent" ? `${T.agentAsked} ` : ""}${moment(end?.at || c.created, T)}</span></span></button>`;
   }).join("")}`).join("");
 }
 
@@ -80,4 +82,4 @@ export function audit(frame, boardName, T, on, names = {}, readOnly = false) {
 export const requestOfDecisions = (frame, boardName, T, names = {}) => T.aboutAudit(frame.name, boardName, frame.audit.differences.filter((d) => d.decision).map((d) => `${titleOf(d)}${d.anchor ? ` (${d.anchor})` : ""}${elsewhere(d, names).length ? `, ${T.alsoIn.toLowerCase()} ${elsewhere(d, names).join(", ")}` : ""}: ${T.decisions[d.decision].toLowerCase()}`).join("; "));
 export const notes = (all, T, on) => `<div class="body">${all.length ? `${all.map((d, i) => `<div class="fact note${on === i ? " on" : ""}" data-item="${i}" tabindex="0"><span class="num">${i + 1}</span><h3>${esc(d.title)}</h3>${facts([[T.trigger, esc(d.trigger)], [T.effect, esc(d.effect)], [T.duration, esc(d.duration || "")], [T.curve, esc(d.curve || "")]])}</div>`).join("")}` : `<p class="none">${T.noNotes}</p>`}</div>`;
 // The screens of the board, in the prototype.
-export const screens = (frames, current, T) => frames.map((f) => `<button data-screen="${esc(f.id)}" aria-current="${f.id === current}">${dot(mark(f.situation, { problems: f.problems.length, differences: f.audit?.differences.length }, T))}<b>${esc(f.name)}</b><small>${f.alternativeOf ? T.alternative : f.width}</small></button>`).join("");
+export const screens = (frames, current, T) => frames.map((f) => `<button data-screen="${esc(f.id)}" aria-current="${f.id === current}">${dot(mark(f.situation, { problems: f.problems.length, differences: f.audit?.differences.length }, T))}<b>${esc(f.name)}</b><small>${f.current ? T.current : f.letter || (f.alternativeOf ? T.alternative : f.width)}</small></button>`).join("");

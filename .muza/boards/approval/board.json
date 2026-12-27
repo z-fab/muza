@@ -3,24 +3,30 @@
   "screens": [
     {
       "id": "confirm",
-      "name": "Aprovar uma alternativa",
+      "name": "Aprovar uma mudança no Design System",
       "width": 1440,
       "height": 900,
       "notes": [
         {
-          "anchor": "approve.desktop-b",
+          "anchor": "choose.a",
           "title": "Pedir a confirmação",
-          "trigger": "Clique em Aprovar",
-          "effect": "A caixa abre embaixo do botão e diz o que será substituído; aprovar uma tela que não é alternativa não pergunta"
+          "trigger": "Clique em Aprovar, quando a mudança alcança telas",
+          "effect": "A caixa abre com as telas que também mudam. Sem telas alcançadas, Aprovar aprova na hora"
         }
       ]
     },
     {
       "id": "replaced",
-      "name": "Alternativa aprovada",
+      "name": "Mudança aprovada",
       "width": 1440,
       "height": 900,
       "notes": [
+        {
+          "anchor": "option.a",
+          "title": "Depois de aprovar",
+          "trigger": "Clique em Aprovar",
+          "effect": "A opção entra no lugar da tela atual, já aprovada. Atual vira Anterior, a proposta desce para Decididas e não reabre: para voltar, faz-se outra proposta"
+        },
         {
           "anchor": "notice",
           "title": "Aviso",

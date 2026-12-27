@@ -1,0 +1,57 @@
+{
+  "name": "Novidades",
+  "screens": [
+    {
+      "id": "unread",
+      "name": "O que mudou",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "side.home",
+          "title": "Bolinha na lateral",
+          "trigger": "Há uma tela do board que mudou e que o usuário ainda não abriu",
+          "effect": "A bolinha azul aparece depois do nome. Entrar no board não a apaga; ela some quando a última tela nova é aberta"
+        },
+        {
+          "anchor": "label.mobile",
+          "title": "Bolinha na tela",
+          "trigger": "Clique na tela, no nome dela ou em Abrir",
+          "effect": "A bolinha daquela tela some, na hora"
+        },
+        {
+          "anchor": "group.help",
+          "title": "Grupo fechado",
+          "trigger": "Um board dentro do grupo tem tela nova",
+          "effect": "A bolinha aparece no grupo; aberto, ela fica só no board"
+        },
+        {
+          "anchor": "side.system-seats",
+          "title": "Item do Design System",
+          "trigger": "Clique no item",
+          "effect": "A bolinha some, porque o item é uma tela só"
+        },
+        {
+          "anchor": "proposal.desktop",
+          "title": "Há uma proposta",
+          "trigger": "Clique em 1 proposta",
+          "effect": "Abre a proposta que muda esta tela. Sem proposta em aberto, o botão não aparece"
+        }
+      ]
+    },
+    {
+      "id": "question",
+      "name": "Pergunta do agente",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "box",
+          "title": "Comentário do agente",
+          "trigger": "O agente precisa de uma resposta que muda o desenho",
+          "effect": "Ele deixa um pino como os do usuário, com Agente como autor. O usuário responde e resolve como em qualquer comentário"
+        }
+      ]
+    }
+  ]
+}

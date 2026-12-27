@@ -5,8 +5,9 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { MuzaError } from "./store.mjs";
+import { letter } from "./proposals.mjs";
 import { affects, load, notesOf, seen, uses } from "./project.mjs";
-import { addComment, approve, changeComment, decide } from "./actions.mjs";
+import { addComment, approve, changeComment, choose, decide, reopen } from "./actions.mjs";
 import { BIGGEST } from "./scan.mjs";
 import { specimen } from "./specimen.mjs";
 
@@ -45,6 +46,8 @@ const WRITES = new Map(Object.entries({
   comment: (root, { target, anchor, at, text, steps }) => ({ comment: addComment(root, { target, anchor, at, text, steps }) }),
   change: (root, { id, reply, resolve, reopen }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, by: "user" }) }),
   approve: (root, { target, seen: shown }) => approve(root, target, { seen: shown, page: true }),
+  choose: (root, { proposal, round, option, seen: shown }) => choose(root, { proposal, round, option, seen: shown }),
+  reopen: (root, { proposal }) => reopen(root, { proposal }),
   decide: (root, { target, at, index, decision }) => ({ difference: decide(root, { target, at, index, decision }) }),
 }));
 const LIMIT = 100000;
@@ -88,7 +91,10 @@ function version(files) {
 }
 // What the page needs to draw: boards and components in the same shape.
 export function forPage(project, base) {
-  const { root, config, items, problems, comments } = project;
+  const { root, config, items, problems, comments, proposals, archived } = project;
+  // What the user may still decide about an item is in a proposal, and the item leads there.
+  const open = proposals.filter((p) => !p.choice && !archived.has(p.id));
+  const asked = (i) => open.filter((p) => p.rounds.at(-1)?.options.some((o) => o.items.some((x) => x.official === i))).map((p) => p.id);
   const frame = (i) => {
     const width = i.kind === "screen" ? i.entry.width : 1080;
     const fixed = Boolean(i.entry?.height);
@@ -97,7 +103,7 @@ export function forPage(project, base) {
     const v = version(i.scan.files);
     const address = (rel, query = "") => `${base}${rel.split(path.sep).map(encodeURIComponent).join("/")}?${query}h=${view}&v=${v}`;
     return {
-      id: i.id, target: i.target, name: i.name, width, view, fixed, situation: i.situation, alternativeOf: i.alternativeOf, version: v,
+      id: i.id, target: i.target, screen: i.id, kind: i.kind, name: i.name, width, view, fixed, situation: i.situation, alternativeOf: i.alternativeOf, version: v, stamp: i.hash, proposals: asked(i),
       src: !there ? null : i.kind === "tokens" ? address("system/.tokens.html", `of=${i.id}&`) : address(path.relative(root, i.file)),
       seen: seen(i), page: path.basename(i.file), notes: notesOf(project, i), audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }),
       problems: problems.filter((p) => p.target === i.target).map((p) => p.message),
@@ -107,18 +113,28 @@ export function forPage(project, base) {
   const inGroups = project.groups.flatMap((g) => g.boards);
   const archive = [...project.archived];
   const place = (b) => (project.archived.has(b.id) ? inGroups.length + 1 + archive.indexOf(b.id) : inGroups.indexOf(b.id) + 1);
-  const boards = project.boards.toSorted((a, b) => place(a) - place(b)).map((b) => {
-    const own = items.filter((i) => i.board === b.id);
-    return { id: b.id, name: b.name, group: "screens", archived: project.archived.has(b.id), frames: own.map(frame), problems: problems.filter((p) => (p.target === b.id || p.target.startsWith(`${b.id}/`)) && !own.some((i) => i.target === p.target)).map((p) => p.message) };
+  const isProposal = (b) => proposals.some((p) => p.id === b.id);
+  const troubles = (id) => problems.filter((p) => (p.target === id || p.target.startsWith(`${id}/`)) && !items.some((i) => i.target === p.target)).map((p) => p.message);
+  const boards = project.boards.filter((b) => !isProposal(b)).toSorted((a, b) => place(a) - place(b)).map((b) => {
+    // In the archive nothing is decided any more: the alternatives stay beside their screen.
+    const own = items.filter((i) => i.board === b.id && (!i.official || archived.has(b.id)));
+    return { id: b.id, name: b.name, group: "screens", archived: project.archived.has(b.id), frames: own.map(frame), problems: troubles(b.id) };
   });
-  boards.push({ id: "system/tokens", name: "Tokens", group: "foundations", frames: items.filter((i) => i.kind === "tokens").map(frame), problems: problems.filter((p) => p.target === "system").map((p) => p.message) });
+  boards.push({ id: "system/tokens", name: "Tokens", group: "foundations", frames: items.filter((i) => i.kind === "tokens" && !i.official).map(frame), problems: problems.filter((p) => p.target === "system").map((p) => p.message) });
   const components = items.filter((i) => i.kind === "component");
-  for (const c of components.filter((i) => !i.alternativeOf)) boards.push({ id: c.target, name: c.name, group: "components", frames: components.filter((i) => i === c || i.alternativeOf === c.id).map(frame), problems: [] });
+  for (const c of components.filter((i) => !i.alternativeOf)) boards.push({ id: c.target, name: c.name, group: "components", frames: components.filter((i) => i === c || (i.alternativeOf === c.id && !i.official)).map(frame), problems: [] });
+  for (const p of proposals) {
+    // Screens of several boards can be here: what is not of the proposal goes by its whole name.
+    const idOf = (i) => (i.board === p.id ? i.id : i.target);
+    const now = new Set(p.rounds.flatMap((r) => r.current));
+    const all = new Set(p.rounds.flatMap((r) => [...r.current, ...r.options.flatMap((o) => o.items)]));
+    boards.push({ id: p.id, name: p.name, group: "proposals", archived: archived.has(p.id), choice: p.choice && { round: p.choice.round, option: p.choice.option, final: Boolean(p.choice.replaced) },
+      rounds: p.rounds.map((r) => ({ current: r.current.map(idOf), options: r.options.map((o, n) => ({ letter: letter(n), name: o.name, change: o.change, frames: o.items.map(idOf) })) })),
+      frames: [...all].map((i) => ({ ...frame(i), id: idOf(i), current: now.has(i), replaces: i.official?.name || "" })), problems: p.implicit ? [] : troubles(p.id) });
+  }
   return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, boards, comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map((c) => {
-    // A component and its alternative share one place in the canvas.
-    const i = items.find((x) => x.target === c.target);
-    const board = c.board === "system" ? `system/${i?.alternativeOf || c.screen}` : c.board;
-    return { id: c.id, n: c.n, board, frame: c.screen, anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor };
+    const foreign = proposals.some((p) => p.id === c.place) && c.board !== c.place;
+    return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: foreign ? c.target : c.screen, anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor };
   }) };
 }
 

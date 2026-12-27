@@ -4,6 +4,7 @@
 .muza/
   config.json            language of the canvas ("en" or "pt"), groups of boards and archive
   approvals.json         written by "muza approve" and by the canvas, from the first approval on
+  choices.json           the option chosen in each proposal, written by the same ones
   .gitignore             leaves out .cache/, made by "muza init"
   system/                the Design System
     tokens.css
@@ -20,6 +21,9 @@
       desktop-b.html     an alternative of it
       comments.json      written by the canvas and by "muza comment"
       audit.json         the last report of each screen
+    follow-trip/         a proposal: a board with rounds of options
+      board.json
+      map.html
 ```
 
 ## Groups and archive
@@ -65,10 +69,46 @@ Names of boards, screens and components have lowercase letters, numbers and hyph
 | `id`, `name`, `width` | needed. The width is in pixels |
 | `height` | only for a screen with a fixed height, that scrolls inside. Without it, the canvas shows the whole page |
 | `file` | the HTML file, when it is not `<id>.html`. Two screens can share one file, when only the size changes |
-| `alternativeOf` | the `id` of the official screen it may replace |
+| `alternativeOf` | the `id` of the official screen it may replace. The canvas shows it in a proposal |
 | `notes` | the behavior of the screen |
 
 The canvas follows the order of the list.
+
+## A proposal
+
+A board with `rounds` is a proposal. The canvas shows it in its own section, the options of a round side by side, each with a letter by its place in the list.
+
+```json
+{
+  "name": "Follow the trip",
+  "screens": [
+    { "id": "map", "name": "Before leaving", "width": 390 },
+    { "id": "map-sea", "name": "At sea", "width": 390 },
+    { "id": "line", "name": "Before leaving", "width": 390 }
+  ],
+  "rounds": [
+    { "options": [
+      { "name": "Live map", "screens": ["map", "map-sea"] },
+      { "name": "Timeline", "screens": ["line"] }
+    ] }
+  ]
+}
+```
+
+An option has one of two kinds of `screens`, never both:
+
+- **Screens of the proposal**, by their `id`. The user **chooses** the option. It approves nothing.
+- **Alternatives of what already exists**, by their target: `home/desktop-b`, `system/button-b`, `system/tokens-b`. The canvas shows the current version beside them, and the user **approves** the option: all its alternatives take the place of the official ones, already approved. Such a proposal needs no `screens` list.
+
+```json
+{ "name": "Timetable first", "rounds": [{ "options": [{ "name": "Timetable on top", "screens": ["home/desktop-b", "home/mobile-b"] }] }] }
+```
+
+An alternative is in one proposal at most. One that is in no proposal appears as a proposal by itself, with no file for it.
+
+A new round goes to the end of `rounds`, and the earlier ones stay as they are. The canvas opens on the last. Once the user decides, the proposal is only for reading, until the user reopens it on the canvas or a new round comes. One that replaced approved items does not reopen: to go back, make another proposal. The screens it replaced are copied to the proposal, as `before-<board>-<screen>`.
+
+Proposals are in no group. One can be in the archive.
 
 ## A note of behavior
 
@@ -103,7 +143,7 @@ Custom properties in `:root`. A comment of one line inside the block, such as `/
 
 ## A comment
 
-The canvas writes it. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
+The canvas writes it, and `muza comment <target> --ask` writes one of the agent, with `"by": "agent"`. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
 
 ```json
 "steps": [{ "kind": "click", "name": "top.menu", "label": "Menu", "times": 1 }]
@@ -144,4 +184,4 @@ The approval of a screen covers its own files and how it is shown in `board.json
 
 ## What check refuses
 
-Groups and an archive that are not as described above, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.
+Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.

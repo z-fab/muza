@@ -35,6 +35,8 @@ let T = WORDS.en;
 let data = null;
 let board = null; // The one on the canvas; null when there is none.
 let selected = "";
+const picked = new Map(); // The round that the user chose to see, by proposal.
+let listing = false; // The list of rounds is open.
 let cam = { x: 0, y: 0, z: 1 };
 let layout = place([]);
 let untouched = true; // Nobody moved the camera since the board opened: keep it fitted while the screens load.
@@ -58,11 +60,32 @@ let bars = []; // The actions of each screen: { id, element, name, room, sizes, 
 let points = []; // The marks of an audit or of the notes: { d, spot }
 
 /* ---------- the screens ---------- */
-const heightOf = (f) => (f.fixed || !f.src ? f.view : Math.max(board.group === "screens" ? f.view : 0, heights.get(f.target) || f.view));
+// A proposal shows one round at a time: the one that was chosen, or the last.
+const roundOf = (b) => {
+  const n = picked.get(b.id) ?? b.choice?.round ?? b.rounds.length - 1;
+  return Math.min(n, b.rounds.length - 1);
+};
+const groupsOf = (b) => {
+  const r = b.rounds?.[roundOf(b)];
+  return r ? [...(r.current.length ? [{ current: true, frames: r.current }] : []), ...r.options] : [];
+};
+const framesOf = (b) => {
+  if (!b) return [];
+  if (!b.rounds) return b.frames;
+  return groupsOf(b).flatMap((g) => g.frames.map((id) => ({ ...b.frames.find((f) => f.id === id), letter: g.letter || "" })));
+};
+// The screens that go along with this one: in a proposal, the ones of its option.
+const siblings = (id) => {
+  const group = groupsOf(board).find((g) => g.frames.includes(id));
+  return group ? framesOf(board).filter((f) => group.frames.includes(f.id)) : framesOf(board);
+};
+const isClosed = (b) => Boolean(b?.archived || b?.choice);
+const whyClosed = (b) => (b?.archived ? T.readOnly : T.decidedOnly);
+const heightOf = (f) => (f.fixed || !f.src ? f.view : Math.max(f.kind === "screen" ? f.view : 0, heights.get(f.target) || f.view));
 
 function arrange() {
   if (proto) return arrangeProto();
-  layout = place([...frames.values()].map((f) => ({ ...f.info, height: heightOf(f.info) })));
+  layout = place([...frames.values()].map((f) => ({ ...f.info, height: heightOf(f.info) })), board?.rounds ? groupsOf(board).map((g) => g.frames) : null);
   for (const [id, f] of frames) {
     const b = layout.boxes[id];
     f.element.style.cssText = `transform:translate(${b.x}px,${b.y}px);width:${b.width}px;height:${b.height}px`;
@@ -133,7 +156,7 @@ addEventListener("message", (e) => {
   } else if (live && said.muza === "key" && typeof said.key === "string") press(said.key);
   else if (live && said.muza === "pointer" && Number.isFinite(said.y)) stir(cam.y + said.y * cam.z);
   else if (live && said.muza === "go" && typeof said.to === "string") {
-    const to = destination(said.to.trim().split(/\s+/), f.info, board.frames);
+    const to = destination(said.to.trim().split(/\s+/), f.info, siblings(proto.id));
     if (to) visit(to.id);
     else toast(T.deadLink);
   } else if (live && said.muza === "deadlink") toast(T.deadLink);
@@ -186,6 +209,7 @@ function paint() {
   waiting = false;
   const { x, y, z } = cam;
   world.style.transform = `translate(${x}px,${y}px) scale(${z})`;
+  stage.style.backgroundPosition = `${x}px ${y}px`; // The dots go along with the screens.
   $("#zoom").textContent = `${z < 0.1 ? Math.round(z * 1000) / 10 : Math.round(z * 100)}%`;
   settle();
   for (const d of drawn) {
@@ -260,7 +284,7 @@ function fly(to) {
 function opening() {
   const whole = fit(layout.size, size(), layout.areas.length > 0);
   const z = Math.min(1, (size().width - 96) / layout.size.width);
-  return board.group === "screens" || whole.z > z * 0.8 ? whole : { z, x: (size().width - layout.size.width * z) / 2, y: over(layout.areas.length > 0) };
+  return ["screens", "proposals"].includes(board.group) || whole.z > z * 0.8 ? whole : { z, x: (size().width - layout.size.width * z) / 2, y: over(layout.areas.length > 0) };
 }
 function fitAll(smooth = true, to = layout.size && fit(layout.size, size(), layout.areas.length > 0)) {
   if (proto) return;
@@ -317,7 +341,10 @@ function actions(f) {
   const bad = troubles(f);
   const chosen = i.id === selected;
   const uses = usesLabel(i);
+  // In a proposal the actions are of the option.
+  if (board.rounds) return bad.length ? `<button class="text bad" data-request="${esc(T.askFix(i.target, bad.join(" ")))}" title="${esc(bad.join(" "))}">${icon("copy")}${T.copyProblem}</button>` : "";
   return [
+    i.proposals.length && !board.archived && `<button class="text" data-board="${esc(i.proposals.at(-1))}" data-proposal="${esc(i.id)}">${icon("proposals")}${T.proposalsOf(i.proposals.length)}</button>`,
     bad.length && `<button class="text bad" data-request="${esc(T.askFix(i.target, bad.join(" ")))}" title="${esc(bad.join(" "))}">${icon("copy")}${T.copyProblem}</button>`,
     i.audit?.differences.length && `<button class="text bad" data-audit="${esc(i.id)}" title="${T.auditOn(day(i.audit.at, T))}">${icon("alert")}${T.differs} ${i.audit.differences.length}</button>`,
     i.audit && !i.audit.differences.length && chosen && `<button class="text" data-audit="${esc(i.id)}" title="${T.auditOn(day(i.audit.at, T))}">${T.seeAudit}</button>`,
@@ -328,9 +355,17 @@ function actions(f) {
     i.src && i.situation === "approved" && chosen && board.group === "screens" && !board.archived && !i.audit && `<button class="btn" data-request="${esc(T.askAuditOf(i.name, board.name))}">${icon("copy")}${T.askAudit}</button>`,
   ].filter(Boolean).join("");
 }
-const FOCUS = ["select", "pin", "mark", "approve", "uses", "notes", "use", "audit", "request"];
+// The head of an option: its letter and name, how to see it and what the user decides.
+function optionHead(g, n) {
+  if (g.current) return `<div class="area now"><header><b>${board.choice?.final ? T.previousOne : T.currentOne}</b><button class="btn quiet" data-use="${esc(g.frames[0])}" aria-label="${esc(`${T.open}: ${T.currentOne}`)}">${icon("use")}<span>${T.open}</span></button></header></div>`;
+  const won = board.choice?.round === roundOf(board) && board.choice.option === n;
+  const label = g.change ? T.approve : T.chooseOne;
+  const first = g.frames.includes(selected) ? selected : g.frames[0];
+  return `<div class="area option${won ? " chosen" : ""}"><header><i class="letter">${g.letter}</i><b title="${esc(g.name)}">${esc(g.name)}</b>${won ? `<span class="tag won">${icon("ok")}${g.change ? T.approvedOne : T.chosenOne}</span>` : ""}<button class="btn quiet" data-use="${esc(first)}" aria-label="${esc(`${T.open}: ${g.name}`)}" title="${T.openHow}">${icon("use")}<span>${T.open}</span></button>${isClosed(board) ? "" : `<button class="btn main" data-choose="${n}" aria-label="${esc(`${label}: ${g.name}`)}">${g.change ? icon("ok") : ""}${label}</button>`}</header></div>`;
+}
+const FOCUS = ["select", "pin", "mark", "approve", "uses", "notes", "use", "audit", "request", "choose", "proposal"];
 function labels() {
-  const had = marks.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const had = marks.contains(document.activeElement) || areas.contains(document.activeElement) ? document.activeElement.dataset : null;
   const key = had && FOCUS.find((k) => k in had);
   const value = key && had[key];
   marks.replaceChildren();
@@ -343,7 +378,8 @@ function labels() {
     return element;
   };
   for (const a of layout.areas) {
-    const area = add(`<div class="area"><b>${T.areaOf(a.others, esc(frames.get(a.id).info.name))}</b></div>`, () => {
+    const groups = groupsOf(board);
+    const area = add(a.group === undefined ? `<div class="area"><b>${T.areaOf(a.others, esc(frames.get(a.id).info.name))}</b></div>` : optionHead(groups[a.group], a.group - (groups[0].current ? 1 : 0)), () => {
       const at = areaAt(a, cam);
       area.style.padding = `${at.side}px`;
       return at;
@@ -353,8 +389,8 @@ function labels() {
   if (proto && !frames.get(proto.id).info.src) add(`<div class="broken"><b>${T.noScreen}</b></div>`, () => onScreen(layout.boxes[proto.id]));
   for (const [id, f] of proto ? [] : frames) {
     const i = f.info;
-    const others = board.frames.some((x) => x.alternativeOf === id);
-    const role = i.alternativeOf ? T.alternative : others ? T.current : "";
+    const others = !board.rounds && board.frames.some((x) => x.alternativeOf === id);
+    const role = board.rounds ? "" : i.alternativeOf ? T.alternative : others ? T.current : "";
     const what = actions(f);
     let bar = null;
     const area = () => {
@@ -364,7 +400,7 @@ function labels() {
     if (!i.src) add(`<div class="broken"><b>${T.noScreen}</b></div>`, area);
     const loose = own.filter((c) => c.frame === id && c.status === "open" && isLoose(c));
     const m = mark(i.situation, { problems: troubles(f).length, differences: i.audit?.differences.length }, T);
-    const label = add(`<div class="label small${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${dot(m)}<b>${esc(i.name)}</b><span>${i.width} × ${heightOf(i)}</span></button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}</div>`, () => {
+    const label = add(`<div class="label small${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${board.rounds && m.shape !== "failed" ? "" : dot(m)}<b>${esc(i.replaces || i.name)}</b>${isNew(board, i) ? unread() : ""}<span>${i.width} × ${heightOf(i)}</span></button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}</div>`, () => {
       const o = area();
       if (!o) return null;
       const beside = bar?.spot;
@@ -409,7 +445,39 @@ function labels() {
   }
   points = shown.map((d) => ({ d, spot: null }));
   points.forEach((p, n) => add(`<button class="mark ${side.kind}${side.item === n ? " on" : ""}" data-mark="${n}" aria-label="${side.kind === "audit" ? T.point : T.note} ${n + 1}">${n + 1}</button>`, () => p.spot));
-  if (key) marks.querySelector(`[data-${key}="${CSS.escape(value)}"]`)?.focus();
+  if (key) stage.querySelector(`#over [data-${key}="${CSS.escape(value)}"],#areas [data-${key}="${CSS.escape(value)}"]`)?.focus();
+}
+
+/* ---------- what changed since the user opened each screen ---------- */
+// By screen: the files it had and the last words of the agent on it. The browser keeps it, for each project.
+let known = null;
+const unread = () => `<i class="unread" title="${T.unread}"></i>`;
+const wordsOn = (f) => data.comments.filter((c) => c.target === f.target).flatMap((c) => [...(c.by === "agent" ? [c.created] : []), ...c.replies.filter((r) => r.by === "agent").map((r) => r.at)]).sort().at(-1) || "";
+const remember = (f) => known.set(f.target, [f.stamp, wordsOn(f)]);
+// The frames that can have news: the ones of the last round, and what there is now is news on its own board.
+const fresh = (b) => (isClosed(b) ? [] : b.rounds ? b.frames.filter((f) => !f.current && b.rounds.at(-1)?.options.some((o) => o.frames.includes(f.id))) : b.frames).filter((f) => f.src);
+const isNew = (b, f) => fresh(b).some((x) => x.id === f.id) && !(known.get(f.target)?.[0] === f.stamp && known.get(f.target)[1] >= wordsOn(f));
+const hasNews = (b) => fresh(b).some((f) => isNew(b, f));
+const save = () => {
+  const there = new Set(data.boards.flatMap((b) => b.frames.map((f) => f.target)));
+  store(`muza-seen ${data.root}`, JSON.stringify([...known].filter(([target]) => there.has(target))));
+};
+function remembered() {
+  if (known) return;
+  try {
+    known = new Map(JSON.parse(stored(`muza-seen ${data.root}`)));
+  } catch { // The first time, nothing is news.
+    known = new Map();
+    for (const b of data.boards) for (const f of b.frames) remember(f);
+    save();
+  }
+}
+function see(b, id) {
+  const f = b.frames.find((x) => x.id === id);
+  if (!f || f.current || !isNew(b, f)) return false;
+  remember(f);
+  save();
+  return true;
 }
 
 /* ---------- the box on the canvas: new comment, conversation or confirmation ---------- */
@@ -428,16 +496,17 @@ function box(focus = false) {
   for (const k of ["confirm", "uses"]) pop.classList.toggle(k, opened.kind === k);
   if (opened.kind === "confirm" || opened.kind === "uses") {
     const i = frames.get(opened.frame).info;
-    const official = frames.get(i.alternativeOf)?.info;
+    const option = opened.kind === "confirm" && groupsOf(board).find((g) => g.letter === opened.letter);
+    const reach = option ? [...new Set(option.frames.flatMap((id) => frames.get(id)?.info.affects || []))] : [];
     const confirm = opened.kind === "confirm";
     pop.classList.remove("writing");
-    pop.setAttribute("aria-label", confirm ? approveLabel(i) : usesLabel(i));
-    pop.innerHTML = confirm ? `<p>${T.replaces(esc(i.name), esc(official?.name || i.alternativeOf))}</p>${reached(i.affects || [], T.changesToo)}<div class="act"><button class="btn" data-close>${T.cancel}</button><button class="btn main" data-confirm>${T.replace}</button></div>`
+    pop.setAttribute("aria-label", confirm ? T.approve : usesLabel(i));
+    pop.innerHTML = confirm ? `<p>${T.replaces(esc(option.name), esc(i.replaces))}</p>${reached(reach, T.changesToo)}<div class="act"><button class="btn" data-close>${T.cancel}</button><button class="btn main" data-confirm>${T.replace}</button></div>`
       : `${reached(i.affects || inDraft(i))}${placeOf(i)}`;
     if (focus) pop.querySelector(confirm ? "[data-confirm]" : "button")?.focus();
   } else {
     pop.setAttribute("aria-label", comment ? T.commentNumber(comment.n) : T.comment);
-    pop.innerHTML = comment ? thread(asSeen(comment), T, comment.placed && isLoose(comment), board?.archived) : compose(frames.get(opened.frame).info.name, T, opened.steps);
+    pop.innerHTML = comment ? thread(asSeen(comment), T, comment.placed && isLoose(comment), isClosed(board)) : compose(frames.get(opened.frame).info.name, T, opened.steps);
     const now = pop.querySelector("textarea");
     if (now) now.value = drafts.get(boxKey()) || "";
     if (!now) pop.classList.remove("writing");
@@ -466,7 +535,7 @@ function putBox() {
     }
   } else {
     // It opens under its button, or above it when there is no room below.
-    const button = marks.querySelector(`[data-${opened.kind === "confirm" ? "approve" : "uses"}="${CSS.escape(opened.frame)}"]`)?.getBoundingClientRect();
+    const button = (opened.kind === "confirm" ? areas.querySelector(`[data-choose="${opened.option}"]`) : marks.querySelector(`[data-uses="${CSS.escape(opened.frame)}"]`))?.getBoundingClientRect();
     const x = !button ? view.width : opened.kind === "confirm" ? button.right - bounds.left - own.width : button.left - bounds.left;
     const below = button ? button.bottom - bounds.top + 8 : 8;
     const y = below + own.height > view.height - 8 ? Math.max(8, Math.min(view.height - own.height - 8, button.top - bounds.top - own.height - 8)) : below;
@@ -478,6 +547,8 @@ function putBox() {
 }
 function openBox(next) {
   opened = next;
+  const about = next?.kind === "thread" && data.comments.find((c) => c.id === next.id);
+  if (about && board && see(board, about.frame)) sidebar();
   labels();
   box(next !== null && next.kind !== "thread");
   if (side.kind === "comments") drawPanel();
@@ -527,7 +598,7 @@ function hover() {
 function under([x, y]) {
   const p = toWorld(cam, x, y);
   const id = frameAt(p);
-  if (!id) return null;
+  if (!id || frames.get(id).info.current) return null; // What there is now is commented on its own board.
   const b = layout.boxes[id];
   const places = spotsOf(id) || [];
   const [left, up] = [p.x - b.x, p.y - b.y];
@@ -570,7 +641,7 @@ function drawPanel() {
   if (kind === "comments") {
     const number = (k) => filtered(listed(), k).length;
     panel.innerHTML = `${head}<div class="tools"><label class="search">${icon("search")}<input type="search" placeholder="${T.searchAll}" aria-label="${T.search}" value="${esc(search)}"></label><div class="seg" role="group" aria-label="${T.filter}">${["open", "resolved", "all"].map((k) => `<button data-filter="${k}" aria-pressed="${filter === k}">${T.filters[k]} ${number(k)}</button>`).join("")}</div>${number("resolved") ? `<label class="check"><input type="checkbox" id="show-done"${showDone ? " checked" : ""}>${T.showDone}</label>` : ""}</div><div class="body">${found()}</div>`;
-  } else panel.innerHTML = head + (kind === "audit" ? audit(f, board.name, T, side.item, Object.fromEntries(board.frames.map((x) => [x.id, x.name])), board.archived) : notes(noteList(), T, side.item));
+  } else panel.innerHTML = head + (kind === "audit" ? audit(f, board.name, T, side.item, Object.fromEntries(board.frames.map((x) => [x.id, x.name])), isClosed(board)) : notes(noteList(), T, side.item));
   panel.querySelector(".body").scrollTop = top;
   if (typing) {
     const input = panel.querySelector("input");
@@ -631,6 +702,13 @@ function goComment(id) {
   if (!c) return;
   if (narrow() && side.kind) openPanel("");
   const home = data.boards.find((b) => b.id === c.board);
+  if (home?.rounds) {
+    const round = home.rounds.findLastIndex((r) => r.options.some((o) => o.frames.includes(c.frame)));
+    if (round !== -1 && round !== roundOf(home)) {
+      picked.set(home.id, round);
+      if (home === board) show(home);
+    }
+  }
   if (home && home !== board) show(home);
   openBox({ kind: "thread", id });
   if (!frames.has(c.frame) || !home) return;
@@ -688,27 +766,34 @@ async function sendText() {
 }
 async function approve(id, seen) {
   const { info } = frames.get(id);
-  const official = info.alternativeOf ? frames.get(info.alternativeOf)?.info.name || "" : "";
-  const done = await write("approve", { target: info.target, seen });
+  if (await write("approve", { target: info.target, seen })) toast(T.approvedNow(info.name));
+}
+// What was on the screen when the user clicked is what they decide about.
+function askOption(n) {
+  const g = groupsOf(board).filter((x) => !x.current)[n];
+  const infos = g.frames.map((id) => frames.get(id).info);
+  const wish = { proposal: board.id, round: roundOf(board), option: n, seen: Object.fromEntries(infos.map((i) => [i.target, i.seen])) };
+  // A change in the Design System says first which screens it reaches.
+  if (g.change && infos.some((i) => i.affects?.length)) openBox({ kind: "confirm", frame: infos.find((i) => i.affects?.length).id, letter: g.letter, option: n, wish });
+  else decideOption(wish);
+}
+async function decideOption(wish) {
+  const names = groupsOf(board).flatMap((g) => g.frames).map((id) => frames.get(id)?.info).filter((i) => i?.replaces && wish.seen[i.target]).map((i) => i.replaces);
+  const done = await write("choose", wish);
   if (!done) return;
   if (opened?.kind === "confirm") openBox(null);
-  if (done.replaced) {
-    const place = done.target.split("/")[1];
-    select(place);
-    goTo(place); // The alternative left its place: go to where it is now.
-  }
-  toast([done.replaced ? T.replaced(official) : T.approvedNow(info.name), done.kept && T.kept(done.kept)].filter(Boolean).join(" "));
-}
-function askApproval(id) {
-  const { info } = frames.get(id);
-  if (info.alternativeOf) openBox({ kind: "confirm", frame: id, seen: info.seen });
-  else approve(id, info.seen);
+  picked.delete(wish.proposal);
+  for (const a of done.approved) for (const b of data.boards) for (const f of b.frames) if (f.target === a.target) remember(f); // The user did it: it is not news.
+  save();
+  if (!board && done.approved.length) open(done.approved[0].target); // The proposal ended: go to where the option is now.
+  else sync();
+  toast([done.approved.length ? T.replaced(names.join(", ")) : T.chosenNow(done.name), ...done.approved.filter((a) => a.kept && !data.boards.some((b) => b.id === wish.proposal)).map((a) => T.kept(a.kept))].join(" "));
 }
 
 /* ---------- modes ---------- */
 const MODE_NAMES = ["move", "comment", "use"];
 function setMode(next) {
-  if (next === "comment" && board?.archived) return toast(T.readOnly);
+  if (next === "comment" && isClosed(board)) return toast(whyClosed(board));
   mode = next;
   for (const m of MODE_NAMES) stage.classList.toggle(`m-${m}`, m === mode);
   for (const b of document.querySelectorAll(".bar [data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === mode);
@@ -754,7 +839,7 @@ function enter(id, { comment = "", withNotes = false } = {}) {
     document.body.classList.add("proto");
     protoBar.hidden = false;
     measure();
-    mode = comment && !board.archived ? "comment" : "use";
+    mode = comment && !isClosed(board) ? "comment" : "use";
   }
   visit(id, true);
   if (comment) openBox({ kind: "thread", id: comment });
@@ -827,7 +912,7 @@ function drawProtoBar() {
   $("#back").disabled = !proto.past.some((id) => frames.has(id));
   $("#notes").disabled = !info.notes.length;
   const focused = menu.contains(document.activeElement) && document.activeElement.dataset.screen;
-  menu.innerHTML = screens(board.frames, proto.id, T);
+  menu.innerHTML = screens(framesOf(board), proto.id, T);
   if (focused) menu.querySelector(`[data-screen="${CSS.escape(focused)}"]`)?.focus();
 }
 function showMenu(on) {
@@ -865,13 +950,16 @@ const placeOf = (i) => {
 };
 // What a screen uses that nobody approved yet, or who uses an item of the Design System.
 const inDraft = (i) => (i.uses || []).filter((u) => data.boards.some((b) => b.id === u && situation(b) !== "approved"));
-const usesLabel = (i) => (i.alternativeOf && i.affects ? "" : i.affects ? (i.affects.length ? T.usedIn(i.affects.length) : whereMade(i) ? T.implementedIn : "") : inDraft(i).length ? T.usesDrafts(inDraft(i).length) : "");
+const usesLabel = (i) => (i.affects ? (i.affects.length ? T.usedIn(i.affects.length) : whereMade(i) ? T.implementedIn : "") : inDraft(i).length ? T.usesDrafts(inDraft(i).length) : "");
 const situation = (b) => {
+  if (b.rounds) return b.choice ? "approved" : "draft";
   const official = b.frames.filter((f) => !f.alternativeOf);
   return official.some((f) => f.situation === "changed") ? "changed" : official.length && official.every((f) => f.situation === "approved") ? "approved" : "draft";
 };
 // What the user opened and closed in the sidebar, by the name of the group. The archive starts closed.
 const ARCHIVE = "archive";
+const DECIDED = "decided";
+const SECTIONS = ["proposals", "screens", "system"];
 const folds = (() => {
   try {
     return new Map(JSON.parse(stored("muza-folds") || "[]"));
@@ -879,51 +967,68 @@ const folds = (() => {
     return new Map();
   }
 })();
-const foldName = (key) => (key === ARCHIVE ? ARCHIVE : `group ${data.groups[key].name}`);
-const isOpen = (key) => folds.get(foldName(key)) ?? key !== ARCHIVE;
+const foldName = (key) => (typeof key === "string" ? key : `group ${data.groups[key].name}`);
+const isOpen = (key) => folds.get(foldName(key)) ?? ![ARCHIVE, DECIDED].includes(key);
 function fold(key, on) {
   folds.set(foldName(key), on);
   store("muza-folds", JSON.stringify([...folds]));
 }
 // A board that opens is seen in the sidebar.
 function unfold(b) {
-  const key = b?.archived ? ARCHIVE : data.groups.findIndex((g) => g.boards.includes(b?.id));
-  if (key !== -1 && !isOpen(key)) fold(key, true);
+  if (!b) return;
+  const group = data.groups.findIndex((g) => g.boards.includes(b.id));
+  const keys = b.archived ? [ARCHIVE] : b.rounds ? ["proposals", b.choice && DECIDED] : b.group === "screens" ? ["screens", group !== -1 && group] : ["system"];
+  for (const key of keys) if (key !== null && key !== false && !isOpen(key)) fold(key, true);
 }
 const isArchived = (c) => data.boards.some((b) => b.id === c.board && b.archived);
 function sidebar() {
   const waiting = (list) => {
-    const bad = list.reduce((n, b) => n + b.problems.length + b.frames.reduce((m, f) => m + troublesOf(f).length, 0), 0);
+    const own = (b) => (b.choice ? [] : b.frames.filter((f) => !f.current)); // What there is now already counts on its own board.
+    const bad = list.reduce((n, b) => n + b.problems.length + own(b).reduce((m, f) => m + troublesOf(f).length, 0), 0);
     const open = data.comments.filter((c) => c.status === "open" && list.some((b) => b.id === c.board)).length;
-    const differences = list.reduce((n, b) => n + b.frames.reduce((m, f) => m + (f.audit?.differences.filter((d) => !d.repeats).length || 0), 0), 0); // One that is in several screens counts once.
-    return { bad, open, differences };
+    const differences = list.reduce((n, b) => n + own(b).reduce((m, f) => m + (f.audit?.differences.filter((d) => !d.repeats).length || 0), 0), 0); // One that is in several screens counts once.
+    return { bad, open, differences, news: list.some(hasNews) };
   };
-  const signs = ({ bad, open, differences }, tag = "") => `${bad ? `<span class="bad">${count(bad, T)}</span>` : ""}${tag ? `<span class="tag">${tag}</span>` : ""}${differences ? `<span class="bad" title="${T.differs}: ${T.differences(differences)}">${differences}</span>` : ""}${open ? `<span class="count" title="${T.openOnes(open)}">${open}</span>` : ""}`;
+  const signs = ({ bad, open, differences, news }) => `${news ? unread() : ""}${bad ? `<span class="bad">${count(bad, T)}</span>` : ""}${differences ? `<span class="bad" title="${T.differs}: ${T.differences(differences)}">${differences}</span>` : ""}${open ? `<span class="count" title="${T.openOnes(open)}">${open}</span>` : ""}`;
   const item = (b) => {
     const w = waiting([b]);
-    return `<button class="item" data-board="${esc(b.id)}" aria-current="${b === board}">${dot(mark(situation(b), { problems: w.bad, differences: w.differences }, T))}<span class="name" title="${esc(b.name)}">${esc(b.name)}</span>${signs(w, b.group !== "screens" && b.frames.some((f) => f.alternativeOf) ? T.alternative : "")}</button>`;
+    return `<button class="item" data-board="${esc(b.id)}" aria-current="${b === board}">${dot(b.rounds && !w.bad ? { shape: situation(b), title: b.choice ? T.decidedOne : T.openOne } : mark(situation(b), { problems: w.bad, differences: w.differences }, T))}<span class="name" title="${esc(b.name)}">${esc(b.name)}</span>${signs(w)}</button>`;
   };
-  const folder = (key, name, list, image = "") => {
+  const folder = (key, name, list, image = icon("folder") + icon("folderOpen"), kind = "group") => {
     if (!list.length) return "";
     const on = isOpen(key);
-    return `<button class="fold" data-fold="${key}" aria-expanded="${on}" aria-controls="in-${key}">${icon("fold")}${image}<span class="name" title="${esc(name)}">${esc(name)}</span>${key === ARCHIVE ? "" : signs(waiting(list))}</button><div class="within" id="in-${key}" role="group" aria-label="${esc(name)}"${on ? "" : " hidden"}>${list.map(item).join("")}</div>`;
+    return `<button class="fold ${kind}" data-fold="${key}" aria-expanded="${on}" aria-controls="in-${key}">${icon("fold")}${image}<span class="name" title="${esc(name)}">${esc(name)}</span>${key === ARCHIVE ? "" : signs(waiting(list))}</button><div class="within" id="in-${key}" role="group" aria-label="${esc(name)}"${on ? "" : " hidden"}>${list.map(item).join("")}</div>`;
   };
-  const section = (image, title, inside) => (inside ? `<h2>${icon(image)}${title}</h2>${inside}` : "");
+  const section = (key, title, list, inside) => {
+    if (!list.length) return "";
+    const on = isOpen(key);
+    return `<h2><button class="fold sec ${key}" data-fold="${key}" aria-expanded="${on}" aria-controls="in-${key}">${icon("fold")}${icon(key)}<span class="name">${title}</span>${signs(waiting(list))}</button></h2><div id="in-${key}"${on ? "" : " hidden"}>${inside}</div>`;
+  };
   const drawn = data.boards.filter((b) => b.group === "screens" && !b.archived);
   const loose = drawn.filter((b) => !data.groups.some((g) => g.boards.includes(b.id)));
   const had = document.activeElement?.dataset;
   const again = had?.board ? `[data-board="${had.board}"]` : had?.fold ? `[data-fold="${had.fold}"]` : "";
-  $("#boards").innerHTML = section("screens", T.screens, loose.map(item).join("") + data.groups.map((g, n) => folder(n, g.name, drawn.filter((b) => g.boards.includes(b.id)))).join(""))
-    + section("system", T.system, ["foundations", "components"].flatMap((k) => data.boards.filter((b) => b.group === k)).map(item).join(""));
-  $("#archive").innerHTML = folder(ARCHIVE, T.archive, data.boards.filter((b) => b.archived), icon("archive"));
+  const asked = data.boards.filter((b) => b.rounds && !b.archived);
+  const system = ["foundations", "components"].flatMap((k) => data.boards.filter((b) => b.group === k));
+  $("#boards").innerHTML = section("proposals", T.proposals, asked, asked.filter((b) => !b.choice).map(item).join("") + folder(DECIDED, T.decided, asked.filter((b) => b.choice), icon("done"), "group past"))
+    + section("screens", T.screens, drawn, loose.map(item).join("") + data.groups.map((g, n) => folder(n, g.name, drawn.filter((b) => g.boards.includes(b.id)))).join(""))
+    + section("system", T.system, system, system.map(item).join(""));
+  $("#archive").innerHTML = folder(ARCHIVE, T.archive, data.boards.filter((b) => b.archived), icon("archive"), "group past");
   $("#archive").hidden = !$("#archive").innerHTML;
   const all = data.comments.filter((c) => c.status === "open" && !isArchived(c)).length;
   $("#toggle-list").innerHTML = `${icon("list")}<span>${T.comments}</span>${all ? `<span class="count">${all}</span>` : ""}`;
   if (again) $(again)?.focus();
 }
 function trail() {
-  $("#trail").innerHTML = board ? `<b>${esc(board.name)}</b>${board.archived ? `<span class="tag" title="${T.readOnly}">${T.archived}</span>` : ""}` : "";
+  const rounds = board?.rounds?.length > 1 ? `<div class="rounds"><button class="text" id="round" aria-haspopup="menu" aria-controls="round-list" aria-expanded="${listing}"><span>${T.round(roundOf(board) + 1)}</span>${icon("down")}</button><div class="menu" id="round-list" role="menu" aria-label="${T.rounds}"${listing ? "" : " hidden"}>${board.rounds.map((r, n) => `<button role="menuitemradio" aria-checked="${n === roundOf(board)}" data-round="${n}">${icon("ok")}<b>${T.round(n + 1)}</b><span>${T.options(r.options.length)}</span></button>`).reverse().join("")}</div></div>` : "";
+  $("#reopen").hidden = !board?.choice || board.choice.final || board.archived;
+  $("#trail").innerHTML = board ? `<b>${esc(board.name)}</b>${rounds}${board.choice ? `<span class="tag">${T.decidedOne}</span>` : ""}${board.archived ? `<span class="tag" title="${T.readOnly}">${T.archived}</span>` : ""}` : "";
   document.title = board ? `${board.name}, ${data.name}` : data.name;
+}
+function showRounds(on) {
+  listing = on;
+  trail();
+  $("#round")?.focus();
 }
 function emptyState() {
   const box = $("#empty");
@@ -952,6 +1057,7 @@ function toast(text, stay = false) {
 /* ---------- boards and changes in the files ---------- */
 function select(id) {
   selected = frames.has(id) ? id : "";
+  if (selected && see(board, selected)) sidebar();
   labels();
   history.replaceState(null, "", board ? `#${board.id}${selected ? `:${selected}` : ""}` : "#");
   draw();
@@ -962,7 +1068,9 @@ function show(next, wanted = "") {
   for (const f of frames.values()) f.element.remove();
   frames.clear();
   board = next;
+  listing = false;
   unfold(board);
+  if (board && framesOf(board).length === 1) see(board, framesOf(board)[0].id); // It is the screen.
   opened = null;
   flyTo = "";
   if (side.kind !== "comments") side = { kind: "", frame: "", item: -1 };
@@ -975,7 +1083,7 @@ function show(next, wanted = "") {
 }
 // Brings the board on the canvas to what the files say, and touches only what changed.
 function sync() {
-  const list = board?.frames || [];
+  const list = framesOf(board);
   for (const [id, f] of frames) {
     if (!list.some((i) => i.id === id)) {
       f.element.remove();
@@ -987,6 +1095,7 @@ function sync() {
   for (const info of list) {
     const f = before.get(info.id) || { element: node('<div class="frame off"></div>'), iframe: null, src: "" };
     if (!f.element.isConnected) world.append(f.element);
+    f.element.classList.toggle("won", !board.choice || (board.choice.round === roundOf(board) && board.rounds[board.choice.round].options[board.choice.option].frames.includes(info.id)));
     f.element.dataset.id = info.id;
     f.info = info;
     frames.set(info.id, f);
@@ -997,9 +1106,10 @@ function sync() {
     fitAll(false);
   }
   for (const b of document.querySelectorAll('[data-mode="comment"]')) {
-    b.disabled = Boolean(board?.archived);
-    b.title = b.disabled ? T.readOnly : "";
+    b.disabled = isClosed(board);
+    b.title = b.disabled ? whyClosed(board) : "";
   }
+  stage.classList.toggle("decided", Boolean(board?.choice));
   arrange();
   if (proto) drawProtoBar();
   labels();
@@ -1008,8 +1118,8 @@ function sync() {
   emptyState();
   drawPanel();
   box();
-  // The board went to the archive while the user was commenting or approving.
-  if (!board?.archived) return;
+  // The board was closed while the user was commenting or approving.
+  if (!isClosed(board)) return;
   if (mode === "comment") setMode(proto ? "use" : "move");
   if (opened?.kind === "confirm") openBox(null);
 }
@@ -1057,9 +1167,13 @@ async function pull() {
   }
   T = { ...WORDS[fresh.lang], command: COMMAND };
   for (const b of fresh.boards) {
-    if (b.group !== "foundations") continue;
-    b.name = T.foundations;
-    for (const f of b.frames) f.name = f.alternativeOf ? `${T.foundations} ${f.id.replace(/^tokens-/, "").toUpperCase()}` : T.foundations;
+    if (b.group === "foundations" || b.id === "~system/tokens") b.name = T.foundations;
+    for (const f of b.frames) {
+      if (f.kind !== "tokens") continue;
+      f.name = T.foundations;
+      if (f.replaces) f.replaces = T.foundations;
+    }
+    if (b.id === "~system/tokens") for (const o of b.rounds[0].options) o.name = T.foundations;
   }
   for (const c of fresh.comments) {
     const b = fresh.boards.find((x) => x.id === c.board);
@@ -1067,6 +1181,7 @@ async function pull() {
     c.frameName = b?.frames.find((f) => f.id === c.frame)?.name || c.frame;
   }
   data = fresh;
+  remembered();
   if (first) start();
   const next = data.boards.find((b) => b.id === board?.id) || null;
   if (first) {
@@ -1075,7 +1190,8 @@ async function pull() {
     return show(data.boards.find((b) => b.id === id) || null, screen);
   }
   if (board && !next) return show(null); // The board left the project.
-  const others = (next?.frames.length || 0) !== frames.size;
+  if (next?.rounds?.length > board?.rounds?.length) picked.delete(next.id); // A new round comes to the front.
+  const others = framesOf(next).length !== frames.size;
   board = next;
   sync();
   if (selected && !frames.has(selected)) select("");
@@ -1140,6 +1256,7 @@ const drop = (e) => {
   stage.classList.remove("drag");
   if (moved || !pick || e.type !== "pointerup") return hover();
   // What was already typed goes along to the new point.
+  if (mode === "comment" && frames.get(frameAt(toWorld(cam, ...spot(e))))?.info.current) return toast(T.commentOption);
   if (mode === "comment" && under(spot(e))) return pointed(spot(e)).then((place) => place && mode === "comment" && openBox({ kind: "new", ...place, steps: proto ? [...proto.steps] : [] }));
   if (opened && !(opened.kind === "new" && drafts.get("new"))) openBox(null);
   if (mode !== "comment" && !proto) select(id);
@@ -1199,6 +1316,8 @@ const ACTIONS = {
   exit: leave,
   back: goBack,
   where: () => showMenu(menu.hidden),
+  round: () => showRounds(!listing),
+  reopen: () => write("reopen", { proposal: board.id }),
   full: fill,
   repeat: () => visit(proto.id),
   slow: () => {
@@ -1217,20 +1336,21 @@ const copy = async (text) => {
 };
 function open(target) {
   const home = data.boards.find((b) => b.id === target) || data.boards.find((b) => b.frames.some((f) => f.target === target));
-  if (home) show(home, home.id === target ? "" : target.split("/")[1]);
+  if (home) show(home, home.id === target ? "" : home.frames.find((f) => f.target === target).id);
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest("button,[data-item]");
   if (!menu.hidden && !e.target.closest("#menu,#where")) showMenu(false);
+  if (listing && !e.target.closest(".rounds")) showRounds(false);
   if (!t) return undefined;
   const d = t.dataset;
   if (e.detail && t.closest(".bar,.top,.side")) t.blur();
   if (ACTIONS[t.id]) return ACTIONS[t.id]();
   if (d.fold) {
-    const key = d.fold === ARCHIVE ? ARCHIVE : Number(d.fold);
+    const key = /^\d+$/.test(d.fold) ? Number(d.fold) : d.fold;
     fold(key, !isOpen(key));
     t.setAttribute("aria-expanded", isOpen(key));
-    t.nextElementSibling.hidden = !isOpen(key);
+    document.getElementById(`in-${key}`).hidden = !isOpen(key);
     return undefined;
   }
   if (d.board) return show(data.boards.find((b) => b.id === d.board));
@@ -1240,7 +1360,13 @@ document.addEventListener("click", (e) => {
   if (d.use) return enter(d.use);
   if (d.notes) return enter(d.notes, { withNotes: true });
   if (d.open) return open(d.open);
-  if (d.approve) return opened?.kind === "confirm" && opened.frame === d.approve ? openBox(null) : askApproval(d.approve);
+  if (d.approve) return approve(d.approve, frames.get(d.approve).info.seen);
+  if (d.choose) return opened?.kind === "confirm" && opened.option === Number(d.choose) ? openBox(null) : askOption(Number(d.choose));
+  if (d.round) {
+    picked.set(board.id, Number(d.round));
+    show(board);
+    return $("#round").focus();
+  }
   if (d.uses) return openBox(opened?.kind === "uses" && opened.frame === d.uses ? null : { kind: "uses", frame: d.uses });
   if (d.audit) {
     select(d.audit);
@@ -1270,7 +1396,7 @@ document.addEventListener("click", (e) => {
     drafts.delete(boxKey());
     return openBox(null);
   }
-  if ("confirm" in d) return approve(opened.frame, opened.seen);
+  if ("confirm" in d) return decideOption(opened.wish);
   if ("send" in d) return sendText();
   if ("resolve" in d) return resolve();
   return undefined;
@@ -1331,7 +1457,8 @@ function press(key, big = false) {
   if (proto) return pressProto(key);
   const k = key.toLowerCase();
   if (key === "Escape") {
-    if (opened) openBox(null);
+    if (listing) showRounds(false);
+    else if (opened) openBox(null);
     else if (side.kind) openPanel("");
     else if (selected) select("");
     else setMode("move");
@@ -1401,14 +1528,14 @@ function start() {
     b.setAttribute("aria-label", name);
   }
   $("#toggle-list").title = `${T.list}  L`;
-  for (const [id, text, key, image] of [["toggle-side", T.sidebar, "\\", "side"], ["toggle-theme", T.theme, "T"], ["zoom-out", T.zoomOut, "−", "out"], ["zoom", T.zoomTo, "0"], ["zoom-in", T.zoomIn, "+", "in"], ["fit", T.fit, "1", "fit"],
+  for (const [id, text, key, image] of [["toggle-side", T.sidebar, "\\", "side"], ["toggle-theme", T.theme, "T"], ["show-keys", T.keys, "?", "keys"], ["zoom-out", T.zoomOut, "−", "out"], ["zoom", T.zoomTo, "0"], ["zoom-in", T.zoomIn, "+", "in"], ["fit", T.fit, "1", "fit"],
     ["exit", T.exit, "Esc", "close"], ["back", T.previous, "", "back"], ["notes", T.notesTitle, "B", "notes"], ["repeat", T.repeat, "R", "repeat"], ["slow", T.slow, "S", "slow"], ["full", T.full, "F", "fit"]]) {
     const b = $(`#${id}`);
     b.title = `${text}  ${key}`.trim();
     if (id !== "zoom") b.setAttribute("aria-label", text);
     if (image) b.innerHTML = icon(image);
   }
-  $("#show-keys").innerHTML = `${icon("keys")}${T.keys}<kbd>?</kbd>`;
+  $("#reopen").innerHTML = `${icon("undo")}${T.reopenOne}`;
   const key = (text, ...keys) => `<div class="key"><span>${text}</span><span>${keys.map((k) => (k.length > 6 || k.startsWith("+") && k.length > 1 ? k : `<kbd>${k}</kbd>`)).join("")}</span></div>`;
   $("#keys").innerHTML = `<header><h2 id="keys-title">${T.keys}</h2><button class="icon" id="close-keys" aria-label="${T.close}">${icon("close")}</button></header><div class="columns">
     <section><h3>${T.canvas}</h3>${key(T.move, T.moveHow)}${key(T.moveKeys, "←", "↑", "↓", "→")}${key(T.anyMode, T.space, T.spaceDrag)}${key(T.zoomCursor, COMMAND, T.zoomHow)}${key(T.zoomKeys, "+", "−")}${key(T.zoomTo, "0")}${key(T.fit, "1")}${key(T.selected, "2")}

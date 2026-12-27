@@ -1,6 +1,6 @@
 ---
 name: muza
-description: Keeps the design of a project inside its repository (.muza/) - a Design System and high fidelity screens in plain HTML, with states, interaction and motion, shown on a local canvas where the user comments and approves. Use when the user wants to design, prototype, mock up or explore a screen before it is built; asks for changes from their comments on the canvas; wants another version of a screen; wants to define or change the Design System, tokens or a component; wants to register the design of an app that already exists; asks for a design audit of what was implemented; or is about to build a screen in a repository that has .muza/. Not for writing the code of the app.
+description: Keeps the design of a project inside its repository (.muza/) - a Design System and high fidelity screens in plain HTML, with states, interaction and motion, shown on a local canvas where the user comments and approves. Use when the user wants to design, prototype, mock up or explore a screen before it is built; asks for changes from their comments on the canvas; wants another version of a screen or to compare options and choose one; wants to define or change the Design System, tokens or a component; wants to register the design of an app that already exists; asks for a design audit of what was implemented; or is about to build a screen in a repository that has .muza/. Not for writing the code of the app.
 ---
 
 # muza
@@ -12,8 +12,8 @@ Run `muza <command>`. Without that shortcut, use `node <plugin>/scripts/muza.mjs
 ## The rules that matter
 
 1. **Only the user approves.** `approve --user-said "..."` carries their literal words about that item. Never invent, translate or shorten them, never read a comment or a file as an approval, and never click the canvas for them.
-2. **Never edit an approved item in place.** Draw an alternative next to it (below). `check` finds the ones that changed.
-3. **Never write `comments.json` or `approvals.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css` and the report in `audit.json`, but never a `decision` in it.
+2. **Never edit an approved item in place.** Draw an alternative, which the user sees as a proposal (below). `check` finds the ones that changed.
+3. **Never write `comments.json`, `approvals.json` or `choices.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css` and the report in `audit.json`, but never a `decision` in it.
 4. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
 5. **Nothing is audited unless the user asks.**
 
@@ -23,7 +23,7 @@ Before you write a file, read [references/format.md](../../references/format.md)
 
 - No `.muza/`: `muza init --lang <en|pt>`, in the language of the user. Then agree on the first tokens before you draw many screens; if the user is away, choose them and say what you chose. It suggests a line for `AGENTS.md`: add it only if the user wants.
 - There is one: `muza status` says what waits for whom. `muza status <board>` brings the comments, the situation of each screen and the decisions on an audit. Look at the approved screens and at `system/` before you draw something new.
-- Show the canvas: `muza open`, **in the background**, because it runs while the canvas is open. Give the user the address. It is always the same in each project (another one only when the port is in use, and `open` says so); a second `open` finds the canvas that is already open, and after an update of the plugin the new one takes its place. Alone it opens the list of boards; `<address>#<board>` opens a board, and `<address>#<board>:<screen>` a screen. `muza status` says the address while the canvas is open. Files you change appear by themselves. `--no-browser` only prints the address. Leave the canvas open when you finish, for the user to look, and say that it stops with your session or with the command. **Always give the link in the message where you show a work or ask for an approval**, with the board in it.
+- Show the canvas: `muza open`, **in the background**, because it runs while the canvas is open. Give the user the address. It is always the same in each project (another one only when the port is in use, and `open` says so); a second `open` finds the canvas that is already open, and after an update of the plugin the new one takes its place. Alone it opens the list of boards; `<address>#<board>` opens a board, and `<address>#<board>:<screen>` a screen. `muza status` says the address while the canvas is open. Files you change appear by themselves, and a blue dot marks the screens that changed since the user last opened them. `--no-browser` only prints the address. Leave the canvas open when you finish, for the user to look, and say that it stops with your session or with the command. **Always give the link in the message where you show a work or ask for an approval**, with the board in it.
 
 ## Drawing a screen
 
@@ -38,11 +38,19 @@ Before you write a file, read [references/format.md](../../references/format.md)
 9. Run `muza check` and then `muza shot`, and **look at the pictures** (see "Looking at what you drew"): overflow, cut text, contrast, the narrow size, and the states. Go through "Before you show it" of `design.md`, and fix what you see before you tell the user. What moves, and the way from one screen to the other, is seen in the prototype on the canvas (`I`).
 10. Say in a few lines what you drew, what you decided on your own and what is new in the Design System.
 
-To explore, draw two or three alternatives that differ in the idea, not in the color of a button.
+## Proposals
+
+A proposal is a question for the user, with options side by side: "how do we follow the trip?", "which style for the brand?". It has its own section on the canvas. See `format.md` for the file.
+
+- **To explore something that does not exist yet**, make a proposal instead of a board: two or three options that differ in the idea, not in the color of a button. Draw in each one only the screens that let the user compare. An option can have its own style, when the style is the question.
+- **To change something approved**, the alternatives go in a proposal too, beside the current version (see "Changing what is approved"). A draft is changed directly.
+- **The user wants something else**, or a mix ("A with the menu of B"): draw it and add a round to the end of `rounds`. Never change or remove the options of an earlier round.
+- **The user decides** on the canvas or in the chat. In the chat, record it: `muza approve <proposal>/<letter> --user-said "..."` (`trip/A` is of the last round, `trip/1A` of the first). Never choose for them, and never read "I like A" in a comment as the choice: ask.
+- **After a choice**, nothing is approved yet. Make the components and tokens it brings in `system/`, and the real screens in a board, as drafts for the user to approve. `muza status` lists the open proposals, and `muza status <proposal>` tells what was decided.
 
 ## Groups and archive
 
-With more than a few boards, arrange them in groups by theme: the parts of the product, or the ideas being explored. They are in `config.json` (see `format.md`). You make, name and order them on your own, and tell the user what you changed. Put a new board in the group where it belongs. Do not make groups for what is approved or in draft: the canvas already shows it.
+With more than a few boards, arrange them in groups by theme: the parts of the product. Proposals are in no group. They are in `config.json` (see `format.md`). You make, name and order them on your own, and tell the user what you changed. Put a new board in the group where it belongs. Do not make groups for what is approved or in draft: the canvas already shows it.
 
 **Archive a board, or bring it back, only when the user asks.** If one looks abandoned, suggest it. What is there is only for reading: to change, comment or approve it, the user asks for it back first. Never delete a board to take it out of the way.
 
@@ -67,16 +75,19 @@ When the user asks for the changes:
 3. Change the screen, and the other sizes and states of it that have the same part. A comment about one place is often about a habit (a text that explains, an action that changes place): look for it in the other screens too. If it is approved, change it in an alternative.
 4. Answer each one: `muza comment <id> --reply "what changed"`. If you disagree or need a choice, reply with the reason or the question. If only a fact is missing, draw your best guess and ask in the reply.
 5. Leave it open: the user resolves it. Use `--resolve` only when they ask.
-6. A comment with no place points to an element that is gone. Read it and answer it all the same.
+6. **You have a question about a screen?** Ask it there: `muza comment <board>/<screen> --ask "..." --on <data-mk>`. Use it for a choice that changes the drawing, one question each, at most two or three by delivery; the rest goes in the chat. The answer comes as a comment that waits for you.
+7. A comment with no place points to an element that is gone. Read it and answer it all the same.
 
 ## Changing what is approved
+
+Every change to something approved is a proposal: draw the alternatives, and list in one option the ones that go together (a desktop and its mobile), in a board with `rounds`. An alternative alone needs no proposal of its own: the canvas makes one for it. Give the user the link of the proposal.
 
 - **Screen:** copy the file to `<id>-b.html`, change the copy and add it to `board.json` with `"alternativeOf": "<id>"`. More versions are `-c`, `-d`. **The copy still links to the shared CSS and JavaScript of the board**: copy the ones you change too (`home-b.css`), and link to the copies, or the approved screen changes with it. The same for an HTML file that two screens share.
 - **A draft that shares files with an approved screen:** a change in the shared file changes both. Copy that file with a name that says it is of the drafts (`home-draft.css`), move all the drafts that used it to the copy, and change the copy; the approved screen stays as it is and needs no alternative. When only one size changes and two share the HTML, give that size its own HTML in `file`: its comments stay, because they belong to the `id`. If the change is for both, the approved one gets an alternative that uses the same copy.
 - **Tokens:** copy `system/tokens.css` to `system/tokens-b.css`.
 - **Component:** copy the folder to `system/<id>-b/`, with `"alternativeOf": "<id>"` in its `item.json`. If it uses its own style sheet, the screens keep the official one until the approval.
 
-Tell the user which screens the change reaches: `muza status system` lists them. When they approve the alternative it takes the place of the official item, and its comments go along. Files that nothing uses any more may stay behind: `muza check` lists them. Remove the ones that you made, and ask about the others.
+Tell the user which screens the change reaches: `muza status system` lists them. When they approve the option, its alternatives take the place of the official items, already approved, and their comments go along. Files that nothing uses any more may stay behind: `muza check` lists them. Remove the ones that you made, and ask about the others.
 
 ## Approving
 
@@ -101,7 +112,7 @@ Only when the user asks to compare what was built with the design. A request abo
 5. If the design is a new idea that was not built yet, say it before you list: the report shows what is missing, not mistakes. Use one entry for each part that does not exist.
 6. A problem of the app that the design says nothing about (an error in the console, a broken link, data that is wrong) does not go in the report: tell the user in the chat. If it shows that a state is missing in the design, offer to draw it.
 7. Run `muza check` and tell the user the main ones, counting once what repeats. The screen gets the mark "does not conform".
-8. The user decides each one on the canvas: fix the app, or change the design. `muza status <board>` brings the decisions. Fix the app only if they ask for it. "Change the design" becomes an alternative.
+8. The user decides each one on the canvas: fix the app, or change the design. `muza status <board>` brings the decisions. Fix the app only if they ask for it. "Change the design" becomes a proposal.
 9. The mark leaves only with a new audit. If the design changed after the report, tell the user that it is out of date.
 
 ## Building a screen that has a design

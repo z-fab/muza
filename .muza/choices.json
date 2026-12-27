@@ -1,0 +1,19 @@
+{
+  "interface": {
+    "round": 0,
+    "option": 0,
+    "rounds": 1,
+    "at": "2026-12-27T18:15:29.116Z",
+    "by": "page",
+    "replaced": {
+      "groups/open-b": "groups/open",
+      "groups/archive-b": "groups/archive",
+      "prototype/canvas-b": "prototype/canvas"
+    },
+    "before": {
+      "groups/open": "before-groups-open",
+      "groups/archive": "before-groups-archive",
+      "prototype/canvas": "before-prototype-canvas"
+    }
+  }
+}

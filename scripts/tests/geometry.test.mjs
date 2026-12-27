@@ -216,3 +216,8 @@ test("the steps count what repeats and keep the last ones", () => {
   assert.equal(many.length, MOST_STEPS);
   assert.equal(many.at(-1).label, "b29");
 });
+test("each option of a proposal has its area, also with one screen", () => {
+  const { areas, boxes } = place([frame("a", 390, 844), frame("b", 390, 844), frame("c", 390, 844)], [["a", "b"], ["c"]]);
+  assert.deepEqual(areas.map((a) => [a.group, a.width]), [[0, 390 * 2 + GAP], [1, 390]]);
+  assert.equal(boxes.c.x - boxes.b.x - 390, GAP * 3);
+});

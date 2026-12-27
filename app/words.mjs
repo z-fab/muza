@@ -1,6 +1,8 @@
 // The words of the page, in the language of config.json.
 const en = {
-  screens: "Screens", system: "Design System", archive: "Archive", archived: "archived", readOnly: "Archived board: read only", boards: "Boards and Design System", canvas: "Canvas",
+  proposals: "Proposals", decided: "Decided", decidedOne: "decided", openOne: "Open", decidedOnly: "Decided proposal: read only", proposalsOf: (n) => (n === 1 ? "1 proposal" : `${n} proposals`), currentOne: "Current", previousOne: "Previous", chooseOne: "Choose", chosenOne: "chosen", approvedOne: "approved", reopenOne: "Reopen", chosenNow: (n) => `Chosen: ${n}`, commentOption: "Comment on an option. The current version is commented on its own board.",
+  round: (n) => `Round ${n}`, rounds: "Rounds", options: (n) => (n === 1 ? "1 option" : `${n} options`), unread: "It changed since you opened it", agentAsked: "agent asked",
+  screens: "Screens", system: "Design System", archive: "Archive", archived: "archived", readOnly: "Archived board: read only", boards: "Proposals, screens and Design System", canvas: "Canvas",
   draft: "Draft", approved: "Approved", changed: "Changed after the approval",
   problem: "problem", problems: (n) => `${n} problems`, noScreen: "This screen did not open",
   scriptError: (m) => `The script of this screen failed: ${m}`,
@@ -31,13 +33,15 @@ const en = {
   notOpen: "The canvas did not open", notOpenAsk: "To try again, run: muza open", notUpdated: "The canvas did not update.", outdated: "The canvas was opened again in another version.", reload: "Reload",
   lostPlace: "The element of this comment left the screen.", hiddenNow: "The element of this comment is hidden in this state of the screen.",
   noComments: "No comments in this list.",
-  approvedNow: (n) => `Approved: ${n}`, replaced: (n) => `The alternative took the place of ${n}.`, kept: (p) => `The previous version is in ${p}.`,
+  approvedNow: (n) => `Approved: ${n}`, replaced: (n) => `Approved. The option took the place of ${n}.`, kept: (p) => `The previous version is in ${p}.`,
   replaces: (a, b) => `<b>${a}</b> takes the place of <b>${b}</b>.`, replace: "Approve and replace", changesToo: "It also changes",
   usedIn: (n) => (n === 1 ? "Used in 1 screen" : `Used in ${n} screens`), usesDrafts: (n) => (n === 1 ? "Uses 1 item in draft" : `Uses ${n} items in draft`),
   askAudit: "Copy audit request", copyDecisions: "Copy decisions",
 };
 const pt = {
-  screens: "Telas", system: "Design System", archive: "Arquivo", archived: "arquivado", readOnly: "Board arquivado: só leitura", boards: "Boards e Design System", canvas: "Canvas",
+  proposals: "Propostas", decided: "Decididas", decidedOne: "decidida", openOne: "Em aberto", decidedOnly: "Proposta decidida: só leitura", proposalsOf: (n) => (n === 1 ? "1 proposta" : `${n} propostas`), currentOne: "Atual", previousOne: "Anterior", chooseOne: "Escolher", chosenOne: "escolhida", approvedOne: "aprovada", reopenOne: "Reabrir", chosenNow: (n) => `Escolhida: ${n}`, commentOption: "Comente em uma opção. A versão atual se comenta no board dela.",
+  round: (n) => `Rodada ${n}`, rounds: "Rodadas", options: (n) => (n === 1 ? "1 opção" : `${n} opções`), unread: "Mudou desde que você abriu", agentAsked: "agente perguntou",
+  screens: "Telas", system: "Design System", archive: "Arquivo", archived: "arquivado", readOnly: "Board arquivado: só leitura", boards: "Propostas, telas e Design System", canvas: "Canvas",
   draft: "Rascunho", approved: "Aprovada", changed: "Mudou depois da aprovação",
   problem: "problema", problems: (n) => `${n} problemas`, noScreen: "Esta tela não abriu",
   scriptError: (m) => `O script desta tela falhou: ${m}`,
@@ -68,7 +72,7 @@ const pt = {
   notOpen: "O canvas não abriu", notOpenAsk: "Para tentar de novo, rode: muza open", notUpdated: "O canvas não atualizou.", outdated: "O canvas foi reaberto em outra versão.", reload: "Recarregar",
   lostPlace: "O elemento deste comentário saiu da tela.", hiddenNow: "O elemento deste comentário está escondido neste estado da tela.",
   noComments: "Nenhum comentário nesta lista.",
-  approvedNow: (n) => `Aprovado: ${n}`, replaced: (n) => `A alternativa tomou o lugar de ${n}.`, kept: (p) => `A versão anterior está em ${p}.`,
+  approvedNow: (n) => `Aprovado: ${n}`, replaced: (n) => `Aprovada. A opção tomou o lugar de ${n}.`, kept: (p) => `A versão anterior está em ${p}.`,
   replaces: (a, b) => `<b>${a}</b> toma o lugar de <b>${b}</b>.`, replace: "Aprovar e substituir", changesToo: "Também muda",
   usedIn: (n) => (n === 1 ? "Usado em 1 tela" : `Usado em ${n} telas`), usesDrafts: (n) => (n === 1 ? "Usa 1 item em rascunho" : `Usa ${n} itens em rascunho`),
   askAudit: "Copiar pedido de auditoria", copyDecisions: "Copiar decisões",

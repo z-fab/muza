@@ -20,7 +20,7 @@
           "effect": "O protótipo abre com o painel de notas"
         },
         {
-          "anchor": "pin.3",
+          "anchor": "pin.2",
           "title": "Comentário em uso",
           "trigger": "Clique no pino",
           "effect": "O protótipo abre no modo Comentar, com a conversa e os passos"

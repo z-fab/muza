@@ -30,13 +30,13 @@
       "height": 900,
       "notes": [
         {
-          "anchor": "label.desktop-b",
+          "anchor": "label.desktop",
           "title": "Selecionar",
           "trigger": "Clique no nome ou na tela",
           "effect": "O contorno azul aparece; a barra dela não muda"
         },
         {
-          "anchor": "actions.desktop-b",
+          "anchor": "actions.desktop",
           "title": "Barra de ações",
           "trigger": "Há espaço ao lado do nome, ou o zoom passa de 60%, ou ela está selecionada",
           "effect": "A barra aparece em cima, à direita; se o topo da tela sai da vista, ela fica na borda da janela com o nome"

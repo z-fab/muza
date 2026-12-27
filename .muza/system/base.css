@@ -7,3 +7,6 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 .mono{font-family:var(--mono);font-size:11px}
 kbd{font:11px/16px system-ui,-apple-system,sans-serif;color:var(--ink2);background:var(--bg2);border-radius:4px;padding:1px 4px;min-width:20px;display:inline-block;text-align:center}
+/* As cores das seções da lateral, da proposta e dos pontos do canvas. */
+:root{--area:#6f55c4;--screens:#0b7285;--system:#8f6a00;--dots:#c9c9d0}
+:root[data-theme=dark]{--area:#ab98f2;--screens:#5cc4d6;--system:#e9c65f;--dots:#2c2c31}

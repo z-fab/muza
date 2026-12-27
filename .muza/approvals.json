@@ -5,9 +5,9 @@
     "by": "page"
   },
   "prototype/canvas": {
-    "hash": "b136927bdc9b7bc0",
-    "at": "2026-12-26T23:54:09.264Z",
-    "said": "Aprovado"
+    "hash": "c072cc25afe15e0d",
+    "at": "2026-12-27T18:15:29.999Z",
+    "by": "page"
   },
   "prototype/use": {
     "hash": "218290d6445492ec",
@@ -30,13 +30,38 @@
     "said": "Aprovado"
   },
   "groups/open": {
-    "hash": "aaedfe5f009df28a",
-    "at": "2026-12-27T12:22:41.761Z",
-    "said": "Aprovado, pode fazer isso"
+    "hash": "fb02195f0c1d5a13",
+    "at": "2026-12-27T18:15:29.400Z",
+    "by": "page"
   },
   "groups/archive": {
-    "hash": "6e53b2465306c1af",
-    "at": "2026-12-27T12:22:42.082Z",
-    "said": "Aprovado, pode fazer isso"
+    "hash": "987cb97fb9915924",
+    "at": "2026-12-27T18:15:29.685Z",
+    "by": "page"
+  },
+  "proposals/open": {
+    "hash": "80346c2aa0463824",
+    "at": "2026-12-27T18:17:59.208Z",
+    "said": "Aprovado, faça commit, merge, publique e reinstale"
+  },
+  "proposals/decided": {
+    "hash": "d0bf5845342b1ce1",
+    "at": "2026-12-27T18:17:59.947Z",
+    "said": "Aprovado, faça commit, merge, publique e reinstale"
+  },
+  "proposals/change": {
+    "hash": "844323589b539cc6",
+    "at": "2026-12-27T18:18:01.402Z",
+    "said": "Aprovado, faça commit, merge, publique e reinstale"
+  },
+  "news/unread": {
+    "hash": "ea260e0e9c7792ee",
+    "at": "2026-12-27T18:18:02.982Z",
+    "said": "Aprovado, faça commit, merge, publique e reinstale"
+  },
+  "news/question": {
+    "hash": "172951182ba2acae",
+    "at": "2026-12-27T18:18:04.015Z",
+    "said": "Aprovado, faça commit, merge, publique e reinstale"
   }
 }

@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { MuzaError, inside, readJson } from "./store.mjs";
+import { placeOf, readProposals } from "./proposals.mjs";
 import { BIGGEST, changedTokens, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -50,6 +51,13 @@ export function load(root) {
     add("bad_approval", "approvals", `The approval of ${target} in approvals.json is not complete. Approvals are written by the canvas and by "muza approve", never by hand.`);
     delete approvals[target];
   }
+  const choices = json("choices.json", {}, "choices");
+  for (const [id, c] of Object.entries(choices)) {
+    const names = (v) => v === undefined || (isObject(v) && Object.values(v).every(isText));
+    if (isObject(c) && [c.round, c.option].every((n) => Number.isInteger(n) && n >= 0) && isSize(c.rounds) && isDate(c.at) && (isText(c.said) || c.by === "page") && names(c.replaced) && names(c.before)) continue;
+    add("bad_choice", "choices", `The choice in ${id} in choices.json is not complete. Choices are written by the canvas and by "muza approve", never by hand.`);
+    delete choices[id];
+  }
   const items = [];
   const comments = [];
   const boards = [];
@@ -62,7 +70,7 @@ export function load(root) {
     const data = json(`${dir}/comments.json`, { comments: [] }, board);
     if (!Array.isArray(data.comments)) return add("bad_json", board, `${dir}/comments.json has no "comments" list.`);
     data.comments.forEach((c, index) => {
-      const right = isObject(c) && [c.id, c.screen, c.text].every(isText) && typeof c.anchor === "string" && isPoint(c.at) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created)
+      const right = isObject(c) && [c.id, c.screen, c.text].every(isText) && typeof c.anchor === "string" && isPoint(c.at) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by)
         && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
       if (right) comments.push({ ...c, replies: c.replies || [], board, target: `${board}/${c.screen}` });
       else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "muza comment", never by hand.`);
@@ -115,8 +123,8 @@ export function load(root) {
       continue;
     }
     if (!isText(meta.name)) add("bad_board", id, `boards/${id}/board.json needs a "name".`);
-    if (!Array.isArray(meta.screens)) add("bad_board", id, `boards/${id}/board.json needs a "screens" list.`);
-    boards.push({ id, name: meta.name || id, dir });
+    if (!Array.isArray(meta.screens) && !(meta.screens === undefined && meta.rounds !== undefined)) add("bad_board", id, `boards/${id}/board.json needs a "screens" list.`);
+    boards.push({ id, name: meta.name || id, dir, rounds: meta.rounds });
     const listed = Array.isArray(meta.screens) ? meta.screens : [];
     const seen = new Set();
     for (const s of listed) {
@@ -173,6 +181,10 @@ export function load(root) {
     const own = [];
     for (const id of g.boards) {
       if (known(id, `the group "${name}"`) !== true) continue;
+      if (boards.find((b) => b.id === id).rounds !== undefined) {
+        wrong(`the group "${name}" has "${id}", which is a proposal: proposals have their own section`);
+        continue;
+      }
       if (placed.has(id)) wrong(placed.get(id) === name ? `the group "${name}" has the board "${id}" twice` : `the board "${id}" is in two groups, "${placed.get(id)}" and "${name}"`);
       else own.push(id);
       if (!placed.has(id)) placed.set(id, name);
@@ -188,18 +200,21 @@ export function load(root) {
   }
   for (const i of items) i.official = i.alternativeOf ? items.find((o) => o.board === i.board && o.kind === i.kind && o.id === i.alternativeOf && !o.alternativeOf) || null : null;
   // The number a person sees. The canvas shows the Design System one item at a time, with its alternatives.
+  const proposals = readProposals({ boards, items, choices, archived, add });
   const counts = {};
   for (const c of comments) {
-    const shown = c.board === "system" ? `system/${items.find((i) => i.target === c.target)?.alternativeOf || c.screen}` : c.board;
+    const own = items.find((i) => i.target === c.target);
+    const shown = own ? placeOf({ proposals, archived }, own) : c.board === "system" ? `system/${c.screen}` : c.board;
+    c.place = shown;
     c.n = counts[shown] = (counts[shown] || 0) + 1;
   }
   for (const c of comments) {
     const i = items.find((x) => x.target === c.target);
     c.placed = Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
     c.byScript = Boolean(i) && !c.placed && i.kind !== "tokens" && namesByScript(i.scan);
-    c.waitsFor = c.replies?.at(-1)?.by === "agent" ? "user" : "agent";
+    c.waitsFor = (c.replies.at(-1)?.by ?? c.by) === "agent" ? "user" : "agent";
   }
-  return { root, config, approvals, boards, groups, archived, items, comments, problems };
+  return { root, config, approvals, choices, boards, proposals, groups, archived, items, comments, problems };
 }
 
 // What the approval covers: the files of the item in its own folder and how it is shown. The Design System a
@@ -231,9 +246,9 @@ export const uses = (project, screen) => project.items.filter((i) => i.kind === 
 
 // The screens that a change in this item of the Design System reaches. The ones in the archive wait for nobody.
 export function affects(project, target) {
-  const { root, items, archived } = project;
+  const { root, items, archived, proposals } = project;
   const i = items.find((x) => x.target === target);
-  const screens = items.filter((x) => x.kind === "screen" && !archived.has(x.board));
+  const screens = items.filter((x) => x.kind === "screen" && !archived.has(x.board) && !proposals.some((p) => p.id === x.board));
   if (i.kind === "tokens") {
     const official = items.find((x) => x.target === "system/tokens");
     if (i === official) return screens.filter((s) => s.scan.files.includes(official.file)).map((s) => s.target);

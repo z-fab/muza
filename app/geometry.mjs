@@ -9,19 +9,20 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // The width decides the lines, never the height: a screen that loads and grows only pushes the ones below.
 // An official screen and its alternatives are one piece, side by side, and "areas" says where each piece is.
-export function place(frames) {
+// In a proposal each option is a piece with its own area: "groups" are the ids of each one.
+export function place(frames, groups = null) {
   const boxes = {};
   const areas = [];
   const ids = new Set(frames.map((f) => f.id));
-  const pieces = frames.filter((f) => !ids.has(f.alternativeOf)).map((f) => [f, ...frames.filter((o) => o.alternativeOf === f.id)]);
+  const pieces = groups ? groups.map((g) => g.map((id) => frames.find((f) => f.id === id)).filter(Boolean)) : frames.filter((f) => !ids.has(f.alternativeOf)).map((f) => [f, ...frames.filter((o) => o.alternativeOf === f.id)]);
   const total = frames.reduce((sum, f) => sum + f.width + GAP, 0);
   const most = Math.max(5600, Math.sqrt(total * 4300));
   // Puts things in lines from a corner, and says how much room they took.
   const lines = (list, left, top, put) => {
-    const wide = (o) => o?.list?.length > 1; // An area needs room around it.
+    const wide = (o) => Boolean(o?.list) && (groups !== null || o.list.length > 1); // An area needs room around it.
     let [x, y, tall, width, last] = [0, 0, 0, 0, null];
     for (const o of list) {
-      if (last) x += wide(o) || wide(last) ? GAP * 2 : GAP;
+      if (last) x += wide(o) || wide(last) ? GAP * (groups ? 3 : 2) : GAP;
       if (x && x + o.width > most) {
         y += tall + (list.some(wide) ? LINE * 1.7 : LINE);
         x = tall = 0;
@@ -34,10 +35,10 @@ export function place(frames) {
     }
     return { width, height: y + tall };
   };
-  const units = pieces.map((list) => ({ list, ...lines(list, 0, 0, () => {}) }));
+  const units = pieces.map((list, group) => ({ list, group, ...lines(list, 0, 0, () => {}) })).filter((u) => u.list.length);
   const size = lines(units, 0, 0, (u, x, y) => {
     lines(u.list, x, y, (f, left, top) => { boxes[f.id] = { x: left, y: top, width: f.width, height: f.height }; });
-    if (u.list.length > 1) areas.push({ id: u.list[0].id, others: u.list.length - 1, x, y, width: u.width, height: u.height });
+    if (groups || u.list.length > 1) areas.push({ ...(groups ? { group: u.group } : { id: u.list[0].id, others: u.list.length - 1 }), x, y, width: u.width, height: u.height });
   });
   return { boxes, areas, size: frames.length ? size : null };
 }
@@ -158,7 +159,8 @@ export function prototypeSize({ width, view, fixed }, room) {
 }
 // Where a link leads: the ids it names, and the screen of the board that suits the size on the window.
 export function destination(ids, current, screens) {
-  const named = ids.map((id) => screens.find((s) => s.id === id)).filter(Boolean);
+  // An alternative links to the names of its board, and in a proposal the other alternatives are there for them.
+  const named = ids.map((id) => screens.find((s) => s.id === id || s.screen === id) || screens.find((s) => s.alternativeOf === id)).filter(Boolean);
   if (named.length > 1) return named.reduce((a, b) => (Math.abs(b.width - current.width) < Math.abs(a.width - current.width) ? b : a));
   const [one] = named;
   if (!one || one.width === current.width) return one || null;

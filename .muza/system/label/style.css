@@ -13,7 +13,7 @@
 #marks .outline{border:2px solid var(--focus);pointer-events:none}
 .area{--area:#6f55c4;position:absolute;left:0;top:0;border:1.5px dashed color-mix(in srgb,var(--area) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--area) 5%,transparent)}
 :root[data-theme=dark] .area{--area:#ab98f2}
-.area b{display:block;margin-top:-2px;font-size:12px;line-height:18px;font-weight:500;color:var(--area);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.area>b{display:block;margin-top:-2px;font-size:12px;line-height:18px;font-weight:500;color:var(--area);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .label .tag{color:var(--ink2)}
 .label.tiny .tag{display:none}
 #marks .broken{display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;text-align:center;color:#1a1a1e;overflow:hidden;pointer-events:none}
