@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { MuzaError, inside, readJson } from "./store.mjs";
-import { BIGGEST, changedTokens, hasAnchor, scan, tokenValues, usedTokens } from "./scan.mjs";
+import { BIGGEST, changedTokens, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -196,6 +196,7 @@ export function load(root) {
   for (const c of comments) {
     const i = items.find((x) => x.target === c.target);
     c.placed = Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
+    c.byScript = Boolean(i) && !c.placed && i.kind !== "tokens" && namesByScript(i.scan);
     c.waitsFor = c.replies?.at(-1)?.by === "agent" ? "user" : "agent";
   }
   return { root, config, approvals, boards, groups, archived, items, comments, problems };

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { audit, compose, filtered, hint, list, mark, dot, notes, requestOfDecisions, thread } from "../../app/views.mjs";
 import { WORDS } from "../../app/words.mjs";
@@ -88,4 +90,8 @@ test("in the archive a conversation and an audit have nothing to press, and keep
   const report = audit({ name: "Desktop", audit: { at: "2027-01-01T10:00:00Z", app: "", differences: [{ expected: "a", found: "b", decision: "app" }] } }, "Home", T, -1, {}, true);
   assert.match(report, /Fix the app/);
   assert.doesNotMatch(report, /data-decision|data-request/);
+});
+
+test("the files of the page have no mistake of syntax, which would leave it blank", () => {
+  for (const f of fs.readdirSync(new URL("../../app/", import.meta.url)).filter((n) => /\.m?js$/.test(n))) execFileSync(process.execPath, ["--check", fileURLToPath(new URL(`../../app/${f}`, import.meta.url))], { stdio: "pipe" });
 });

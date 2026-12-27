@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { load } from "./project.mjs";
 import { inside } from "./store.mjs";
-import { definedTokens, hasAnchor, neededTokens } from "./scan.mjs";
+import { definedTokens, hasAnchor, namesByScript, neededTokens } from "./scan.mjs";
 
 // What a screen can load and no item loads. A board or a component with an error hides what it uses, so nothing is said then.
 const LOADED = /\.(css|m?js|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm|mp3)$/i;
@@ -24,13 +24,17 @@ export function check(root, project = load(root)) {
     if (i.kind === "tokens" || !i.scan.files.length) continue;
     const { anchors } = i.scan;
     for (const a of new Set(anchors.filter((x, n) => anchors.indexOf(x) !== n))) add("error", "repeated_anchor", i.target, `${i.target} has data-mk="${a}" more than once.`);
-    if (!anchors.length && !hasAnchor(i.scan, "data-mk")) add("warning", "no_anchor", i.target, `${i.target} has no data-mk: comments will not follow its elements.`);
+    if (!anchors.length && !namesByScript(i.scan)) add("warning", "no_anchor", i.target, `${i.target} has no data-mk: comments will not follow its elements.`);
     const defined = definedTokens(i.scan);
     for (const name of neededTokens(i.scan)) if (!defined.has(name)) add("error", "unknown_token", i.target, `${i.target} uses ${name}, which no file it links to defines.`);
     if (i.kind === "screen") for (const id of new Set(i.scan.goes)) if (!items.some((o) => o.board === i.board && o.kind === "screen" && o.id === id)) add("error", "goes_nowhere", i.target, `${i.target} has data-go="${id}", which is not a screen of its board.`);
-    for (const n of i.notes) if (n.anchor && !hasAnchor(i.scan, n.anchor)) add("warning", "note_without_place", i.target, `A behavior note of ${i.target} points to "${n.anchor}", which is not in the screen.`);
+    const lost = i.notes.filter((n) => n.anchor && !hasAnchor(i.scan, n.anchor));
+    if (namesByScript(i.scan)) {
+      const names = new Set([...lost.map((n) => n.anchor), ...comments.filter((c) => c.target === i.target && c.status === "open" && c.byScript).map((c) => c.anchor)]);
+      if (names.size) add("warning", "made_by_script", i.target, `${i.target} makes elements by script. Look on the canvas if these names are there: ${[...names].join(", ")}.`);
+    } else for (const n of lost) add("warning", "note_without_place", i.target, `A behavior note of ${i.target} points to "${n.anchor}", which is not in the screen.`);
   }
-  for (const c of comments) if (c.status === "open" && !c.placed) add("warning", "comment_without_place", c.target, `Comment ${c.id} on ${c.target} points to "${c.anchor}", which is not in the screen.`);
+  for (const c of comments) if (c.status === "open" && !c.placed && !c.byScript) add("warning", "comment_without_place", c.target, `Comment ${c.id} on ${c.target} points to "${c.anchor}", which is not in the screen.`);
   for (const target of Object.keys(approvals)) if (!items.some((i) => i.target === target)) add("warning", "approval_of_nothing", target, `${target} was approved and does not exist any more.`);
   for (const b of project.boards.filter((x) => !x.broken)) {
     const known = new Set(items.filter((i) => i.board === b.id).map((i) => path.basename(i.file)));

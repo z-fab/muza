@@ -96,8 +96,9 @@ export function scan(root, start) {
   return out;
 }
 
-// A script may create the element, so its text counts too.
-export const hasAnchor = (s, anchor) => !anchor || s.anchors.includes(anchor) || (s.script.includes("data-mk") || s.script.includes("dataset.mk")) && s.script.includes(anchor);
+// A script may create the element, so its text counts too. A name that it puts together is only known in the browser.
+export const namesByScript = (s) => s.script.includes("data-mk") || s.script.includes("dataset.mk");
+export const hasAnchor = (s, anchor) => !anchor || s.anchors.includes(anchor) || namesByScript(s) && s.script.includes(anchor);
 
 const inScript = (script) => [...script.matchAll(/--[\w-]+/g)].map((m) => m[0]);
 export const usedTokens = (s) => new Set([...[...s.css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]), ...inScript(s.script)]);

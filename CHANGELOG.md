@@ -1,5 +1,11 @@
 # muza plugin changelog
 
+## 0.4.1 - 2026-12-27
+
+- An update of the plugin no longer leaves an open canvas blank. The canvas goes on in the version it was opened with, and the next `muza open` starts the new one: the old one ends by itself and its page shows the link.
+- When the canvas cannot open or update, it says what happened.
+- A comment on an element that a script makes stays on the element. `muza check` lists the names to look for on the canvas, in one warning for each screen, and `muza status` says that the element is made by a script.
+
 ## 0.4.0 - 2026-12-27
 
 - Boards can be in groups, which open and close in the sidebar. A closed group shows the open comments, the differences and the problems of its boards.

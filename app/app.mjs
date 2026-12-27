@@ -299,7 +299,10 @@ const pinPoint = (c) => {
   return p ? onScreen(p) : null;
 };
 // The element is not there, or is not visible in this state of the screen: the pin stays next to the name.
-const isLoose = (c) => !c.placed || isMissing(spotsOf(c.frame), c.anchor, entering.has(frames.get(c.frame)?.info.target));
+// Only the screen knows if the element is there: a script may have made it.
+const isLoose = (c) => isMissing(spotsOf(c.frame), c.anchor, entering.has(frames.get(c.frame)?.info.target));
+// The words about the place of a comment, for a board that is on the canvas.
+const asSeen = (c) => (c.placed || c.board !== board?.id || !frames.has(c.frame) ? c : { ...c, placed: !isLoose(c) });
 const isKnown = (c) => isLoose(c) || !c.anchor || !!spotsOf(c.frame)?.some((o) => o[0] === c.anchor);
 const ownComments = () => (board ? data.comments.filter((c) => c.board === board.id) : []);
 const noteList = () => (proto ? frames.get(proto.id).info.notes.map((n) => ({ ...n, frame: proto.id })) : []);
@@ -361,7 +364,7 @@ function labels() {
     if (!i.src) add(`<div class="broken"><b>${T.noScreen}</b></div>`, area);
     const loose = own.filter((c) => c.frame === id && c.status === "open" && isLoose(c));
     const m = mark(i.situation, { problems: troubles(f).length, differences: i.audit?.differences.length }, T);
-    const label = add(`<div class="label small${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${dot(m)}<b>${esc(i.name)}</b><span>${i.width} × ${heightOf(i)}</span></button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : c.placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}</div>`, () => {
+    const label = add(`<div class="label small${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${dot(m)}<b>${esc(i.name)}</b><span>${i.width} × ${heightOf(i)}</span></button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}</div>`, () => {
       const o = area();
       if (!o) return null;
       const beside = bar?.spot;
@@ -434,7 +437,7 @@ function box(focus = false) {
     if (focus) pop.querySelector(confirm ? "[data-confirm]" : "button")?.focus();
   } else {
     pop.setAttribute("aria-label", comment ? T.commentNumber(comment.n) : T.comment);
-    pop.innerHTML = comment ? thread(comment, T, comment.placed && isLoose(comment), board?.archived) : compose(frames.get(opened.frame).info.name, T, opened.steps);
+    pop.innerHTML = comment ? thread(asSeen(comment), T, comment.placed && isLoose(comment), board?.archived) : compose(frames.get(opened.frame).info.name, T, opened.steps);
     const now = pop.querySelector("textarea");
     if (now) now.value = drafts.get(boxKey()) || "";
     if (!now) pop.classList.remove("writing");
@@ -577,7 +580,7 @@ function drawPanel() {
 }
 // The archive is out of the list, unless its board is the one on the canvas.
 const listed = () => data.comments.filter((c) => c.board === board?.id || !isArchived(c));
-const found = () => list(filtered(listed(), filter, search), T, search, opened?.id);
+const found = () => list(filtered(listed(), filter, search).map(asSeen), T, search, opened?.id);
 panel.addEventListener("input", (e) => {
   if (e.target.id === "show-done") {
     showDone = e.target.checked;
@@ -654,7 +657,7 @@ async function write(action, body) {
       quietly();
       return null;
     }
-    await refresh().catch(() => {});
+    await refresh().catch(failing);
     return answer;
   } catch {
     toast(`${T.failed} ${T.lost}`);
@@ -1014,12 +1017,31 @@ function refresh() {
     do {
       again = false;
       await pull();
+      ready = true;
+      if (failed) $("#toast").hidden = true;
+      failed = false;
     } while (again);
   })().finally(() => { asking = null; });
   return asking;
 }
+const OFFLINE = new Error("offline"); // The events already tell about the connection.
+let ready = false;
+let failed = false;
+// The page never stays blank: it says what happened and how to get out of it.
+function failing(error) {
+  if (error === OFFLINE) return;
+  console.error(error);
+  failed = true;
+  if (ready) return toast(`${T.notUpdated} ${error.message}`, true);
+  data = null; // The next try starts again.
+  if (T === WORDS.en && navigator.language.startsWith("pt")) T = WORDS.pt; // The language of the project is not known yet.
+  const box = $("#empty");
+  box.innerHTML = `<h2>${T.notOpen}</h2><p>${T.notOpenAsk}</p><p class="mono">${esc(error.message)}</p>`;
+  box.hidden = false;
+  $("#bar").hidden = true;
+}
 async function pull() {
-  const res = await fetch("project");
+  const res = await fetch("project").catch(() => { throw OFFLINE; });
   if (!res.ok) throw new Error(await res.text());
   const first = !data;
   const fresh = await res.json();
@@ -1050,11 +1072,18 @@ async function pull() {
   mount();
   draw();
 }
-const quietly = () => refresh().catch(() => {}); // The next change, or the return of the connection, asks again.
+const quietly = () => refresh().catch(failing); // The next change, or the return of the connection, asks again.
 let lost = false;
 function listen() {
   const events = new EventSource("events");
   events.addEventListener("change", quietly);
+  // It does not go there by itself: a comment may be half written here.
+  events.addEventListener("moved", (e) => {
+    events.close();
+    if (!T || !/^http:\/\/127\.0\.0\.1:\d+\/\w+\/$/.test(e.data)) return;
+    $("#moved").innerHTML = `${T.moved}<a href="${esc(e.data + location.hash)}">${T.goThere}</a>`;
+    $("#moved").hidden = false;
+  });
   events.onopen = () => {
     if (lost) toast(T.back);
     lost = false;
@@ -1071,7 +1100,7 @@ function listen() {
 let space = false;
 let drag = null;
 stage.addEventListener("pointerdown", (e) => {
-  if (e.target.closest("button,.bar,.acts,#empty,.broken p,#pop,#panel") && !space && e.button !== 1) return;
+  if (e.target.closest("button,.bar,.acts,#empty,#moved,.broken p,#pop,#panel") && !space && e.button !== 1) return;
   if (e.button !== 0 && e.button !== 1) return;
   e.preventDefault();
   document.activeElement?.blur();
@@ -1080,7 +1109,7 @@ stage.addEventListener("pointerdown", (e) => {
   stage.setPointerCapture(e.pointerId);
 });
 stage.addEventListener("pointermove", (e) => {
-  pointer = e.target.closest(".bar,.acts,#pop,#panel,button") ? null : spot(e);
+  pointer = e.target.closest(".bar,.acts,#moved,#pop,#panel,button") ? null : spot(e);
   if (!drag) hover();
   if (proto) stir(e.clientY - bounds.top);
   if (!drag || !layout.size || proto) return;
@@ -1259,7 +1288,7 @@ const showHint = (e) => {
   const tip = $("#hint");
   tip.hidden = !c;
   if (!c) return;
-  tip.innerHTML = hint(c, T, c.placed && isLoose(c));
+  tip.innerHTML = hint(asSeen(c), T, c.placed && isLoose(c));
   const r = pin.getBoundingClientRect();
   const [x, y] = [r.left - bounds.left, r.top - bounds.top];
   const above = y - tip.offsetHeight - 8;

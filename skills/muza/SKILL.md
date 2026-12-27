@@ -23,7 +23,7 @@ Before you write a file, read [references/format.md](../../references/format.md)
 
 - No `.muza/`: `muza init --lang <en|pt>`, in the language of the user. Then agree on the first tokens before you draw many screens; if the user is away, choose them and say what you chose. It suggests a line for `AGENTS.md`: add it only if the user wants.
 - There is one: `muza status` says what waits for whom. `muza status <board>` brings the comments, the situation of each screen and the decisions on an audit. Look at the approved screens and at `system/` before you draw something new.
-- Show the canvas: `muza open`, **in the background**, because it runs while the canvas is open. Give the user the address. It changes each time, and a second `open` finds the canvas that is already open. Files you change appear by themselves. `--no-browser` only prints the address. Leave the canvas open when you finish, for the user to look, and say that it stops with your session or with the command.
+- Show the canvas: `muza open`, **in the background**, because it runs while the canvas is open. Give the user the address. It changes each time, and a second `open` finds the canvas that is already open. After an update of the plugin, `open` starts a new one and the old one ends by itself: give the user the new address. Files you change appear by themselves. `--no-browser` only prints the address. Leave the canvas open when you finish, for the user to look, and say that it stops with your session or with the command.
 
 ## Drawing a screen
 

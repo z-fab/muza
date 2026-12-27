@@ -410,3 +410,57 @@ test("the page writes nothing in a board of the archive", async (t) => {
   }
   assert.equal((await state()).comments[0].replies.length, 0);
 });
+
+// A copy of the plugin, to change its files while a canvas is open.
+function copyOfMuza(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "muza-copy-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const part of ["app", "scripts/lib", "scripts/muza.mjs", ".claude-plugin"]) fs.cpSync(new URL(`../../${part}`, import.meta.url), path.join(dir, part), { recursive: true });
+  return dir;
+}
+function openWith(t, dir, repo) {
+  const child = spawn(process.execPath, [path.join(dir, "scripts/muza.mjs"), "open", "--no-browser", "--repo", repo]);
+  const ended = new Promise((r) => child.on("exit", (code) => r(code)));
+  t.after(() => child.kill());
+  return new Promise((resolve, reject) => {
+    let out = "";
+    child.stdout.setEncoding("utf8").on("data", (d) => { out += d; if (out.split("\n").length > 2) resolve({ child, ended, out, url: out.split("\n")[0] }); });
+    ended.then(() => reject(new Error(`ended: ${out}`)));
+  });
+}
+test("an update of the plugin does not reach a canvas that is open, and the next open takes its place", async (t) => {
+  const repo = await project(t);
+  const dir = copyOfMuza(t);
+  const old = await openWith(t, dir, repo);
+  const page = (url, file) => ask(url, new URL(file, url).pathname);
+  const before = (await page(old.url, "app.mjs")).body;
+  fs.writeFileSync(path.join(dir, "app/app.mjs"), "throw new Error('another edition');");
+  assert.equal((await page(old.url, "app.mjs")).body, before);
+  let events = "";
+  http.get(`${old.url}events`, (res) => res.setEncoding("utf8").on("data", (d) => (events += d)).on("error", () => {})).on("error", () => {});
+  const next = await openWith(t, dir, repo);
+  assert.notEqual(next.url, old.url);
+  assert.match(next.out, /another version of Muza/);
+  assert.equal(await old.ended, 0);
+  assert.ok(events.includes(`event: moved\ndata: ${next.url}\n\n`));
+  assert.equal(readJson(repo, ".cache/server.json").url, next.url);
+  assert.equal((await page(next.url, "project")).status, 200);
+});
+test("a note of another project, or of nothing, does not end the canvas", async (t) => {
+  const dir = copyOfMuza(t);
+  const [first, second, third, other] = await Promise.all([1, 2, 3, 4].map(async () => {
+    const repo = await project(t);
+    return { repo, ...(await openWith(t, dir, repo)) };
+  }));
+  put(first.repo, ".cache/server.json", { url: other.url });
+  put(second.repo, ".cache/server.json", { url: "http://127.0.0.1:1/abc/" });
+  put(third.repo, ".cache/server.json", { url: "http://example.com/" });
+  await new Promise((r) => { setTimeout(r, 2600); }); // It looks every 2 seconds.
+  for (const { url } of [first, second, third]) assert.equal((await ask(url, new URL(url).pathname)).status, 200, url);
+});
+test("an element that a script makes keeps the comment on the canvas", async (t) => {
+  const { repo, state, post } = await start(t);
+  put(repo, "boards/home/desktop.html", page('<script>document.body.innerHTML = [1, 2].map((n) => `<p data-mk="part.${n}">x</p>`).join("")</script>'));
+  await post("comment", { ...note, anchor: "part.1" });
+  assert.equal((await state()).comments[0].placed, true);
+});

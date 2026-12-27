@@ -492,3 +492,20 @@ test("a board in the archive is only for reading, until it comes back", async (t
   put(repo, "config.json", { format: 1 });
   for (const args of tries) assert.equal((await run(repo, ...args)).code, 0, args.join(" "));
 });
+
+test("a name that a script puts together is only for the canvas to check, in one warning", async (t) => {
+  const repo = await project(t);
+  const made = page('<script>for (const n of [1, 2]) { const e = document.createElement("p"); e.dataset.mk = `part.${n}`; document.body.append(e); }</script>');
+  put(repo, "boards/home/desktop.html", made);
+  assert.deepEqual(codes(await json(repo, "check")), [], "nothing to look at");
+  const note = (anchor) => ({ anchor, title: "t", trigger: "t", effect: "e" });
+  put(repo, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "Desktop", width: 1280, notes: [note("part.2"), note("part.1")] }, { id: "mobile", name: "Mobile", width: 390, notes: [note("gone")] }] });
+  add(repo, { anchor: "part.1" });
+  add(repo, { target: "home/mobile", anchor: "lost" });
+  const { data } = await json(repo, "check");
+  assert.deepEqual(data.warnings.map((w) => w.code).sort(), ["comment_without_place", "made_by_script", "note_without_place"], "the other screen is as before");
+  assert.match(data.warnings.find((w) => w.code === "made_by_script").message, /home\/desktop .*: part\.2, part\.1\.$/);
+  const { out } = await run(repo, "status", "home");
+  assert.match(out, /home\/desktop · part\.1 \(made by a script\)/);
+  assert.match(out, /home\/mobile · lost \(no place\)/);
+});

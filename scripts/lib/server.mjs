@@ -11,6 +11,13 @@ import { BIGGEST } from "./scan.mjs";
 import { specimen } from "./specimen.mjs";
 
 const APP = new URL("../../app/", import.meta.url);
+const PAGE = ["index.html", "app.css", "app.mjs", "geometry.mjs", "views.mjs", "words.mjs"];
+// What Muza is on the disk now. An update of the plugin, or a change in it, is another edition.
+export function edition() {
+  const hash = crypto.createHash("sha256");
+  for (const dir of [APP, new URL("./", import.meta.url)]) for (const name of fs.readdirSync(dir).sort()) hash.update(`${name}\0`).update(fs.readFileSync(new URL(name, dir))).update("\0");
+  return hash.digest("hex").slice(0, 12);
+}
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon",
@@ -111,7 +118,7 @@ export function forPage(project, base) {
     // A component and its alternative share one place in the canvas.
     const i = items.find((x) => x.target === c.target);
     const board = c.board === "system" ? `system/${i?.alternativeOf || c.screen}` : c.board;
-    return { id: c.id, n: c.n, board, frame: c.screen, anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed, waitsFor: c.waitsFor };
+    return { id: c.id, n: c.n, board, frame: c.screen, anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor };
   }) };
 }
 
@@ -120,6 +127,9 @@ export async function serve(root) {
   const filesKey = newKey();
   const files = `/v/${filesKey}/`;
   const listeners = new Set();
+  // The page and this program have to be of the same edition, so an update does not reach a canvas that is open.
+  const own = edition();
+  const app = new Map([...PAGE, "frame.js", "tokens.js"].map((name) => [name, fs.readFileSync(new URL(name, APP))]));
   let origin;
 
   const send = (res, status, body, type = "text/plain; charset=utf-8", headers = {}) => res.writeHead(status, {
@@ -128,15 +138,15 @@ export async function serve(root) {
 
   function screens(res, asked, query) {
     const free = { "access-control-allow-origin": "*" }; // Fonts and modules of a sandboxed page need it; the key is the lock.
-    if ([".frame.js", ".tokens.js"].includes(asked)) return send(res, 200, fs.readFileSync(new URL(asked.slice(1), APP)), TYPES[".js"], free);
-    const own = `${origin}${files}`;
+    if ([".frame.js", ".tokens.js"].includes(asked)) return send(res, 200, app.get(asked.slice(1)), TYPES[".js"], free);
+    const place = `${origin}${files}`;
     // Forms are allowed so that their "submit" event exists; form-action keeps them from going anywhere.
-    const policy = `sandbox allow-scripts allow-forms; default-src 'none'; script-src ${own} 'unsafe-inline'; style-src ${own} 'unsafe-inline'; img-src ${own} data: blob:; font-src ${own} data:; media-src ${own} data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors ${origin}`;
+    const policy = `sandbox allow-scripts allow-forms; default-src 'none'; script-src ${place} 'unsafe-inline'; style-src ${place} 'unsafe-inline'; img-src ${place} data: blob:; font-src ${place} data:; media-src ${place} data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors ${origin}`;
     const asks = new URLSearchParams(query);
     if (asked === "system/.tokens.html") {
       const css = (id) => {
-        const place = ["tokens", "tokens-b"].includes(id) && screenFile(root, `system/${id}.css`);
-        return place ? fs.readFileSync(place, "utf8") : null;
+        const css = ["tokens", "tokens-b"].includes(id) && screenFile(root, `system/${id}.css`);
+        return css ? fs.readFileSync(css, "utf8") : null;
       };
       const id = asks.get("of");
       if (css(id) === null) return send(res, 404, "Not found");
@@ -153,7 +163,7 @@ export async function serve(root) {
   }
 
   function page(res, asked) {
-    if (asked === "project") return send(res, 200, JSON.stringify(forPage(load(root), files)), "application/json; charset=utf-8");
+    if (asked === "project") return send(res, 200, JSON.stringify({ ...forPage(load(root), files), edition: own }), "application/json; charset=utf-8");
     if (asked === "events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
       res.write(": hello\n\n");
@@ -161,8 +171,8 @@ export async function serve(root) {
       return res.on("close", () => listeners.delete(res));
     }
     const name = asked || "index.html";
-    if (!["index.html", "app.css", "app.mjs", "geometry.mjs", "views.mjs", "words.mjs"].includes(name)) return send(res, 404, "Not found");
-    return send(res, 200, fs.readFileSync(new URL(name, APP)), TYPES[path.extname(name)], {
+    if (!PAGE.includes(name)) return send(res, 404, "Not found");
+    return send(res, 200, app.get(name), TYPES[path.extname(name)], {
       "content-security-policy": `default-src 'none'; script-src ${origin}; style-src ${origin}; img-src ${origin} data:; connect-src ${origin}; frame-src ${origin}${files}; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
       "cross-origin-opener-policy": "same-origin", "cross-origin-resource-policy": "same-origin",
     });
@@ -216,13 +226,20 @@ export async function serve(root) {
   });
   watcher.on("error", () => {}); // The page also asks again when it comes back to the front.
 
+  const close = () => {
+    clearTimeout(soon);
+    watcher.close();
+    return new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
+  };
   return {
     url: `${origin}/${pageKey}/`,
     address: server.address().address,
-    close: () => {
-      clearTimeout(soon);
-      watcher.close();
-      return new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
+    close,
+    // Another canvas took the place of this one: the open pages get its address before this one ends.
+    moved: async (url) => {
+      tell(`event: moved\ndata: ${url}\n\n`);
+      await new Promise((resolve) => { setTimeout(resolve, 300); });
+      return close();
     },
   };
 }

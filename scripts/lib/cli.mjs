@@ -31,12 +31,12 @@ function status(root, board) {
     ...(i.kind === "screen" ? {} : { affects: affects(project, i.target) }),
   }));
   const comments = project.comments.filter((c) => c.status === "open" && (board ? c.board === board : !archived.has(c.board)))
-    .map(({ id, target, anchor, at, text: said, steps = [], replies = [], placed, waitsFor }) => ({ id, target, anchor, at, text: said, steps, replies, placed, waitsFor }));
+    .map(({ id, target, anchor, at, text: said, steps = [], replies = [], placed, byScript, waitsFor }) => ({ id, target, anchor, at, text: said, steps, replies, placed, byScript, waitsFor }));
   const { errors, warnings } = check(root, project);
 
   const line = (i) => [`  ${i.target}: ${MARK[i.situation]}`, i.alternativeOf && `alternative of ${i.alternativeOf}`, i.audit && (i.audit.conforms ? "conforms" : `does not conform (${i.audit.differences.length})`),
     i.situation !== "approved" && i.affects?.length && `affects ${i.affects.join(", ")}`].filter(Boolean).join(" · ");
-  const talk = (c) => [`  ${c.id} · ${c.target} · ${c.anchor || "no element"}${c.placed ? "" : " (no place)"} · waits for the ${c.waitsFor}`, ...(c.steps.length ? [`    seen after: ${c.steps.map(step).join(", ")}`] : []), `    user: ${c.text}`, ...c.replies.map((r) => `    ${r.by}: ${r.text}`)].join("\n");
+  const talk = (c) => [`  ${c.id} · ${c.target} · ${c.anchor || "no element"}${c.placed ? "" : c.byScript ? " (made by a script)" : " (no place)"} · waits for the ${c.waitsFor}`, ...(c.steps.length ? [`    seen after: ${c.steps.map(step).join(", ")}`] : []), `    user: ${c.text}`, ...c.replies.map((r) => `    ${r.by}: ${r.text}`)].join("\n");
   const step = (s) => `${s.kind === "fill" ? "filled" : "clicked"} ${s.label ? JSON.stringify(s.label) : "an element"}${s.name ? ` (${s.name})` : ""}${s.times > 1 ? `, ${s.times} times` : ""}`;
   const waiting = items.filter((i) => i.situation !== "approved" || i.audit?.conforms === false);
   const out = [];
@@ -61,7 +61,7 @@ const RUN = {
   },
   open: async (root, _, v) => {
     const r = await open(root, { browser: !v["no-browser"] });
-    return { data: r, text: `${r.url}\n${r.reused ? "The canvas was already open." : "The canvas is open while this command runs. The address changes each time."}` };
+    return { data: r, text: `${r.url}\n${r.reused ? "The canvas was already open." : "The canvas is open while this command runs. The address changes each time."}${r.replaced ? " The one that was open is of another version of Muza: use this address." : ""}` };
   },
   status: (root, [board]) => status(root, board),
   comment: (root, [id], v) => {
