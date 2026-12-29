@@ -1,6 +1,6 @@
 # muza plugin changelog
 
-## Unreleased
+## 0.9.3 - 2026-12-29
 
 - The areas of a proposal never cover each other. With the zoom far away their head gives up the buttons and the names of the screens, and then the name, until only the letter is left. What has a problem still says so.
 - A screen that loads is a sheet with a soft shine, and then comes in smoothly. When its file changes, the version before stays until the new one is ready.
