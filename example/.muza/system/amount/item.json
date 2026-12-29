@@ -1,0 +1,11 @@
+{
+  "name": "Amount",
+  "notes": [
+    {
+      "anchor": "amount",
+      "title": "Format",
+      "trigger": "Leaving the field",
+      "effect": "The number gets its commas and two decimals"
+    }
+  ]
+}

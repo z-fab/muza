@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## 0.9.1 - 2026-12-28
+
+- A new icon, simple enough to read at 16 px: a comment pin with one curious eye.
+- A new example: Halden, an account for small companies, with a balance, payments and a form to send money. It takes the place of the ferry company.
+
 ## 0.9.0 - 2026-12-27
 
 - Muza can start from an app that exists. `muza init` says when the project already has an interface and where it is, and leaves the tokens empty for the values of the app, instead of invented ones.

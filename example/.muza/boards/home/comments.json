@@ -8,28 +8,28 @@
         0.62,
         0.3
       ],
-      "text": "I like the time up here. What does it say after the last boat?",
+      "text": "I like the bills up here. What does it say when there are none?",
       "status": "open",
-      "created": "2026-12-26T00:24:33.593Z",
+      "created": "2026-12-28T13:00:00.000Z",
       "replies": [
         {
           "by": "agent",
-          "at": "2026-12-26T00:24:33.604Z",
-          "text": "It says \"First boat tomorrow at 09:20\". I can draw that state too, if you want to see it."
+          "at": "2026-12-28T13:05:00.000Z",
+          "text": "It says “No bills until 31 January”. I can draw that state too, if you want to see it."
         }
       ]
     },
     {
       "id": "96fc8f",
       "screen": "desktop-b",
-      "anchor": "sailing.late",
+      "anchor": "payment.returned",
       "at": [
         0.9,
         0.5
       ],
-      "text": "A late boat has to stand out more than this.",
+      "text": "A returned payment has to stand out more than this.",
       "status": "open",
-      "created": "2026-12-26T00:24:33.614Z",
+      "created": "2026-12-28T13:00:00.000Z",
       "replies": []
     }
   ]

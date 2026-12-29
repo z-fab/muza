@@ -1,8 +1,25 @@
 {
   "name": "Button",
-  "implemented": { "path": "src/ui/button.css", "class": "tw-button" },
+  "implemented": {
+    "path": "src/ui/button.css",
+    "class": "hd-button"
+  },
   "notes": [
-    { "anchor": "button.main", "title": "Hover", "trigger": "Pointer over", "effect": "Rises 2px and gains a shadow", "duration": "140ms (--time-fast)", "curve": "--ease-out" },
-    { "anchor": "button.busy", "title": "Busy", "trigger": "The booking was sent", "effect": "A ring turns before the text and the button stops answering", "duration": "700ms for each turn", "curve": "linear" }
+    {
+      "anchor": "button.main",
+      "title": "Hover",
+      "trigger": "Pointer over",
+      "effect": "The green gets darker",
+      "duration": "140ms (--time-fast)",
+      "curve": "--ease-out"
+    },
+    {
+      "anchor": "button.busy",
+      "title": "Busy",
+      "trigger": "The payment was sent",
+      "effect": "A ring turns before the text and the button stops answering",
+      "duration": "700ms for each turn",
+      "curve": "linear"
+    }
   ]
 }

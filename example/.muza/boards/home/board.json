@@ -1,14 +1,54 @@
 {
   "name": "Home",
   "screens": [
-    { "id": "desktop", "name": "Desktop", "width": 1440, "notes": [
-      { "anchor": "hero.ferry", "title": "Ferry", "trigger": "Always", "effect": "Rises and leans a little, as if on the water", "duration": "5s, back and forth", "curve": "ease-in-out" },
-      { "anchor": "today.list", "title": "Departures", "trigger": "The page opens", "effect": "Each row comes 24px from the right, 80ms after the one before", "duration": "700ms (--time-slow)", "curve": "--ease-out" }
-    ] },
-    { "id": "mobile", "name": "Mobile", "width": 390, "notes": [
-      { "anchor": "top.menu", "title": "Menu", "trigger": "Tap on the menu button", "effect": "The links come down 10px, and the page moves below them", "duration": "260ms (--time-base)", "curve": "--ease-out" }
-    ] },
-    { "id": "mobile-menu", "name": "Mobile, open menu", "width": 390 },
-    { "id": "desktop-b", "name": "Desktop, timetable first", "width": 1440, "alternativeOf": "desktop" }
+    {
+      "id": "desktop",
+      "name": "Desktop",
+      "width": 1440,
+      "notes": [
+        {
+          "anchor": "chart",
+          "title": "Balance",
+          "trigger": "The page opens",
+          "effect": "The line is drawn from the first day to today",
+          "duration": "900ms (--time-slow)",
+          "curve": "--ease-out"
+        },
+        {
+          "anchor": "payments.list",
+          "title": "Payments",
+          "trigger": "The page opens",
+          "effect": "Each row comes up 10px, 60ms after the one before",
+          "duration": "420ms",
+          "curve": "--ease-out"
+        }
+      ]
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile",
+      "width": 390,
+      "notes": [
+        {
+          "anchor": "top.menu",
+          "title": "Menu",
+          "trigger": "Tap on the menu button",
+          "effect": "The links come down 10px, and the page moves below them",
+          "duration": "240ms (--time-base)",
+          "curve": "--ease-out"
+        }
+      ]
+    },
+    {
+      "id": "mobile-menu",
+      "name": "Mobile, open menu",
+      "width": 390
+    },
+    {
+      "id": "desktop-b",
+      "name": "Desktop, bills first",
+      "width": 1440,
+      "alternativeOf": "desktop"
+    }
   ]
 }

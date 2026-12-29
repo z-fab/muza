@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/mark-dark.svg">
-    <img src="assets/mark-light.svg" alt="Muza: a star projector, two spheres full of holes" width="140">
+    <img src="assets/mark-light.svg" alt="Muza: a comment pin with one curious eye" width="140">
   </picture>
 </p>
 
@@ -77,7 +77,7 @@ When you want to know if the app still looks like the design, ask for an audit. 
 
 ## Try the example
 
-[`example/`](example) has the design of a made-up ferry company:
+[`example/`](example) has the design of Halden, a made-up account for small companies:
 
 ```bash
 node scripts/muza.mjs open --repo example

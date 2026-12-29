@@ -1,0 +1,39 @@
+{
+  "name": "Send money",
+  "screens": [
+    {
+      "id": "desktop",
+      "name": "Desktop",
+      "width": 1280,
+      "notes": [
+        {
+          "anchor": "field.account",
+          "title": "Error",
+          "trigger": "Leaving the field or sending with a wrong value",
+          "effect": "The border turns red and the message comes down",
+          "duration": "240ms (--time-base)",
+          "curve": "--ease-out"
+        },
+        {
+          "anchor": "send",
+          "title": "Sending",
+          "trigger": "Click on Send with everything right",
+          "effect": "The button shows the turning ring, then the receipt takes the place of the form",
+          "duration": "420ms",
+          "curve": "--ease-out"
+        }
+      ]
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile",
+      "width": 390
+    },
+    {
+      "id": "done",
+      "name": "Mobile, sent",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

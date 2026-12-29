@@ -22,7 +22,7 @@ test("the example passes check, with something in each situation", async (t) => 
   assert.equal(of("home/desktop").situation, "approved");
   assert.equal(of("home/desktop").audit.conforms, false);
   assert.equal(of("home/desktop-b").alternativeOf, "desktop");
-  assert.equal(of("system/seats").situation, "draft");
+  assert.equal(of("system/amount").situation, "draft");
   assert.deepEqual([...new Set(status.comments.map((c) => c.waitsFor))].sort(), ["agent", "user"]);
 });
 test("every screen of the example is served with what it uses", async (t) => {

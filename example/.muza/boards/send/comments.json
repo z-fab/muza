@@ -8,27 +8,27 @@
         0.7,
         0.8
       ],
-      "text": "Show the total here too, not only on the button.",
+      "text": "Show what is left after the bills too.",
       "status": "open",
-      "created": "2026-12-26T00:24:33.625Z",
+      "created": "2026-12-28T13:00:00.000Z",
       "replies": []
     },
     {
       "id": "d2b55e",
       "screen": "mobile",
-      "anchor": "field.email",
+      "anchor": "field.message",
       "at": [
         0.5,
         0.2
       ],
-      "text": "Say why we ask for the email.",
+      "text": "Say who reads this message.",
       "status": "resolved",
-      "created": "2026-12-26T00:24:33.635Z",
+      "created": "2026-12-28T13:00:00.000Z",
       "replies": [
         {
           "by": "agent",
-          "at": "2026-12-26T00:24:33.645Z",
-          "text": "The label now says it is for the ticket."
+          "at": "2026-12-28T13:05:00.000Z",
+          "text": "The label now says it is for who receives."
         }
       ]
     }

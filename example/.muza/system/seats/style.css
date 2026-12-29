@@ -1,4 +1,0 @@
-.seats { display: inline-flex; align-items: center; border: 2px solid var(--color-border); border-radius: var(--radius-m); background: var(--color-surface); }
-.seats button { width: 52px; height: 52px; border: 0; background: none; color: var(--color-sea); font: 700 26px/1 var(--font-body); cursor: pointer; border-radius: var(--radius-m); transition: background var(--time-fast) var(--ease-out); }
-.seats button:hover { background: var(--color-bg); }
-.seats output { min-width: 56px; text-align: center; font: 700 var(--text-l)/1 var(--font-title); font-variant-numeric: tabular-nums; }

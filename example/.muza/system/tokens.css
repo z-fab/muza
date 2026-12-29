@@ -1,26 +1,24 @@
-/* Tidewater Ferries, a made-up company. */
+/* Halden, a made-up account for small companies. */
 :root {
   /* Color */
-  --color-bg: #edf3f4;
+  --color-bg: #f5f6f5;
   --color-surface: #ffffff;
-  --color-text: #0f262e;
-  --color-text-soft: #48626b;
-  --color-border: #c3d2d6;
-  --color-sea: #0d5c6e;
-  --color-sea-deep: #08404e;
-  --color-accent: #ffd23f;
-  --color-on-accent: #0f262e;
+  --color-text: #101513;
+  --color-text-soft: #5b655f;
+  --color-border: #dee3e0;
+  --color-accent: #0c5a44;
+  --color-accent-deep: #084232;
+  --color-accent-soft: #e2eee9;
+  --color-on-accent: #ffffff;
   --color-danger: #b3261e;
-  --color-success: #1c7a4a;
 
   /* Typography */
-  --font-body: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-  --font-title: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", var(--font-body);
+  --font-body: system-ui, "Segoe UI", Roboto, sans-serif;
   --text-s: 14px;
-  --text-m: 17px;
-  --text-l: 24px;
-  --text-xl: 44px;
-  --text-hero: 92px;
+  --text-m: 16px;
+  --text-l: 20px;
+  --text-xl: 40px;
+  --text-hero: 88px;
 
   /* Space */
   --space-1: 4px;
@@ -28,16 +26,16 @@
   --space-3: 16px;
   --space-4: 24px;
   --space-5: 40px;
-  --space-6: 72px;
+  --space-6: 64px;
 
   /* Shape */
-  --radius-s: 4px;
-  --radius-m: 10px;
-  --shadow-m: 0 10px 30px rgb(8 64 78 / 0.14);
+  --radius-m: 12px;
+  --radius-l: 20px;
+  --shadow-m: 0 1px 2px rgb(16 21 19 / 0.06), 0 12px 32px rgb(16 21 19 / 0.08);
 
   /* Motion */
   --time-fast: 140ms;
-  --time-base: 260ms;
-  --time-slow: 700ms;
+  --time-base: 240ms;
+  --time-slow: 900ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
