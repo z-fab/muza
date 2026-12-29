@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { memo } from "./memo.mjs";
 import { MuzaError, inside, readJson } from "./store.mjs";
 import { placeOf, readProposals } from "./proposals.mjs";
 import { BIGGEST, changedTokens, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
@@ -234,10 +235,14 @@ export function load(root) {
 // components are. They are part of what was approved.
 const isOwn = (i, f) => path.dirname(f) === i.dir || f.startsWith(i.dir + path.sep);
 const textOf = (f) => fs.readFileSync(f).toString("latin1").replace(/\r\n/g, "\n");
+const textHash = memo((f) => crypto.createHash("sha256").update(textOf(f)).digest("hex").slice(0, 16));
+// For what the page compares with what it already has. Nothing of it is written in a file.
+const contentHash = memo((f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"));
+export const contentOf = (f) => contentHash(f, [f], f);
 function usesOf(i, items) {
   const apart = (f) => items.some((o) => (o.kind === "tokens" ? f === o.file : o.kind === "component" && isOwn(o, f)));
   const files = i.kind === "tokens" ? [] : i.scan.files.filter((f) => !isOwn(i, f) && !apart(f));
-  return Object.fromEntries(files.sort().map((f) => [path.relative(i.root, f).split(path.sep).join("/"), crypto.createHash("sha256").update(textOf(f)).digest("hex").slice(0, 16)]));
+  return Object.fromEntries(files.sort().map((f) => [path.relative(i.root, f).split(path.sep).join("/"), textHash(f, [f], f)]));
 }
 // A folder with another name and the same drawing is still what the user approved. In doubt it is a draft.
 function followRenamed({ root, items, approvals }) {
@@ -257,24 +262,29 @@ function followRenamed({ root, items, approvals }) {
 // What the approval covers: the files of the item in its own folder and how it is shown, and the shared ones
 // above. The Design System a screen uses is approved apart. Where a component was implemented is only information.
 function fingerprint(i) {
-  const hash = crypto.createHash("sha256");
   const files = i.kind === "component" ? fs.readdirSync(i.dir, { recursive: true }).map((f) => path.join(i.dir, f)).filter((f) => !path.relative(i.dir, f).split(path.sep).some((n) => n.startsWith(".")) && inside(i.root, f) && path.basename(f) !== "item.json" && fs.statSync(f, { throwIfNoEntry: false })?.isFile() && fs.statSync(f).size <= BIGGEST)
     : i.scan.files.filter((f) => i.kind === "tokens" ? f === i.file : isOwn(i, f));
-  for (const f of files.sort()) {
+  const { id, name, file, alternativeOf, implemented, ...shown } = i.entry || i.meta || {};
+  const entry = JSON.stringify(Object.entries(shown).sort(([a], [b]) => (a < b ? -1 : 1)));
+  files.sort();
+  return hashOf(JSON.stringify([i.file, i.dir, entry, files]), files, i, files, entry);
+}
+const hashOf = memo((i, files, entry) => {
+  const hash = crypto.createHash("sha256");
+  for (const f of files) {
     const text = textOf(f);
     // The main file has the same name before and after an alternative takes its place.
     hash.update(`${f === i.file ? "main" : path.relative(i.dir, f).split(path.sep).join("/")}\0${text.length}\0${text}\0`);
   }
-  const { id, name, file, alternativeOf, implemented, ...shown } = i.entry || i.meta || {};
-  hash.update(JSON.stringify(Object.entries(shown).sort(([a], [b]) => (a < b ? -1 : 1))));
+  hash.update(entry);
   return hash.digest("hex").slice(0, 16);
-}
+});
 
 // What someone sees when they look at an item, the Design System it uses and what it replaces included.
 // The page sends it back to approve.
 export function seen(i) {
   const hash = crypto.createHash("sha256").update(i.hash);
-  for (const f of i.scan.files) hash.update(`${f}\0`).update(fs.readFileSync(f)).update("\0");
+  for (const f of i.scan.files) hash.update(`${f}\0${contentOf(f)}\0`);
   if (i.official) hash.update(`${i.official.target}\0${i.official.hash}`);
   return hash.digest("hex").slice(0, 16);
 }

@@ -16,15 +16,17 @@ export function place(frames, groups = null) {
   const ids = new Set(frames.map((f) => f.id));
   const pieces = groups ? groups.map((g) => g.map((id) => frames.find((f) => f.id === id)).filter(Boolean)) : frames.filter((f) => !ids.has(f.alternativeOf)).map((f) => [f, ...frames.filter((o) => o.alternativeOf === f.id)]);
   const total = frames.reduce((sum, f) => sum + f.width + GAP, 0);
+  const beside = GAP * (groups ? 3 : 2); // Between an area and what is next to it, and between two lines with areas.
+  const below = LINE * 1.7;
   const most = Math.max(5600, Math.sqrt(total * 4300));
   // Puts things in lines from a corner, and says how much room they took.
   const lines = (list, left, top, put) => {
     const wide = (o) => Boolean(o?.list) && (groups !== null || o.list.length > 1); // An area needs room around it.
     let [x, y, tall, width, last] = [0, 0, 0, 0, null];
     for (const o of list) {
-      if (last) x += wide(o) || wide(last) ? GAP * (groups ? 3 : 2) : GAP;
+      if (last) x += wide(o) || wide(last) ? beside : GAP;
       if (x && x + o.width > most) {
-        y += tall + (list.some(wide) ? LINE * 1.7 : LINE);
+        y += tall + (list.some(wide) ? below : LINE);
         x = tall = 0;
       }
       put(o, left + x, top + y);
@@ -40,12 +42,19 @@ export function place(frames, groups = null) {
     lines(u.list, x, y, (f, left, top) => { boxes[f.id] = { x: left, y: top, width: f.width, height: f.height }; });
     if (groups || u.list.length > 1) areas.push({ ...(groups ? { group: u.group } : { id: u.list[0].id, others: u.list.length - 1 }), x, y, width: u.width, height: u.height });
   });
-  return { boxes, areas, size: frames.length ? size : null };
+  return { boxes, areas, room: { across: beside, down: below }, size: frames.length ? size : null };
 }
 // The edge of an area in the window: the same distance on the four sides, less when everything is small.
-export function areaAt(o, cam) {
-  const side = clamp(GAP * cam.z, 8, 24);
-  return { x: cam.x + o.x * cam.z - side, y: cam.y + o.y * cam.z - HEAD - side, width: o.width * cam.z + 2 * side, height: o.height * cam.z + HEAD + 2 * side, side };
+// The screens stay where they are and the space between two areas shrinks with the zoom, so the edge and the head
+// only take what there is of it ("room", in the world). "level" is what still fits in the head.
+const NAME = 18; // Pixels of the letter and the name alone.
+const APART = 3;
+export function areaAt(o, cam, room = { across: Infinity, down: Infinity }) {
+  const side = Math.max(0, Math.min(clamp(GAP * cam.z, 8, 24), (room.across * cam.z - APART) / 2));
+  const free = Math.max(0, Math.min(HEAD, room.down * cam.z - 2 * side - APART));
+  const level = free === HEAD ? "full" : free >= NAME ? "name" : "letter";
+  const head = level === "name" ? Math.min(free, NAME + 6) : level === "letter" ? 0 : HEAD;
+  return { x: cam.x + o.x * cam.z - side, y: cam.y + o.y * cam.z - head - side, width: o.width * cam.z + 2 * side, height: o.height * cam.z + head + 2 * side, side, head, level };
 }
 // How far a screen can go to its right, in the world, before the next one of its line.
 export function roomOf(boxes, id) {

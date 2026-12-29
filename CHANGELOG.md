@@ -1,5 +1,13 @@
 # muza plugin changelog
 
+## Unreleased
+
+- The areas of a proposal never cover each other. With the zoom far away their head gives up the buttons and the names of the screens, and then the name, until only the letter is left. What has a problem still says so.
+- A screen that loads is a sheet with a soft shine, and then comes in smoothly. When its file changes, the version before stays until the new one is ready.
+- Comments, answers, approvals and decisions show at once. If one is not written, the canvas goes back, says why and keeps what was typed. Several clicks in a row are all written.
+- The buttons that choose, replace and reopen show that they are working.
+- The canvas only reads again the files that changed.
+
 ## 0.9.2 - 2026-12-29
 
 - A new README: Muza in use, the installation and three requests to start with come first.

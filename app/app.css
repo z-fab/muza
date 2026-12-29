@@ -1,8 +1,8 @@
 :root{--bg:#fff;--bg2:#f4f4f6;--bg3:#e9e9ed;--canvas:#e6e6ea;--ink:#1a1a1e;--ink2:#5c5c66;--ink3:#6f6f7a;--line:#e2e2e7;--line2:#cdcdd4;
- --pin:#d42a6b;--warn:#a34800;--warn-bg:#fbeedd;--ok:#1f7a49;--focus:#2b6be6;--area:#6f55c4;--screens:#0b7285;--system:#8f6a00;--dots:#c9c9d0;--shadow:0 1px 2px rgba(0,0,0,.06),0 8px 28px rgba(0,0,0,.14);
+ --pin:#d42a6b;--warn:#a34800;--warn-bg:#fbeedd;--ok:#1f7a49;--focus:#2b6be6;--area:#6f55c4;--screens:#0b7285;--system:#8f6a00;--dots:#c9c9d0;--sheet:#eeeef1;--shine:rgba(255,255,255,.95);--shadow:0 1px 2px rgba(0,0,0,.06),0 8px 28px rgba(0,0,0,.14);
  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:light}
 :root[data-theme=dark]{--bg:#1d1d20;--bg2:#27272b;--bg3:#323237;--canvas:#101012;--ink:#ececf0;--ink2:#a5a5b0;--ink3:#8d8d98;--line:#2e2e33;--line2:#414149;
- --pin:#f0558f;--warn:#f0a257;--warn-bg:#3a2a17;--ok:#52c088;--focus:#78a6ff;--area:#ab98f2;--screens:#5cc4d6;--system:#e9c65f;--dots:#2c2c31;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 32px rgba(0,0,0,.55);color-scheme:dark}
+ --pin:#f0558f;--warn:#f0a257;--warn-bg:#3a2a17;--ok:#52c088;--focus:#78a6ff;--area:#ab98f2;--screens:#5cc4d6;--system:#e9c65f;--dots:#2c2c31;--sheet:#232327;--shine:rgba(255,255,255,.09);--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 32px rgba(0,0,0,.55);color-scheme:dark}
 
 /* Text has four sizes: 11, 12, 13 and 15. Corners have three: 4, 6 and 10. A control is 28 tall.
    Each part below is a component of plugins/muza/.muza/system, in the same order. */
@@ -31,10 +31,18 @@ body.no-side .side{display:none}
 .stage.drag,.stage.drag *{cursor:grabbing!important}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
 .frame{position:absolute;left:0;top:0;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 10px rgba(0,0,0,.06);overflow:hidden;color-scheme:light}
-.frame iframe{display:block;width:100%;height:100%;border:0;pointer-events:none;color-scheme:light}
+.frame iframe{position:absolute;inset:0;display:block;background:#fff;transition:opacity .2s ease-out;width:100%;height:100%;border:0;pointer-events:none;color-scheme:light}
 /* Safari gives the wheel to the screen under the pointer, even with no pointer events: this stays over it. */
 .stage:not(.m-use) .frame::after{content:"";position:absolute;inset:0}
-.frame.off{background:#f7f7f8}
+/* Until its page is ready a screen is a sheet with a soft shine, and the page comes in over it. */
+.frame iframe.coming{opacity:0}
+.proto .frame iframe{transition:none}
+.frame:is(.off,.loading){background:var(--sheet)}
+.frame.loading::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,var(--shine) 50%,transparent 70%);animation:shine 1.6s ease-in-out infinite}
+@keyframes shine{from{transform:translateX(-80%)}to{transform:translateX(80%)}}
+#starting{position:absolute;left:calc(50% - 10px);top:calc(50% - 10px);width:20px;height:20px;border:2px solid var(--line2);border-top-color:var(--ink2);border-radius:50%;animation:turn .8s linear infinite,late .2s .15s both}
+@keyframes turn{to{transform:rotate(1turn)}}
+@keyframes late{from{opacity:0}}
 #areas{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #over>*{position:absolute;left:0;top:0;pointer-events:auto}
@@ -59,6 +67,12 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 .icon:hover,.text:hover,.btn:hover{background:var(--bg2);color:var(--ink)}
 .btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
 .btn.main:hover{background:var(--ink);color:var(--bg);opacity:.88}
+/* A button that waits for the server keeps its size. */
+[aria-disabled=true]{opacity:.45;cursor:default}
+[aria-busy=true],.btn.main[aria-busy=true]{position:relative;color:transparent;cursor:progress;opacity:1}
+[aria-busy=true]::after{content:"";position:absolute;left:calc(50% - 7px);top:calc(50% - 7px);width:14px;height:14px;border:2px solid var(--ink2);border-top-color:transparent;border-radius:50%;animation:turn .8s linear infinite}
+.main[aria-busy=true]::after{border-color:var(--bg);border-top-color:transparent}
+@media(prefers-reduced-motion:reduce){[aria-busy=true]::after,#starting{animation:none}.frame.loading::before{display:none}.frame iframe{transition:none}}
 .link{text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;color:var(--ink);text-align:left}
 .link:hover{text-decoration-color:currentColor}
 .seg{display:flex;background:var(--bg2);border-radius:6px;padding:2px;gap:2px}
@@ -138,9 +152,12 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 #marks .outline{border:2px solid var(--focus);pointer-events:none}
 .area{position:absolute;left:0;top:0;border:1.5px dashed color-mix(in srgb,var(--area) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--area) 5%,transparent)}
 .area>b{display:block;margin-top:-2px;font-size:12px;line-height:18px;font-weight:500;color:var(--area);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* No room for the names between two areas: only what asks for attention stays, over the screen. */
+.label.bare{gap:0}
+.label.bare :is([data-select]>:not(.dot),.tag),.label.bare.calm [data-select]{display:none}
 .label .tag{color:var(--ink2)}
 .label.tiny .tag{display:none}
-#marks .broken{display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;text-align:center;color:#1a1a1e;overflow:hidden;pointer-events:none}
+#marks .broken{display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;text-align:center;color:var(--ink);overflow:hidden;pointer-events:none}
 .broken b{font-weight:600}
 
 /* == proposal */
@@ -151,6 +168,11 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 .area header b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .area header .btn{pointer-events:auto}
 .letter{flex:none;min-width:20px;height:20px;margin-right:4px;padding:0 4px;border-radius:4px;background:var(--area);color:var(--bg);font-size:12px;font-weight:600;font-style:normal;display:grid;place-items:center}
+.area[data-level=name] header{height:18px;font-size:12px}
+.area[data-level=name] .letter{min-width:16px;height:16px;font-size:11px}
+.area[data-level=name] :is(.btn,.won),.area[data-level=letter] header,.area[data-level=letter]>b{display:none}
+.letter.far{min-width:0;margin:0;padding:0;line-height:1;pointer-events:none}
+.letter.far.ours{background:var(--ok)}
 .btn.quiet{border-color:transparent;background:none;padding:0 8px}
 .btn.quiet:hover{background:var(--bg)}
 .won{display:inline-flex;align-items:center;gap:4px;color:var(--ok);font-weight:600;font-size:12px}

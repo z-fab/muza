@@ -1,0 +1,56 @@
+// What the user did and the files do not have yet. The page shows it at once, over the last data of the server;
+// when something is not written, taking it out of the list brings the page back. No page here, so that it can be tested alone.
+const sameDifference = (a, b) => Boolean(a.title) && a.title === b.title && a.expected === b.expected; // As in scripts/lib/project.mjs.
+const framesOf = (data, target) => data.boards.flatMap((b) => b.frames.filter((f) => f.target === target).map((f) => ({ b, f })));
+
+const SHOWS = {
+  comment(data, { id, board, frame, body, at }) {
+    const b = data.boards.find((x) => x.id === board);
+    const n = data.comments.filter((c) => c.board === board).length + 1;
+    data.comments.push({ id, n, by: "user", target: body.target, board, frame, boardName: b?.name || board, frameName: b?.frames.find((f) => f.id === frame)?.name || frame, anchor: body.anchor, at: body.at, text: body.text, steps: body.steps, status: "open", created: at, replies: [], placed: true, waitsFor: "agent", saving: true });
+  },
+  change(data, { on, body, at }) {
+    const c = data.comments.find((x) => x.id === on);
+    if (!c) return;
+    if (body.reply !== undefined) {
+      c.replies.push({ by: "user", at, text: body.reply, saving: true });
+      c.waitsFor = "agent";
+    }
+    if (body.resolve || body.reopen) c.status = body.resolve ? "resolved" : "open";
+  },
+  approve(data, { body }) {
+    for (const { f } of framesOf(data, body.target)) f.situation = "approved";
+  },
+  // A difference that is in several screens of the board is decided once.
+  decide(data, { body }) {
+    for (const { b, f } of framesOf(data, body.target)) {
+      const chosen = f.audit?.at === body.at && f.audit.differences[body.index];
+      if (!chosen) continue;
+      for (const o of b.frames) for (const d of o.audit?.differences || []) if (d === chosen || (o !== f && sameDifference(d, chosen))) d.decision = body.decision || undefined;
+    }
+  },
+};
+export const quick = (action) => Object.hasOwn(SHOWS, action);
+
+export function withPending(truth, pending) {
+  const data = structuredClone(truth);
+  for (const p of pending) SHOWS[p.action](data, p);
+  return data;
+}
+// A new comment has a name of the page until it is written: whoever answers it before that follows it to the new one.
+export const renamed = (pending, from, to) => pending.map((p) => ({ ...p, ...(p.id === from ? { id: to } : {}), ...(p.on === from ? { on: to } : {}) }));
+// What leaves when one is not written: also what depends on a comment that will not exist. "text" is what the user typed in them.
+export function without(pending, lost) {
+  const gone = pending.filter((p) => p.key === lost.key || (lost.action === "comment" && p.on === lost.id));
+  const text = gone.map((p) => (p.action === "comment" ? p.body.text : p.body.reply)).filter(Boolean).join("\n\n");
+  return { pending: pending.filter((p) => !gone.includes(p)), text };
+}
+// One request at a time: an answer with the data is never older than something that was already written.
+export function line() {
+  let last = Promise.resolve();
+  return (work) => {
+    const turn = last.then(work);
+    last = turn.catch(() => {});
+    return turn;
+  };
+}

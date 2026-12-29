@@ -6,13 +6,13 @@ import http from "node:http";
 import path from "node:path";
 import { MuzaError } from "./store.mjs";
 import { letter } from "./proposals.mjs";
-import { affects, load, notesOf, seen, uses } from "./project.mjs";
+import { affects, contentOf, load, notesOf, seen, uses } from "./project.mjs";
 import { addComment, approve, changeComment, choose, decide, reopen } from "./actions.mjs";
 import { BIGGEST } from "./scan.mjs";
 import { specimen } from "./specimen.mjs";
 
 const APP = new URL("../../app/", import.meta.url);
-const PAGE = ["index.html", "app.css", "app.mjs", "geometry.mjs", "views.mjs", "words.mjs"];
+const PAGE = ["index.html", "app.css", "app.mjs", "geometry.mjs", "pending.mjs", "views.mjs", "words.mjs"];
 // What Muza is on the disk now. An update of the plugin, or a change in it, is another edition.
 export function edition() {
   const hash = crypto.createHash("sha256");
@@ -86,7 +86,7 @@ function screenFile(root, asked) {
 export const firstHeight = (width) => (width < 600 ? 844 : width < 1000 ? 1024 : 800);
 function version(files) {
   const hash = crypto.createHash("sha256");
-  for (const f of files) hash.update(`${f}\0`).update(fs.readFileSync(f)).update("\0");
+  for (const f of files) hash.update(`${f}\0${contentOf(f)}\0`);
   return hash.digest("hex").slice(0, 12);
 }
 // What the page needs to draw: boards and components in the same shape.

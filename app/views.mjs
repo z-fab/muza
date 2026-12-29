@@ -46,10 +46,10 @@ const steps = (list, T) => {
 // A conversation of the archive is only for reading, and so is an audit.
 export function thread(c, T, hidden = false, readOnly = false) {
   const done = c.status === "resolved";
-  const said = [{ by: c.by || "user", at: c.created, text: c.text }, ...c.replies];
+  const said = [{ by: c.by || "user", at: c.created, text: c.text, saving: c.saving }, ...c.replies];
   const place = done || c.steps?.length ? "" : !c.placed ? T.lostPlace : hidden ? T.hiddenNow : "";
   return `<header><span class="where" title="${esc(c.anchor || T.whole)}">${esc(c.frameName)}</span>${readOnly ? "" : `<button class="btn" data-resolve>${done ? T.reopen : icon("ok") + T.resolve}</button>`}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
-  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div><b>${m.by === "agent" ? T.agent : T.you}</b><time>${moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${readOnly ? "" : `
+  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div><b>${m.by === "agent" ? T.agent : T.you}</b><time>${m.saving ? T.saving : moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${readOnly ? "" : `
   <footer><textarea placeholder="${T.reply}" aria-label="${T.reply}"></textarea>${send(T, T.reply)}</footer>`}`;
 }
 export function hint(c, T, hidden = false) {

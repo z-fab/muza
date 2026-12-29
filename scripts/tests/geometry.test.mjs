@@ -221,3 +221,28 @@ test("each option of a proposal has its area, also with one screen", () => {
   assert.deepEqual(areas.map((a) => [a.group, a.width]), [[0, 390 * 2 + GAP], [1, 390]]);
   assert.equal(boxes.c.x - boxes.b.x - 390, GAP * 3);
 });
+
+test("the areas of a board never cover each other, at any zoom", () => {
+  const options = Array.from({ length: 7 }, (_, n) => [`d${n}`, `m${n}`]);
+  const small = Array.from({ length: 30 }, (_, n) => [`s${n}`]);
+  const boards = [
+    place(options.flatMap(([d, m], n) => [frame(d, 1440, 900 + n * 500), frame(m, 390, 844 + n * 700)]), options),
+    place(small.map(([id]) => frame(id, 390, 200)), small),
+    place(Array.from({ length: 8 }, (_, n) => [frame(`a${n}`, 1440, 900), frame(`b${n}`, 1440, 1200, `a${n}`)]).flat()),
+  ];
+  for (const { areas, room } of boards) {
+    assert.ok(areas.length > 1);
+    for (let z = 0.02; z <= 4; z *= 1.07) {
+      const shown = areas.map((a) => areaAt(a, { x: 13, y: -40, z }, room));
+      shown.forEach((a, n) => shown.slice(n + 1).forEach((b) => assert.ok(!overlap(a, b), `zoom ${z}`)));
+    }
+  }
+});
+
+test("the head of an area gives up the buttons first, and then the name", () => {
+  const { room } = place([frame("a", 1440, 900), frame("b", 1440, 900)], [["a"], ["b"]]);
+  const at = (z) => areaAt({ x: 0, y: 0, width: 1440, height: 900 }, { x: 0, y: 0, z }, room);
+  assert.deepEqual([1, 0.2, 0.12, 0.08, 0.04, 0.02].map((z) => at(z).level), ["full", "full", "name", "name", "letter", "letter"]);
+  assert.equal(at(0.2).head, HEAD);
+  assert.ok(at(0.08).head >= 18 && at(0.08).head < HEAD);
+});

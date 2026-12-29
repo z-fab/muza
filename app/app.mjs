@@ -1,4 +1,5 @@
 import { GAP, actionsAt, apart, areaAt, beside, center, destination, elementAt, fit, isMissing, near, over, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "./geometry.mjs";
+import { line, quick, renamed, withPending, without } from "./pending.mjs";
 import { audit, compose, count, day, dot, esc, filtered, hint, icon, list, mark, notes, screens, thread } from "./views.mjs";
 import { WORDS } from "./words.mjs";
 
@@ -32,7 +33,10 @@ const protoBar = $("#proto");
 const menu = $("#menu");
 const COMMAND = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 let T = WORDS.en;
-let data = null;
+let data = null; // What the page shows: the last data of the server ("truth") with what is still being written.
+let truth = null;
+let pending = []; // What the user did and is not in "truth" yet, in order.
+let working = ""; // The button that waits for the server: "choose 0", "confirm" or "reopen".
 let board = null; // The one on the canvas; null when there is none.
 let selected = "";
 const picked = new Map(); // The round that the user chose to see, by proposal.
@@ -53,7 +57,7 @@ const drafts = new Map(); // What was typed and not sent yet, by box.
 const heights = new Map(); // By target: what each screen said, kept while it is out of the canvas.
 const spots = new Map(); // By target: where its elements are.
 const entering = new Set(); // The targets that are still entering: what is not seen may still appear.
-const frames = new Map(); // By id: { info, element, iframe, version, error }
+const frames = new Map(); // By id: { info, element, iframe, old, src }: "old" is the version before, shown until the new one is ready.
 let drawn = []; // What follows the camera: { element, at() }
 let names = []; // The name over each screen: { element, need }, with the width it asks for.
 let bars = []; // The actions of each screen: { id, element, name, room, sizes, spot }
@@ -102,7 +106,11 @@ function mount() {
   const keep = new Set(near(layout.boxes, cam, view, 2));
   let living = [...frames.values()].filter((f) => f.iframe).length;
   for (const [id, f] of frames) {
-    if (f.iframe && f.src !== f.info.src) unmount(f);
+    if (f.iframe && f.src !== f.info.src) {
+      if (wanted.has(id) && f.info.src) retire(f);
+      else unmount(f);
+      living -= 1;
+    }
     if (!f.iframe && wanted.has(id) && f.info.src) {
       const iframe = document.createElement("iframe");
       iframe.sandbox = "allow-scripts allow-forms";
@@ -115,6 +123,10 @@ function mount() {
       f.iframe = iframe;
       f.src = f.info.src;
       failures.delete(f.info.target);
+      iframe.className = "coming";
+      iframe.addEventListener("load", () => reveal(f, iframe));
+      setTimeout(() => reveal(f, iframe), 10000); // A file that never ends to load does not hide the screen.
+      f.element.classList.toggle("loading", !f.old);
       f.element.append(iframe);
       living += 1;
     } else if (f.iframe && !keep.has(id) && living > KEEP) {
@@ -124,9 +136,28 @@ function mount() {
     f.element.classList.toggle("off", !f.iframe);
   }
 }
+// The version that is on the screen stays there until the new one can take its place.
+function retire(f) {
+  if (f.iframe.classList.contains("coming")) f.iframe.remove();
+  else {
+    f.old?.remove();
+    f.old = f.iframe;
+  }
+  f.iframe = null;
+}
+function reveal(f, iframe) {
+  if (f.iframe !== iframe || !iframe.classList.contains("coming")) return;
+  iframe.classList.remove("coming");
+  f.element.classList.remove("loading");
+  const { old } = f;
+  f.old = null;
+  if (old) setTimeout(() => old.remove(), 250); // After the new one covers it.
+}
 function unmount(f) {
   f.iframe.remove();
-  f.iframe = null;
+  f.old?.remove();
+  f.iframe = f.old = null;
+  f.element.classList.remove("loading");
 }
 
 addEventListener("message", (e) => {
@@ -134,6 +165,7 @@ addEventListener("message", (e) => {
   const said = e.data;
   if (!f || said === null || typeof said !== "object") return;
   const live = f.info.id === proto?.id;
+  if (live) reveal(f, f.iframe); // In the prototype the entrance of the screen has to be seen from its start.
   if (said.muza === "places" && Array.isArray(said.list)) {
     const list = said.list.slice(0, 5000).filter((o) => Array.isArray(o) && typeof o[0] === "string" && (o.length === 5 || o.length === 9) && o.slice(1).every(Number.isFinite));
     const names = (l) => l && JSON.stringify(l.map((o) => o[0]));
@@ -355,14 +387,16 @@ function actions(f) {
     i.src && i.situation === "approved" && chosen && board.group === "screens" && !board.archived && !i.audit && `<button class="btn" data-request="${esc(T.askAuditOf(i.name, board.name))}">${icon("copy")}${T.askAudit}</button>`,
   ].filter(Boolean).join("");
 }
+const waits = (name) => (working === name ? ' aria-busy="true"' : working ? ' aria-disabled="true"' : "");
 // The head of an option: its letter and name, how to see it and what the user decides.
 function optionHead(g, n) {
   if (g.current) return `<div class="area now"><header><b>${board.choice?.final ? T.previousOne : T.currentOne}</b><button class="btn quiet" data-use="${esc(g.frames[0])}" aria-label="${esc(`${T.open}: ${T.currentOne}`)}">${icon("use")}<span>${T.open}</span></button></header></div>`;
   const won = board.choice?.round === roundOf(board) && board.choice.option === n;
   const label = g.change ? T.approve : T.chooseOne;
   const first = g.frames.includes(selected) ? selected : g.frames[0];
-  return `<div class="area option${won ? " chosen" : ""}"><header><i class="letter">${g.letter}</i><b title="${esc(g.name)}">${esc(g.name)}</b>${won ? `<span class="tag won">${icon("ok")}${g.change ? T.approvedOne : T.chosenOne}</span>` : ""}<button class="btn quiet" data-use="${esc(first)}" aria-label="${esc(`${T.open}: ${g.name}`)}" title="${T.openHow}">${icon("use")}<span>${T.open}</span></button>${isClosed(board) ? "" : `<button class="btn main" data-choose="${n}" aria-label="${esc(`${label}: ${g.name}`)}">${g.change ? icon("ok") : ""}${label}</button>`}</header></div>`;
+  return `<div class="area option${won ? " chosen" : ""}"><header><i class="letter">${g.letter}</i><b title="${esc(g.name)}">${esc(g.name)}</b>${won ? `<span class="tag won">${icon("ok")}${g.change ? T.approvedOne : T.chosenOne}</span>` : ""}<button class="btn quiet" data-use="${esc(first)}" aria-label="${esc(`${T.open}: ${g.name}`)}" title="${T.openHow}">${icon("use")}<span>${T.open}</span></button>${isClosed(board) ? "" : `<button class="btn main" data-choose="${n}"${waits(`choose ${n}`)} aria-label="${esc(`${label}: ${g.name}`)}">${g.change ? icon("ok") : ""}${label}</button>`}</header></div>`;
 }
+const farLetter = (a) => Math.min(18, a.width * cam.z, a.height * cam.z);
 const FOCUS = ["select", "pin", "mark", "approve", "uses", "notes", "use", "audit", "request", "choose", "proposal"];
 function labels() {
   const had = marks.contains(document.activeElement) || areas.contains(document.activeElement) ? document.activeElement.dataset : null;
@@ -380,10 +414,21 @@ function labels() {
   for (const a of layout.areas) {
     const groups = groupsOf(board);
     const area = add(a.group === undefined ? `<div class="area"><b>${T.areaOf(a.others, esc(frames.get(a.id).info.name))}</b></div>` : optionHead(groups[a.group], a.group - (groups[0].current ? 1 : 0)), () => {
-      const at = areaAt(a, cam);
+      const at = areaAt(a, cam, layout.room);
       area.style.padding = `${at.side}px`;
+      area.dataset.level = at.level;
       return at;
     }, areas);
+    const { letter } = groups[a.group] || {};
+    if (!letter) continue;
+    // Too far for the head: the letter alone, over its own area.
+    const far = add(`<i class="letter far${area.classList.contains("chosen") ? " ours" : ""}" aria-hidden="true">${letter}</i>`, () => {
+      const at = areaAt(a, cam, layout.room);
+      const side = farLetter(a);
+      if (at.level !== "letter" || side < 6) return null;
+      far.style.fontSize = `${side * 0.66}px`;
+      return { x: at.x + at.side, y: at.y + at.side, width: side, height: side };
+    });
   }
   const own = ownComments();
   if (proto && !frames.get(proto.id).info.src) add(`<div class="broken"><b>${T.noScreen}</b></div>`, () => onScreen(layout.boxes[proto.id]));
@@ -393,6 +438,7 @@ function labels() {
     const role = board.rounds ? "" : i.alternativeOf ? T.alternative : others ? T.current : "";
     const what = actions(f);
     let bar = null;
+    const home = layout.areas.find((a) => (a.group === undefined ? [id, i.alternativeOf].includes(a.id) : groupsOf(board)[a.group].frames.includes(id)));
     const area = () => {
       const o = onScreen(layout.boxes[id]);
       return inView(o) ? o : null;
@@ -400,9 +446,14 @@ function labels() {
     if (!i.src) add(`<div class="broken"><b>${T.noScreen}</b></div>`, area);
     const loose = own.filter((c) => c.frame === id && c.status === "open" && isLoose(c));
     const m = mark(i.situation, { problems: troubles(f).length, differences: i.audit?.differences.length }, T);
-    const label = add(`<div class="label small${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${board.rounds && m.shape !== "failed" ? "" : dot(m)}<b>${esc(i.replaces || i.name)}</b>${isNew(board, i) ? unread() : ""}<span>${i.width} × ${heightOf(i)}</span></button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}</div>`, () => {
+    const bad = m.shape === "failed" || (!board.rounds && m.shape === "differs");
+    const label = add(`<div class="label small${bad ? "" : " calm"}${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${board.rounds && m.shape !== "failed" ? "" : dot(m)}<b>${esc(i.replaces || i.name)}</b>${isNew(board, i) ? unread() : ""}<span>${i.width} × ${heightOf(i)}</span></button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}</div>`, () => {
       const o = area();
       if (!o) return null;
+      // With no room for its name between two areas, a screen only shows what asks for attention, over itself.
+      const level = home ? areaAt(home, cam, layout.room).level : "full";
+      label.classList.toggle("bare", level !== "full");
+      if (level !== "full") return bad || loose.length ? { x: o.x + 2, y: o.y + 2 + (level === "letter" ? farLetter(home) : 0), width: 26 * (loose.length + (bad ? 1 : 0)) } : null;
       const beside = bar?.spot;
       const width = Math.max(26, beside && !beside.tight && !beside.over ? beside.x - o.x - 8 : nameWidth(o));
       const tall = isTall(name, width);
@@ -501,7 +552,7 @@ function box(focus = false) {
     const confirm = opened.kind === "confirm";
     pop.classList.remove("writing");
     pop.setAttribute("aria-label", confirm ? T.approve : usesLabel(i));
-    pop.innerHTML = confirm ? `<p>${T.replaces(esc(option.name), esc(i.replaces))}</p>${reached(reach, T.changesToo)}<div class="act"><button class="btn" data-close>${T.cancel}</button><button class="btn main" data-confirm>${T.replace}</button></div>`
+    pop.innerHTML = confirm ? `<p>${T.replaces(esc(option.name), esc(i.replaces))}</p>${reached(reach, T.changesToo)}<div class="act"><button class="btn" data-close>${T.cancel}</button><button class="btn main" data-confirm${waits("confirm")}>${T.replace}</button></div>`
       : `${reached(i.affects || inDraft(i))}${placeOf(i)}`;
     if (focus) pop.querySelector(confirm ? "[data-confirm]" : "button")?.focus();
   } else {
@@ -535,7 +586,8 @@ function putBox() {
     }
   } else {
     // It opens under its button, or above it when there is no room below.
-    const button = (opened.kind === "confirm" ? areas.querySelector(`[data-choose="${opened.option}"]`) : marks.querySelector(`[data-uses="${CSS.escape(opened.frame)}"]`))?.getBoundingClientRect();
+    const place = (opened.kind === "confirm" ? areas.querySelector(`[data-choose="${opened.option}"]`) : marks.querySelector(`[data-uses="${CSS.escape(opened.frame)}"]`))?.getBoundingClientRect();
+    const button = place?.width ? place : null; // With the zoom far away the head has no buttons.
     const x = !button ? view.width : opened.kind === "confirm" ? button.right - bounds.left - own.width : button.left - bounds.left;
     const below = button ? button.bottom - bounds.top + 8 : 8;
     const y = below + own.height > view.height - 8 ? Math.max(8, Math.min(view.height - own.height - 8, button.top - bounds.top - own.height - 8)) : below;
@@ -723,50 +775,104 @@ function nextComment() {
 }
 
 /* ---------- what the page writes ---------- */
-let busy = false;
-async function write(action, body) {
-  if (busy) return null;
-  busy = true;
+const turn = line();
+async function send(action, body) {
+  const text = JSON.stringify(body);
+  // A small one still arrives when the user closes the page right after the click.
+  const res = await fetch(action, { method: "POST", headers: { "content-type": "application/json" }, body: text, keepalive: text.length < 15000, signal: AbortSignal.timeout(20000) }).catch(() => { throw new Error(T.lost); });
+  const answer = await res.json().catch(() => ({ error: `${res.status} ${res.statusText}` }));
+  if (!res.ok) throw Object.assign(new Error(answer.error), { stale: answer.code === "stale" });
+  return answer;
+}
+const refused = (error, kept = "") => (error.stale ? T.stale : [T.failed, kept, error.message].filter(Boolean).join(" "));
+// The result of these is only known after the server moves the files: their button waits.
+async function write(action, body, button) {
+  if (working) return null;
+  const wait = (name) => {
+    working = name;
+    labels();
+    trail();
+    box(opened?.kind === "confirm");
+    draw();
+  };
+  wait(button);
   try {
-    const res = await fetch(action, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const answer = await res.json();
-    if (!res.ok) {
-      toast(answer.code === "stale" ? T.stale : `${T.failed} ${answer.error}`);
-      quietly();
-      return null;
-    }
+    const answer = await turn(() => send(action, body));
     await refresh().catch(failing);
     return answer;
-  } catch {
-    toast(`${T.failed} ${T.lost}`);
+  } catch (error) {
+    toast(refused(error));
+    quietly();
     return null;
   } finally {
-    busy = false;
+    wait("");
   }
 }
-async function sendText() {
+// These show at once and are written after, in order. What is not written leaves the page, with a notice.
+let acted = 0;
+function act(action, body, more = {}) {
+  if (!quick(action)) throw new Error(action);
+  const key = (acted += 1);
+  pending = [...pending, { key, action, body, at: new Date().toISOString(), ...more }];
+  update();
+  return turn(async () => {
+    const p = pending.find((x) => x.key === key);
+    if (!p) return null; // It was about a comment that was not written.
+    try {
+      const made = await send(action, p.on ? { ...body, id: p.on } : body);
+      if (action === "comment") follow(p.id, made.comment.id);
+      pending = pending.map((x) => (x.key === key ? { ...x, saved: true } : x));
+      if (action === "comment") update();
+      return made;
+    } catch (error) {
+      undo(p, error);
+      return null;
+    }
+  }).then(async (made) => {
+    await refresh().catch(failing);
+    return made;
+  });
+}
+const joined = (...texts) => texts.filter(Boolean).join("\n\n");
+// The new comment has its own name now, and the box, what is typed in it and the answers go along.
+function follow(from, to) {
+  pending = renamed(pending, from, to);
+  if (opened?.id === from) opened = { ...opened, id: to };
+  if (flyTo === from) flyTo = to;
+  if (pop.dataset.key === from) pop.dataset.key = to;
+  if (drafts.has(from)) drafts.set(to, drafts.get(from));
+  drafts.delete(from);
+}
+function undo(p, error) {
+  const left = without(pending, p);
+  pending = left.pending;
+  // What was typed goes back to its box, before anything typed after it.
+  if (p.action === "comment") {
+    drafts.set("new", joined(left.text, drafts.get(p.id), drafts.get("new")));
+    drafts.delete(p.id);
+    if (opened?.id === p.id) opened = p.board === board?.id && frames.has(p.frame) ? { kind: "new", frame: p.frame, anchor: p.body.anchor, at: p.body.at, steps: p.body.steps } : null;
+  } else if (left.text) drafts.set(p.on, joined(left.text, drafts.get(p.on)));
+  update();
+  toast(refused(error, left.text && T.textKept));
+}
+function sendText() {
   const text = pop.querySelector("textarea").value.trim();
   if (!text) return pop.querySelector("textarea").focus();
   const from = opened;
-  const key = boxKey();
+  drafts.delete(boxKey());
   if (from.kind === "new") {
-    const made = await write("comment", { target: frames.get(from.frame).info.target, anchor: from.anchor, at: from.at, text, steps: from.steps });
-    if (!made) return undefined;
-    drafts.delete(key);
-    const c = data.comments.find((x) => x.id === made.comment.id);
-    if (opened === from) openBox(c ? { kind: "thread", id: c.id } : null);
-    return undefined;
+    const id = `new-${acted + 1}`;
+    act("comment", { target: frames.get(from.frame).info.target, anchor: from.anchor, at: from.at, text, steps: from.steps }, { id, board: board.id, frame: from.frame });
+    return openBox({ kind: "thread", id });
   }
   const done = data.comments.find((c) => c.id === from.id)?.status === "resolved";
-  // The answer leaves the field before the page asks for the new data.
-  drafts.delete(key);
-  if (!(await write("change", { id: from.id, reply: text, reopen: done }))) drafts.set(key, text);
-  if (opened === from) box(true);
-  return undefined;
+  pop.querySelector("textarea").value = "";
+  act("change", { reply: text, reopen: done }, { on: from.id });
+  return box(true);
 }
 async function approve(id, seen) {
   const { info } = frames.get(id);
-  if (await write("approve", { target: info.target, seen })) toast(T.approvedNow(info.name));
+  if (await act("approve", { target: info.target, seen })) toast(T.approvedNow(info.name));
 }
 // What was on the screen when the user clicked is what they decide about.
 function askOption(n) {
@@ -779,7 +885,7 @@ function askOption(n) {
 }
 async function decideOption(wish) {
   const names = groupsOf(board).flatMap((g) => g.frames).map((id) => frames.get(id)?.info).filter((i) => i?.replaces && wish.seen[i.target]).map((i) => i.replaces);
-  const done = await write("choose", wish);
+  const done = await write("choose", wish, opened?.kind === "confirm" ? "confirm" : `choose ${wish.option}`);
   if (!done) return;
   if (opened?.kind === "confirm") openBox(null);
   picked.delete(wish.proposal);
@@ -1021,6 +1127,7 @@ function sidebar() {
 }
 function trail() {
   const rounds = board?.rounds?.length > 1 ? `<div class="rounds"><button class="text" id="round" aria-haspopup="menu" aria-controls="round-list" aria-expanded="${listing}"><span>${T.round(roundOf(board) + 1)}</span>${icon("down")}</button><div class="menu" id="round-list" role="menu" aria-label="${T.rounds}"${listing ? "" : " hidden"}>${board.rounds.map((r, n) => `<button role="menuitemradio" aria-checked="${n === roundOf(board)}" data-round="${n}">${icon("ok")}<b>${T.round(n + 1)}</b><span>${T.options(r.options.length)}</span></button>`).reverse().join("")}</div></div>` : "";
+  $("#reopen").setAttribute("aria-busy", working === "reopen");
   $("#reopen").hidden = !board?.choice || board.choice.final || board.archived;
   $("#trail").innerHTML = board ? `<b>${esc(board.name)}</b>${rounds}${board.choice ? `<span class="tag">${T.decidedOne}</span>` : ""}${board.archived ? `<span class="tag" title="${T.readOnly}">${T.archived}</span>` : ""}` : "";
   document.title = board ? `${board.name}, ${data.name}` : data.name;
@@ -1149,18 +1256,23 @@ function failing(error) {
   if (ready) return toast(`${T.notUpdated} ${error.message}`, true);
   data = null; // The next try starts again.
   if (T === WORDS.en && navigator.language.startsWith("pt")) T = WORDS.pt; // The language of the project is not known yet.
+  $("#starting").hidden = true;
   const box = $("#empty");
   box.innerHTML = `<h2>${T.notOpen}</h2><p>${T.notOpenAsk}</p><p class="mono">${esc(error.message)}</p>`;
   box.hidden = false;
   $("#bar").hidden = true;
 }
 async function pull() {
-  const res = await fetch("project").catch(() => { throw OFFLINE; });
-  if (!res.ok) throw new Error(await res.text());
+  let written = [];
+  const fresh = await turn(async () => {
+    written = pending.filter((p) => p.saved).map((p) => p.key); // What this answer already has.
+    const res = await fetch("project").catch(() => { throw OFFLINE; });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  });
   const first = !data;
-  const fresh = await res.json();
   // This page may not understand the data of another edition. It does not reload by itself: a comment may be half written here.
-  if (ready && fresh.edition !== data.edition) {
+  if (ready && fresh.edition !== truth.edition) {
     $("#outdated").innerHTML = `${T.outdated}<button class="btn" id="reload">${T.reload}</button>`;
     $("#outdated").hidden = false;
     return;
@@ -1180,15 +1292,22 @@ async function pull() {
     c.boardName = b?.name || c.board;
     c.frameName = b?.frames.find((f) => f.id === c.frame)?.name || c.frame;
   }
-  data = fresh;
-  remembered();
-  if (first) start();
-  const next = data.boards.find((b) => b.id === board?.id) || null;
+  truth = fresh;
+  pending = pending.filter((p) => !written.includes(p.key));
   if (first) {
+    data = withPending(truth, pending);
+    remembered();
+    start();
     // The address alone opens the list, with no board on the canvas.
     const [id, screen] = decodeURIComponent(location.hash.slice(1)).split(":");
     return show(data.boards.find((b) => b.id === id) || null, screen);
   }
+  return update();
+}
+// Brings the page to what it knows now: the data of the server and what is still being written.
+function update() {
+  data = withPending(truth, pending);
+  const next = data.boards.find((b) => b.id === board?.id) || null;
   if (board && !next) return show(null); // The board left the project.
   if (next?.rounds?.length > board?.rounds?.length) picked.delete(next.id); // A new round comes to the front.
   const others = framesOf(next).length !== frames.size;
@@ -1197,7 +1316,7 @@ async function pull() {
   if (selected && !frames.has(selected)) select("");
   if (others && untouched) fitAll(false, layout.size && opening());
   mount();
-  draw();
+  return draw();
 }
 const quietly = () => refresh().catch(failing); // The next change, or the return of the connection, asks again.
 let lost = false;
@@ -1317,7 +1436,7 @@ const ACTIONS = {
   back: goBack,
   where: () => showMenu(menu.hidden),
   round: () => showRounds(!listing),
-  reopen: () => write("reopen", { proposal: board.id }),
+  reopen: () => write("reopen", { proposal: board.id }, "reopen"),
   full: fill,
   repeat: () => visit(proto.id),
   slow: () => {
@@ -1342,7 +1461,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button,[data-item]");
   if (!menu.hidden && !e.target.closest("#menu,#where")) showMenu(false);
   if (listing && !e.target.closest(".rounds")) showRounds(false);
-  if (!t) return undefined;
+  if (!t || t.ariaBusy === "true" || t.ariaDisabled === "true") return undefined;
   const d = t.dataset;
   if (e.detail && t.closest(".bar,.top,.side")) t.blur();
   if (ACTIONS[t.id]) return ACTIONS[t.id]();
@@ -1388,7 +1507,7 @@ document.addEventListener("click", (e) => {
   if (d.decision) {
     const f = frames.get(side.frame).info;
     const index = Number(t.closest("[data-item]").dataset.item);
-    return write("decide", { target: f.target, at: f.audit.at, index, decision: f.audit.differences[index].decision === d.decision ? null : d.decision });
+    return act("decide", { target: f.target, at: f.audit.at, index, decision: f.audit.differences[index].decision === d.decision ? null : d.decision });
   }
   if (d.item) return choose(Number(d.item), true);
   if (d.mark) return choose(Number(d.mark), false);
@@ -1401,10 +1520,10 @@ document.addEventListener("click", (e) => {
   if ("resolve" in d) return resolve();
   return undefined;
 });
-async function resolve() {
+function resolve() {
   const c = data.comments.find((x) => x.id === opened.id);
   const done = c.status === "resolved";
-  await write("change", { id: c.id, [done ? "reopen" : "resolve"]: true });
+  act("change", { [done ? "reopen" : "resolve"]: true }, { on: c.id });
 }
 pop.addEventListener("input", (e) => drafts.set(boxKey(), e.target.value));
 pop.addEventListener("focusin", (e) => {
@@ -1514,6 +1633,7 @@ function theme(name) {
   store("muza-theme", name);
 }
 function start() {
+  $("#starting").hidden = true;
   document.documentElement.lang = data.lang === "pt" ? "pt-BR" : "en";
   $(".project b").textContent = data.name;
   $("#boards").setAttribute("aria-label", T.boards);

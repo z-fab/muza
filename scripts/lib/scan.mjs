@@ -1,6 +1,7 @@
 // What a screen is made of, read from the text of its files: links to other files, anchors and tokens.
 import fs from "node:fs";
 import path from "node:path";
+import { memo } from "./memo.mjs";
 import { inside } from "./store.mjs";
 
 export const BIGGEST = 50 * 1024 * 1024;
@@ -36,6 +37,22 @@ function scanHtml(source) {
   return { links: [...links, ...styles.flatMap(cssLinks)], anchors, goes, css: styles.join("\n"), script: scripts.join("\n") };
 }
 
+// What each file says by itself. What it leads to is looked for every time: another file may be there now.
+const named = (source) => {
+  const js = noScriptComments(source);
+  return { modules: [...js.matchAll(MODULE)].map((m) => m[1] ?? m[2]).filter((l) => /^\.{0,2}\//.test(l)), assets: [...js.matchAll(ASSET)].map((m) => m[1]) };
+};
+const parse = memo((file, ext) => {
+  const text = fs.readFileSync(file, "utf8");
+  if (ext === ".html") {
+    const h = scanHtml(text);
+    return { ...h, named: named(h.script) };
+  }
+  if (ext !== ".css") return { css: "", script: text, links: [], named: named(text) };
+  const css = noCssComments(text);
+  return { css, script: "", links: cssLinks(css), named: null };
+});
+
 // Follows a file and everything it uses. `files` are real files inside .muza/, the first one included.
 export function scan(root, start) {
   const out = { files: [], anchors: [], goes: [], css: "", script: "", problems: [] };
@@ -52,32 +69,20 @@ export function scan(root, start) {
     if (!stat?.isFile()) return out.problems.push({ code: from ? "missing_ref" : "missing_file", message: from ? `${where} uses ${name}, which does not exist.` : `The file ${name} does not exist.` });
     if (stat.size > BIGGEST) return out.problems.push({ code: "too_big", message: `${name} has more than 50 MB.` });
     out.files.push(file);
-    let links = [];
-    // What a script loads: modules have to exist; a file it only names counts when it is there.
-    const fromScript = (source) => {
-      const js = noScriptComments(source);
-      links.push(...[...js.matchAll(MODULE)].map((m) => m[1] ?? m[2]).filter((l) => /^\.{0,2}\//.test(l)));
-      for (const [, link] of js.matchAll(ASSET)) for (const base of new Set([path.dirname(file), path.dirname(path.resolve(start))])) {
-        const named = path.resolve(base, link);
-        if (!link.startsWith("/") && inside(root, named) && fs.statSync(named, { throwIfNoEntry: false })?.isFile()) visit(named, file);
-      }
-    };
     const ext = path.extname(file).toLowerCase();
-    if (ext === ".html") {
-      const h = scanHtml(fs.readFileSync(file, "utf8"));
-      links = h.links;
-      out.css += `\n${h.css}`;
-      out.script += `\n${h.script}`;
-      fromScript(h.script);
-      if (!from) [out.anchors, out.goes] = [h.anchors, h.goes];
-    } else if (ext === ".css") {
-      const css = noCssComments(fs.readFileSync(file, "utf8"));
-      links = cssLinks(css);
-      out.css += `\n${css}`;
-    } else if ([".js", ".mjs"].includes(ext)) {
-      const js = fs.readFileSync(file, "utf8");
-      out.script += `\n${js}`;
-      fromScript(js);
+    if (![".html", ".css", ".js", ".mjs"].includes(ext)) return;
+    const own = parse(file, [file], file, ext);
+    if (ext !== ".js" && ext !== ".mjs") out.css += `\n${own.css}`;
+    if (ext !== ".css") out.script += `\n${own.script}`;
+    if (!from && ext === ".html") [out.anchors, out.goes] = [own.anchors, own.goes];
+    const links = [...own.links];
+    // What a script loads: modules have to exist; a file it only names counts when it is there.
+    if (own.named) {
+      links.push(...own.named.modules);
+      for (const link of own.named.assets) for (const base of new Set([path.dirname(file), path.dirname(path.resolve(start))])) {
+        const there = path.resolve(base, link);
+        if (!link.startsWith("/") && inside(root, there) && fs.statSync(there, { throwIfNoEntry: false })?.isFile()) visit(there, file);
+      }
     }
     for (const link of links) {
       if (!link || /^(#|data:|blob:|about:)/i.test(link)) continue;
