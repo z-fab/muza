@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muza: design your app with your coding agent</title>
+<meta name="description" content="Muza is a free plugin that gives your coding agent a design canvas. It draws your screens in real HTML, you comment and approve, and the design stays in your repository.">
+<link rel="canonical" href="https://muza.fabz.at/">
+<link rel="icon" href="media/icon-muza.svg" type="image/svg+xml">
+<link rel="preload" href="media/onest.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#101012">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://muza.fabz.at/">
+<meta property="og:title" content="Muza: design your app with your coding agent">
+<meta property="og:description" content="It draws your screens in real HTML. You comment, approve, and keep the design in your repository.">
+<meta property="og:image" content="https://muza.fabz.at/media/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The canvas of Muza, with the screens of an account for small companies">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<script defer src="script.js"></script>
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="#top"><svg class="mark" viewBox="27 27 106 106" aria-hidden="true"><path d="M31 129V80A49 49 0 1 1 80 129Z" fill="#E9C65F"/><circle cx="82" cy="78" r="29" fill="#101012"/><circle cx="91" cy="69" r="13" fill="#E9C65F"/></svg> Muza</a>
+  <nav><a href="#why">Why Muza</a><a href="#features">Features</a><a href="#questions">Questions</a><a href="#family">Family</a><a href="https://github.com/z-fab/muza">GitHub</a></nav>
+  <a class="btn small" href="#install">Install</a>
+</header>
+
+<main id="top">
+<section class="hero wrap">
+  <h1>Design your app <span>with your coding agent.</span></h1>
+  <p class="lead">Muza is a free plugin that gives your agent a design canvas. It draws your screens in real HTML. You comment on them, approve them, and keep the design in your repository.</p>
+  <div class="actions"><a class="btn" href="#install">Install Muza</a><a class="link" href="https://github.com/z-fab/muza">View on GitHub</a></div>
+  <p class="agents">For Claude Code, Codex, Cursor and Antigravity</p>
+</section>
+<div class="wrap wide">
+  <div class="film">
+    <video muted loop playsinline preload="metadata" poster="media/hero.jpg" width="1920" height="1080" aria-label="Muza in use: a comment on the balance of an account for small companies, the agent redraws three screens and answers, and the screen is approved"><source src="media/hero.mp4" type="video/mp4"></video>
+    <button class="play" type="button" hidden aria-label="Pause the video"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-pause" d="M6 4h3v12H6zM11 4h3v12h-3z"/><path class="i-play" d="M6 3.5v13l10.500-6.500z"/></svg></button>
+  </div>
+</div>
+
+<section id="why" class="why wrap">
+  <div class="intro"><h2>No design app to open.</h2>
+  <p>Prototype and organize the screens of your project without Figma, Paper or another program. You install one plugin, and the design is versioned with the code.</p></div>
+  <table>
+    <thead><tr><td></td><th scope="col">With a separate design app</th><th scope="col"><img src="media/icon-muza.svg" alt="" width="28" height="28">With Muza</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">To start</th><td>An app, an account and a connection to your agent</td><td>One plugin in the agent you already use</td></tr>
+      <tr><th scope="row">Where the design is</th><td>In the files of that app</td><td>In a folder of your repository</td></tr>
+      <tr><th scope="row">Versions</th><td>A history apart from your code</td><td>The same branch and the same commit as your code</td></tr>
+      <tr><th scope="row">What you try</th><td>In many of them, a drawing with links between frames</td><td>A real HTML page, with its states and motion</td></tr>
+      <tr><th scope="row">What was approved</th><td>Usually agreed in a comment or in a chat</td><td>Recorded for each screen, and Muza says if it changes</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<div id="features" class="features wrap">
+  <section class="feature">
+    <div class="say"><h2>Comment on the screen</h2>
+    <p>Click what should change and write it there. Your agent redraws the screen and answers each comment. The pin follows the element to its new place.</p></div>
+    <img src="media/comment.jpg" width="1360" height="960" alt="A comment on the balance, with the answer of the agent below it">
+  </section>
+  <section class="feature">
+    <div class="say"><h2>Compare ideas side by side</h2>
+    <p>Ask for two or three versions of a page. Choose one, or ask for a mix and get another round. The version you have now stays next to them.</p></div>
+    <img src="media/compare.jpg" width="1800" height="972" alt="The current home page beside a new version with the bills first">
+  </section>
+  <section class="feature">
+    <div class="say"><h2>Try it before it is built</h2>
+    <p>Each screen opens as a prototype. Fill in the form, open the menu, see the error and the loading state. Play an animation again, or in slow motion.</p></div>
+    <img src="media/prototype.jpg" width="1600" height="1014" alt="A form to send money open as a prototype, with the bar to use it, comment and replay">
+  </section>
+  <section class="feature">
+    <div class="say"><h2>Keep one Design System</h2>
+    <p>Colors, type and components live next to the screens that use them. Before you approve a change, Muza shows which screens it reaches.</p></div>
+    <img src="media/system.jpg" width="1600" height="1018" alt="The page of the button: its variations, its states and when to use it. It is used in 7 screens">
+  </section>
+  <section class="feature">
+    <div class="say"><h2>Check the app against the design</h2>
+    <p>Once a screen is built, ask for an audit. Your agent opens the app and lists each difference. You decide whether to fix the app or change the design.</p></div>
+    <img src="media/audit.jpg" width="1600" height="1018" alt="An audit with two differences: the height of the button and the entrance of the payments">
+  </section>
+  <section class="feature">
+    <div class="say"><h2>Every version is in Git</h2>
+    <p>The design is a folder of plain files. A branch with a new idea has its code and its screens, and going back to a commit brings both back. The next agent that opens the project knows how it should look.</p></div>
+    <pre class="tree"><code>your-app/
+├── src/
+└── <b>.muza/</b>
+    ├── system/          <i>colors, type, components</i>
+    ├── boards/
+    │   ├── home/        <i>screens, comments</i>
+    │   └── send/
+    └── approvals.json   <i>what you approved</i></code></pre>
+  </section>
+</div>
+
+<section id="questions" class="questions wrap">
+  <h2>Questions</h2>
+  <div>
+    <details><summary>Do I still need Figma or Paper?</summary><p>Not to prototype the screens of your project with your agent. They are still the better choice if you draw by hand or design with a team at the same time. Muza does not import or export Figma files.</p></details>
+    <details><summary>How do I keep many prototypes in order?</summary><p>Screens are kept in boards, and the agent arranges the boards in groups. New ideas stay in proposals until you choose. What is out of use goes to the archive, where you can still open it.</p></details>
+    <details><summary>Does it write the code of my app?</summary><p>No. Muza is for the design. When you ask your agent to build a screen, it reads the approved one and uses the technology your app already has.</p></details>
+    <details><summary>My app already has an interface. Can I use it?</summary><p>Yes. The agent rebuilds the main screens and the Design System as the app is today, and lists what is inconsistent. Each improvement you want becomes a proposal.</p></details>
+    <details><summary>Can I drag things and edit by hand?</summary><p>No. You ask, and the agent draws.</p></details>
+    <details><summary>Do I need an account?</summary><p>No. The canvas runs on your computer and is served only to it. There is no cloud, and no work with several people at the same time.</p></details>
+    <details><summary>Is it free?</summary><p>Yes, and open source under the MIT license.</p></details>
+  </div>
+</section>
+
+<section id="install" class="install wrap">
+  <h2>Install Muza</h2>
+  <div class="box">
+    <div class="tabs" role="tablist" aria-label="Your agent" hidden><button role="tab" id="t-claude" aria-controls="p-claude" aria-selected="true">Claude Code</button><button role="tab" id="t-codex" aria-controls="p-codex" aria-selected="false" tabindex="-1">Codex</button><button role="tab" id="t-other" aria-controls="p-other" aria-selected="false" tabindex="-1">Cursor, Antigravity</button></div>
+    <div class="panel" id="p-claude" aria-labelledby="t-claude"><h3>Claude Code</h3><pre><code>claude plugin marketplace add z-fab/muza
+claude plugin install muza@muza --scope user</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+    <div class="panel" id="p-codex" aria-labelledby="t-codex"><h3>Codex</h3><pre><code>codex plugin marketplace add z-fab/muza
+codex plugin add muza@muza</code></pre><button class="copy" type="button" hidden>Copy</button></div>
+    <div class="panel" id="p-other" aria-labelledby="t-other"><h3>Cursor and Antigravity</h3><p>Get the code from <a href="https://github.com/z-fab/muza">GitHub</a> and link the folder <code>skills/muza</code> to the skills folder of your agent.</p></div>
+  </div>
+  <p class="then">Then ask your agent: <q>Use Muza to draw the home page, desktop and mobile.</q></p>
+  <p class="needs">You need Node.js 20 or later.</p>
+</section>
+
+<section id="family" class="family wrap wide">
+  <div class="intro"><h2>Meet the family</h2>
+  <p>Three plugins for the agent you already use, from the first idea to code that was checked. Each one works alone. Together they cover the whole way.</p></div>
+  <ul>
+    <li><img src="media/icon-decizo.svg" alt="" width="104" height="104"><h3>Decizo</h3><strong>Decide what to build</strong><p>Your ideas, decisions and plans on a board. You always know what is being made and what waits for you.</p><a class="get" href="https://github.com/z-fab/decizo" aria-label="Get Decizo">Get</a></li>
+    <li><img src="media/icon-muza.svg" alt="" width="104" height="104"><h3>Muza</h3><strong>Design how it looks</strong><p>Your screens and your Design System on a canvas. You comment, compare and approve.</p><a class="get" href="#install" aria-label="Install Muza">Install</a></li>
+    <li><img src="media/icon-regenza.svg" alt="" width="104" height="104"><h3>Regenza</h3><strong>Delegate the coding</strong><p>Other models write the code and Regenza runs the checks. Only work that passes reaches you, ready to review.</p><a class="get" href="https://github.com/z-fab/regenza" aria-label="Get Regenza">Get</a></li>
+  </ul>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>Muza is made by <a href="https://github.com/z-fab">Fabricio Zillig</a>. MIT license.</p>
+  <p><a href="https://github.com/z-fab/muza">github.com/z-fab/muza</a></p>
+</footer>
+</body>
+</html>
