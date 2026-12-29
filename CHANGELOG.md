@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## 0.9.2 - 2026-12-29
+
+- A new README: Muza in use, the installation and three requests to start with come first.
+- The plugin says its license, website and repository to the directories of plugins.
+
 ## 0.9.1 - 2026-12-28
 
 - A new icon, simple enough to read at 16 px: a comment pin with one curious eye.
