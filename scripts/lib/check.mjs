@@ -1,6 +1,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import { load } from "./project.mjs";
+import { together } from "./memo.mjs";
 import { inside } from "./store.mjs";
 import { definedTokens, hasAnchor, namesByScript, neededTokens } from "./scan.mjs";
 
@@ -14,7 +15,8 @@ export function unused({ root, items, problems }) {
     .map((f) => f.split(path.sep).join("/")).sort();
 }
 
-export function check(root, project = load(root)) {
+export const check = (root, project) => together(() => judge(root, project || load(root)));
+function judge(root, project) {
   const { items, comments, approvals, choices } = project;
   const problems = [...project.problems];
   const add = (level, code, target, message) => problems.push({ level, code, target, message });

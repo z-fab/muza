@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { once } from "./memo.mjs";
 
 export class MuzaError extends Error {
   constructor(message, data = {}) {
@@ -40,11 +41,11 @@ function realPlace(file) {
     }
   }
 }
-export function inside(root, file) {
+export const inside = (root, file) => once(inside, `${root}\0${file}`, () => {
   if (!within(path.resolve(root), path.resolve(file))) return false;
   const real = realPlace(file);
-  return real !== null && within(fs.realpathSync(root), real);
-}
+  return real !== null && within(once(realPlace, root, () => fs.realpathSync(root)), real);
+});
 const guard = (root, file) => inside(root, file) || fail(`Refusing to touch ${file}: it is outside .muza/.`);
 
 export function writeFile(root, file, content, options = {}) {

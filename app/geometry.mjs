@@ -117,6 +117,13 @@ export function near(boxes, cam, view, margin) {
   });
 }
 
+// The same screens, from the closest to the middle of the window to the farthest.
+export function fromCenter(boxes, cam, view, ids) {
+  const c = toWorld(cam, view.width / 2, view.height / 2);
+  const away = (o) => Math.hypot(Math.max(o.x - c.x, 0, c.x - o.x - o.width), Math.max(o.y - c.y, 0, c.y - o.y - o.height));
+  return ids.map((id) => [id, away(boxes[id])]).sort((a, b) => a[1] - b[1]).map(([id]) => id);
+}
+
 // Where the elements of a screen are, as the screen says: [name, x, y, width, height], in the order they are painted.
 // When something cuts the element, four more numbers say which part of it is seen.
 const seen = (o) => (o.length > 5 ? o.slice(5) : o.slice(1));

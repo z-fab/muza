@@ -1,7 +1,7 @@
 // What a screen is made of, read from the text of its files: links to other files, anchors and tokens.
 import fs from "node:fs";
 import path from "node:path";
-import { memo } from "./memo.mjs";
+import { memo, statOf } from "./memo.mjs";
 import { inside } from "./store.mjs";
 
 export const BIGGEST = 50 * 1024 * 1024;
@@ -55,7 +55,7 @@ const parse = memo((file, ext) => {
 
 // Follows a file and everything it uses. `files` are real files inside .muza/, the first one included.
 export function scan(root, start) {
-  const out = { files: [], anchors: [], goes: [], css: "", script: "", problems: [] };
+  const out = { files: [], anchors: [], goes: [], css: "", script: "", scripts: [], problems: [] };
   const seen = new Set();
   const visit = (file, from) => {
     if (seen.has(file)) return;
@@ -65,7 +65,7 @@ export function scan(root, start) {
     if (!inside(root, file)) return out.problems.push({ code: "outside", message: `${where} uses a file outside .muza/: ${name}.` });
     const parts = name.split(path.sep);
     if (!["boards", "system"].includes(parts[0]) || parts.some((p) => p.startsWith("."))) return out.problems.push({ code: "outside", message: `${where} uses ${name}: a screen only sees what is in boards/ and system/.` });
-    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    const stat = statOf(file);
     if (!stat?.isFile()) return out.problems.push({ code: from ? "missing_ref" : "missing_file", message: from ? `${where} uses ${name}, which does not exist.` : `The file ${name} does not exist.` });
     if (stat.size > BIGGEST) return out.problems.push({ code: "too_big", message: `${name} has more than 50 MB.` });
     out.files.push(file);
@@ -73,7 +73,10 @@ export function scan(root, start) {
     if (![".html", ".css", ".js", ".mjs"].includes(ext)) return;
     const own = parse(file, [file], file, ext);
     if (ext !== ".js" && ext !== ".mjs") out.css += `\n${own.css}`;
-    if (ext !== ".css") out.script += `\n${own.script}`;
+    if (ext !== ".css") {
+      out.script += `\n${own.script}`;
+      out.scripts.push(own);
+    }
     if (!from && ext === ".html") [out.anchors, out.goes] = [own.anchors, own.goes];
     const links = [...own.links];
     // What a script loads: modules have to exist; a file it only names counts when it is there.
@@ -81,7 +84,7 @@ export function scan(root, start) {
       links.push(...own.named.modules);
       for (const link of own.named.assets) for (const base of new Set([path.dirname(file), path.dirname(path.resolve(start))])) {
         const there = path.resolve(base, link);
-        if (!link.startsWith("/") && inside(root, there) && fs.statSync(there, { throwIfNoEntry: false })?.isFile()) visit(there, file);
+        if (!link.startsWith("/") && inside(root, there) && statOf(there)?.isFile()) visit(there, file);
       }
     }
     for (const link of links) {
@@ -102,8 +105,16 @@ export function scan(root, start) {
 }
 
 // A script may create the element, so its text counts too. A name that it puts together is only known in the browser.
-export const namesByScript = (s) => s.script.includes("data-mk") || s.script.includes("dataset.mk");
-export const hasAnchor = (s, anchor) => !anchor || s.anchors.includes(anchor) || namesByScript(s) && s.script.includes(anchor);
+// Many screens load the same script: each name is looked for once in each file, and the answer goes away with what the file says.
+const looked = new WeakMap();
+function says(file, text) {
+  let known = looked.get(file);
+  if (!known) looked.set(file, known = new Map());
+  if (!known.has(text)) known.set(text, file.script.includes(text));
+  return known.get(text);
+}
+export const namesByScript = (s) => s.scripts.some((f) => says(f, "data-mk") || says(f, "dataset.mk"));
+export const hasAnchor = (s, anchor) => !anchor || s.anchors.includes(anchor) || namesByScript(s) && s.scripts.some((f) => says(f, anchor));
 
 const inScript = (script) => [...script.matchAll(/--[\w-]+/g)].map((m) => m[0]);
 export const usedTokens = (s) => new Set([...[...s.css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]), ...inScript(s.script)]);

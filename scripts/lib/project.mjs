@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { memo } from "./memo.mjs";
+import { memo, once, together } from "./memo.mjs";
 import { MuzaError, inside, readJson } from "./store.mjs";
 import { placeOf, readProposals } from "./proposals.mjs";
 import { BIGGEST, changedTokens, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
@@ -28,7 +28,8 @@ const isShared = (dir) => !fs.readdirSync(dir).some((f) => OWN.includes(f)) && !
 // The same name and the same expectation in two screens of a board is one difference, and one decision of the user.
 export const sameDifference = (a, b) => isText(a.title) && a.title === b.title && a.expected === b.expected;
 
-export function load(root) {
+export const load = (root) => together(() => read(root));
+function read(root) {
   const problems = [];
   const add = (code, target, message, level = "error") => problems.push({ level, code, target, message });
   const json = (rel, fallback, target) => {
@@ -216,14 +217,15 @@ export function load(root) {
   // The number a person sees. The canvas shows the Design System one item at a time, with its alternatives.
   const proposals = readProposals({ boards, items, choices, archived, add });
   const counts = {};
+  const named = new Map(items.map((i) => [i.target, i]));
   for (const c of comments) {
-    const own = items.find((i) => i.target === c.target);
+    const own = named.get(c.target);
     const shown = own ? placeOf({ proposals, archived }, own) : c.board === "system" ? `system/${c.screen}` : c.board;
     c.place = shown;
     c.n = counts[shown] = (counts[shown] || 0) + 1;
   }
   for (const c of comments) {
-    const i = items.find((x) => x.target === c.target);
+    const i = named.get(c.target);
     c.placed = Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
     c.byScript = Boolean(i) && !c.placed && i.kind !== "tokens" && namesByScript(i.scan);
     c.waitsFor = (c.replies.at(-1)?.by ?? c.by) === "agent" ? "user" : "agent";
@@ -240,7 +242,7 @@ const textHash = memo((f) => crypto.createHash("sha256").update(textOf(f)).diges
 const contentHash = memo((f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"));
 export const contentOf = (f) => contentHash(f, [f], f);
 function usesOf(i, items) {
-  const apart = (f) => items.some((o) => (o.kind === "tokens" ? f === o.file : o.kind === "component" && isOwn(o, f)));
+  const apart = (f) => once(items, f, () => items.some((o) => (o.kind === "tokens" ? f === o.file : o.kind === "component" && isOwn(o, f))));
   const files = i.kind === "tokens" ? [] : i.scan.files.filter((f) => !isOwn(i, f) && !apart(f));
   return Object.fromEntries(files.sort().map((f) => [path.relative(i.root, f).split(path.sep).join("/"), textHash(f, [f], f)]));
 }
@@ -288,14 +290,19 @@ export function seen(i) {
   if (i.official) hash.update(`${i.official.target}\0${i.official.hash}`);
   return hash.digest("hex").slice(0, 16);
 }
+// The folders of the Design System that a screen loads something from.
+const partsOf = ({ root, items }, i) => once(items, `parts ${i.target}`, () => {
+  const system = path.join(root, "system") + path.sep;
+  return new Set(i.scan.files.filter((f) => f.startsWith(system) && f.indexOf(path.sep, system.length) !== -1).map((f) => f.slice(0, f.indexOf(path.sep, system.length))));
+});
 // The components a screen uses.
-export const uses = (project, screen) => project.items.filter((i) => i.kind === "component" && screen.scan.files.some((f) => f.startsWith(i.dir + path.sep))).map((i) => i.target);
+export const uses = (project, screen) => project.items.filter((i) => i.kind === "component" && partsOf(project, screen).has(i.dir)).map((i) => i.target);
 
 // The screens that a change in this item of the Design System reaches. The ones in the archive wait for nobody.
 export function affects(project, target) {
   const { root, items, archived, proposals } = project;
   const i = items.find((x) => x.target === target);
-  const screens = items.filter((x) => x.kind === "screen" && !archived.has(x.board) && !proposals.some((p) => p.id === x.board));
+  const screens = once(items, "screens", () => items.filter((x) => x.kind === "screen" && !archived.has(x.board) && !proposals.some((p) => p.id === x.board)));
   if (i.kind === "tokens") {
     const official = items.find((x) => x.target === "system/tokens");
     if (i === official) return screens.filter((s) => s.scan.files.includes(official.file)).map((s) => s.target);
@@ -304,19 +311,27 @@ export function affects(project, target) {
     // The token file itself uses tokens: only what the screen uses outside it counts.
     return screens.filter((s) => {
       const own = s.scan.files.filter((f) => f !== official.file);
-      return own.some((f) => [...usedTokens(scanAlone(root, f))].some((name) => changed.has(name)));
+      return own.some((f) => once(items, `${target}\0${f}`, () => [...usedTokens(scanAlone(root, f))].some((name) => changed.has(name))));
     }).map((s) => s.target);
   }
-  const dir = path.join(root, "system", i.alternativeOf || i.id) + path.sep;
-  return screens.filter((s) => s.scan.files.some((f) => f.startsWith(dir))).map((s) => s.target);
+  const dir = path.join(root, "system", i.alternativeOf || i.id);
+  return screens.filter((s) => partsOf(project, s).has(dir)).map((s) => s.target);
 }
 // The notes that hold for a screen. A behavior is noted once, on the main size: the other sizes that have its element show it too.
 export function notesOf({ items }, i) {
   if (i.kind !== "screen") return i.notes || [];
-  const same = (a, b) => a.title === b.title && (a.anchor || "") === (b.anchor || "");
+  const key = (n) => `${n.anchor || ""}\0${n.title}`;
   const out = [...i.notes];
-  for (const o of items.filter((x) => x !== i && x.kind === "screen" && x.board === i.board && !x.alternativeOf)) {
-    for (const n of o.notes) if ((n.anchor ? hasAnchor(i.scan, n.anchor) : o.file === i.file) && !out.some((x) => same(x, n))) out.push(n);
+  const there = new Set(out.map(key));
+  // Only the screens with notes of their own have something to give.
+  const others = once(items, `notes ${i.board}`, () => items.filter((x) => x.kind === "screen" && x.board === i.board && !x.alternativeOf && x.notes.length));
+  for (const o of others) {
+    if (o === i) continue;
+    for (const n of o.notes) {
+      if (there.has(key(n)) || !(n.anchor ? hasAnchor(i.scan, n.anchor) : o.file === i.file)) continue;
+      there.add(key(n));
+      out.push(n);
+    }
   }
   return out;
 }

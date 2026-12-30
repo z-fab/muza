@@ -5,7 +5,7 @@
   config.json            language of the canvas ("en" or "pt"), groups of boards and archive
   approvals.json         written by "muza approve" and by the canvas, from the first approval on
   choices.json           the option chosen in each proposal, written by the same ones
-  .gitignore             leaves out .cache/, made by "muza init"
+  .gitignore             leaves out .cache/, made by "muza init"; there are the photos of the canvas, which can be deleted
   system/                the Design System
     tokens.css
     tokens-b.css         an alternative of the tokens

@@ -4,10 +4,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { together } from "./memo.mjs";
 import { MuzaError } from "./store.mjs";
 import { letter } from "./proposals.mjs";
 import { affects, contentOf, load, notesOf, seen, uses } from "./project.mjs";
 import { addComment, approve, changeComment, choose, decide, reopen } from "./actions.mjs";
+import { album, nameOf } from "./photos.mjs";
 import { BIGGEST } from "./scan.mjs";
 import { specimen } from "./specimen.mjs";
 
@@ -89,12 +91,17 @@ function version(files) {
   for (const f of files) hash.update(`${f}\0${contentOf(f)}\0`);
   return hash.digest("hex").slice(0, 12);
 }
-// What the page needs to draw: boards and components in the same shape.
-export function forPage(project, base) {
+// What the photo of a screen depends on. The page of the alternative tokens also shows the ones there are now.
+const photoOf = (i, address, shape) => nameOf([i.target, address, shape, version([...i.scan.files, ...(i.kind === "tokens" && i.official ? i.official.scan.files : [])])]);
+// What the page needs to draw: boards and components in the same shape. "photos" is the album of an open canvas.
+export function forPage(project, base, photos = null) {
   const { root, config, items, problems, comments, proposals, archived } = project;
+  const told = new Map(); // Each note goes once, and each screen says which ones are its own.
+  const number = (note) => told.get(note) ?? told.set(note, told.size).get(note);
   // What the user may still decide about an item is in a proposal, and the item leads there.
   const open = proposals.filter((p) => !p.choice && !archived.has(p.id));
   const asked = (i) => open.filter((p) => p.rounds.at(-1)?.options.some((o) => o.items.some((x) => x.official === i))).map((p) => p.id);
+  const screens = new Map();
   const frame = (i) => {
     const width = i.kind === "screen" ? i.entry.width : 1080;
     const fixed = Boolean(i.entry?.height);
@@ -102,10 +109,14 @@ export function forPage(project, base) {
     const there = i.scan.files.includes(i.file);
     const v = version(i.scan.files);
     const address = (rel, query = "") => `${base}${rel.split(path.sep).map(encodeURIComponent).join("/")}?${query}h=${view}&v=${v}`;
+    const src = !there ? null : i.kind === "tokens" ? address("system/.tokens.html", `of=${i.id}&`) : address(path.relative(root, i.file));
+    const again = () => photoOf(i, src.slice(base.length).replace(/&v=.*/, ""), [width, fixed, config.lang]);
+    const photo = photos && src ? again() : "";
+    if (photo) screens.set(photo, { frame: { target: i.target, kind: i.kind, src, width, view, fixed }, again });
     return {
       id: i.id, target: i.target, screen: i.id, kind: i.kind, name: i.name, width, view, fixed, situation: i.situation, alternativeOf: i.alternativeOf, version: v, stamp: i.hash, proposals: asked(i),
-      src: !there ? null : i.kind === "tokens" ? address("system/.tokens.html", `of=${i.id}&`) : address(path.relative(root, i.file)),
-      seen: seen(i), page: path.basename(i.file), notes: notesOf(project, i), audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }),
+      src, photo, tall: photo ? photos.tall(photo) : 0,
+      seen: seen(i), page: path.basename(i.file), notes: notesOf(project, i).map(number), audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }),
       problems: problems.filter((p) => p.target === i.target).map((p) => p.message),
     };
   };
@@ -132,7 +143,8 @@ export function forPage(project, base) {
       rounds: p.rounds.map((r) => ({ current: r.current.map(idOf), options: r.options.map((o, n) => ({ letter: letter(n), name: o.name, change: o.change, frames: o.items.map(idOf) })) })),
       frames: [...all].map((i) => ({ ...frame(i), id: idOf(i), current: now.has(i), replaces: i.official?.name || "" })), problems: p.implicit ? [] : troubles(p.id) });
   }
-  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, boards, comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map((c) => {
+  photos?.now(screens);
+  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, boards, notes: [...told.keys()], comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map((c) => {
     const foreign = proposals.some((p) => p.id === c.place) && c.board !== c.place;
     return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: foreign ? c.target : c.screen, anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor };
   }) };
@@ -146,6 +158,8 @@ export async function serve(root, { port = 0, onLeave } = {}) {
   const own = edition();
   const app = new Map([...PAGE, "frame.js", "tokens.js"].map((name) => [name, fs.readFileSync(new URL(name, APP))]));
   let origin;
+  const tell = (text) => { for (const res of listeners) res.write(text); };
+  const photos = album(root, { edition: own, address: () => `${origin}/`, files, tell: (photo) => tell(`event: photo\ndata: ${JSON.stringify(photo)}\n\n`) });
 
   const send = (res, status, body, type = "text/plain; charset=utf-8", headers = {}) => res.writeHead(status, {
     "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin", "referrer-policy": "no-referrer", "x-dns-prefetch-control": "off", ...headers,
@@ -178,8 +192,20 @@ export async function serve(root, { port = 0, onLeave } = {}) {
   }
 
   // An open page goes on when the canvas opens again, with another key for the files: it may show any of them.
-  function page(res, asked) {
-    if (asked === "project") return send(res, 200, JSON.stringify({ ...forPage(load(root), files), edition: own }), "application/json; charset=utf-8");
+  function page(req, res, asked) {
+    if (asked === "who") return send(res, 200, JSON.stringify({ root: path.resolve(root), edition: own }), "application/json; charset=utf-8");
+    if (asked === "project") {
+      // Read from the disk every time. The page that already has this same answer does nothing with it.
+      const text = together(() => JSON.stringify({ ...forPage(load(root), files, photos), edition: own }));
+      const etag = `"${crypto.createHash("sha256").update(text).digest("hex").slice(0, 32)}"`;
+      if (req.headers["if-none-match"] === etag) return send(res, 304, undefined, undefined, { etag });
+      return send(res, 200, text, "application/json; charset=utf-8", { etag });
+    }
+    const [, photo, ext] = asked.match(/^photo\/(\w+)\.(webp|json)$/) || [];
+    if (photo) {
+      const data = photos.file(photo, ext);
+      return data ? send(res, 200, data, ext === "webp" ? TYPES[".webp"] : "application/json; charset=utf-8", { "cache-control": "private, max-age=86400, immutable" }) : send(res, 404, "Not found");
+    }
     if (asked === "events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "cross-origin-resource-policy": "same-origin" });
       res.write("retry: 1000\n\n");
@@ -214,6 +240,7 @@ export async function serve(root, { port = 0, onLeave } = {}) {
       res.on("close", onLeave);
       return answer(200, {});
     }
+    if (asked === "photos") return Array.isArray(data.names) && data.names.every((n) => typeof n === "string") ? answer(200, photos.want(data.names)) : answer(400, { error: "Send the names of the photos." });
     try {
       return answer(200, WRITES.get(asked)(root, data));
     } catch (error) {
@@ -229,9 +256,9 @@ export async function serve(root, { port = 0, onLeave } = {}) {
       const from = req.headers.origin;
       if (`http://${req.headers.host}` !== origin || (from !== undefined && from !== origin && !(area && from === "null"))) return send(res, 403, "Forbidden");
       if (asked === undefined || (area && !same(key, filesKey))) return send(res, 404, "Not found");
-      if (req.method === "POST" && !area && (WRITES.has(asked) || asked === "leave")) return await write(req, res, asked);
+      if (req.method === "POST" && !area && (WRITES.has(asked) || ["leave", "photos"].includes(asked))) return await write(req, res, asked);
       if (req.method !== "GET") return send(res, 405, "Method not allowed", undefined, { allow: "GET" });
-      return area ? screens(res, asked, query) : page(res, asked);
+      return area ? screens(res, asked, query) : page(req, res, asked);
     } catch (error) {
       if (res.headersSent) return res.destroy();
       return send(res, 500, error.message);
@@ -240,19 +267,24 @@ export async function serve(root, { port = 0, onLeave } = {}) {
   await new Promise((resolve, reject) => server.once("error", reject).listen(port, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
 
-  const tell = (text) => { for (const res of listeners) res.write(text); };
+  // Many changes together are one notice, which comes at most a second after the first of them.
   let soon;
+  let first = 0;
   const watcher = fs.watch(root, { recursive: true }, (_, name) => {
     if (name && (name.split(path.sep)[0] === ".cache" || name.endsWith(".tmp"))) return;
     clearTimeout(soon);
-    soon = setTimeout(() => tell("event: change\ndata:\n\n"), 60);
+    first ||= Date.now();
+    soon = setTimeout(() => {
+      first = 0;
+      tell("event: change\ndata:\n\n");
+    }, Math.max(0, Math.min(150, first + 1000 - Date.now())));
   });
   watcher.on("error", () => {}); // The page also asks again when it comes back to the front.
 
   const close = () => {
     clearTimeout(soon);
     watcher.close();
-    return new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); });
+    return Promise.all([photos.close(), new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); })]);
   };
   return {
     url: `${origin}/`,

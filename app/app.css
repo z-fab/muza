@@ -36,6 +36,8 @@ body.no-side .side{display:none}
 .stage:not(.m-use) .frame::after{content:"";position:absolute;inset:0}
 /* Until its page is ready a screen is a sheet with a soft shine, and the page comes in over it. */
 .frame iframe.coming{opacity:0}
+.frame .photo{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;user-select:none}
+.proto .frame .photo{display:none}
 .proto .frame iframe{transition:none}
 .frame:is(.off,.loading){background:var(--sheet)}
 .frame.loading::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,var(--shine) 50%,transparent 70%);animation:shine 1.6s ease-in-out infinite}

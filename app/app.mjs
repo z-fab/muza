@@ -1,4 +1,4 @@
-import { GAP, actionsAt, apart, areaAt, beside, center, destination, elementAt, fit, isMissing, near, over, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "./geometry.mjs";
+import { GAP, actionsAt, apart, areaAt, beside, center, destination, elementAt, fit, fromCenter, isMissing, near, over, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "./geometry.mjs";
 import { line, quick, renamed, unwritten, withPending, without } from "./pending.mjs";
 import { audit, compose, count, day, dot, esc, filtered, hint, icon, list, mark, notes, screens, thread } from "./views.mjs";
 import { WORDS } from "./words.mjs";
@@ -57,7 +57,7 @@ const drafts = new Map(); // What was typed and not sent yet, by box.
 const heights = new Map(); // By target: what each screen said, kept while it is out of the canvas.
 const spots = new Map(); // By target: where its elements are.
 const entering = new Set(); // The targets that are still entering: what is not seen may still appear.
-const frames = new Map(); // By id: { info, element, iframe, old, src }: "old" is the version before, shown until the new one is ready.
+const frames = new Map(); // By id: { info, element, iframe, old, src }: "old" is the version before, shown until the new one is ready, and "photo" what is there from far.
 let drawn = []; // What follows the camera: { element, at() }
 let names = []; // The name over each screen: { element, need }, with the width it asks for.
 let bars = []; // The actions of each screen: { id, element, name, room, sizes, spot }
@@ -96,49 +96,83 @@ function arrange() {
   }
 }
 
-// Only what is near the window is a living page. The ones far away give their place to a blank sheet.
+// From far each screen is a photo of its version, and from near it is a living page. A screen with no photo yet is a page
+// from far too, and the photos are taken later, when nothing is loading.
+const NEAR = 0.4; // The zoom that shows enough of a screen to judge it.
+const FAR = 0.35; // It only goes back to the photos a little after, so the limit does not blink.
+const MOST = 12; // Living pages at a time, among the ones that have a photo.
+const COMING = [6, 24]; // Pages that load together: a few until the first one is there, so that it comes early.
 const KEEP = 12;
+let isNear = false;
+const taken = new Map(); // By name of photo: how tall it is. The ones that were taken after the data came.
+const broken = new Set(); // The photos that did not open.
+const photoOf = ({ photo, tall }) => (!photo || broken.has(photo) ? 0 : tall || taken.get(photo) || 0);
+const hasPhoto = (f) => Boolean(f.photo) && f.photo.name === f.info.photo;
+const isComing = (f) => Boolean(f.iframe?.classList.contains("coming"));
+// What is on the screen is the version there is now, and not the one before.
+const isShown = (f) => (f.iframe && f.src === f.info.src && !isComing(f)) || (hasPhoto(f) && !f.old);
 function mount() {
   if (!board) return;
   const view = bounds;
   const live = proto?.id;
-  const wanted = new Set(near(layout.boxes, cam, view, 0.5));
+  isNear = cam.z >= (isNear ? FAR : NEAR);
+  const wanted = fromCenter(layout.boxes, cam, view, near(layout.boxes, cam, view, 0.5));
   const keep = new Set(near(layout.boxes, cam, view, 2));
-  let living = [...frames.values()].filter((f) => f.iframe).length;
-  for (const [id, f] of frames) {
-    if (f.iframe && f.src !== f.info.src) {
-      if (wanted.has(id) && f.info.src) retire(f);
+  const real = new Set(wanted.filter((id, n) => id === live || id === selected || (isNear && n < MOST) || !photoOf(frames.get(id).info)));
+  const shown = new Set(wanted);
+  let living = 0;
+  let coming = 0;
+  let most = COMING[0];
+  for (const f of frames.values()) {
+    living += Boolean(f.iframe);
+    coming += isComing(f);
+    if (isShown(f)) [, most] = COMING;
+  }
+  for (const id of [...wanted, ...[...frames.keys()].filter((k) => !shown.has(k))]) {
+    const f = frames.get(id);
+    const { info } = f;
+    if (f.iframe && f.src !== info.src) {
+      coming -= isComing(f);
+      if (shown.has(id) && info.src) retire(f);
       else unmount(f);
       living -= 1;
     }
-    if (!f.iframe && wanted.has(id) && f.info.src) {
+    if (id !== live && info.src && photoOf(info)) develop(f); // Of the whole board: they are light, and a jump far away finds them there.
+    if (!f.iframe && real.has(id) && info.src && (coming < most || id === live || id === selected)) {
       const iframe = document.createElement("iframe");
       iframe.sandbox = "allow-scripts allow-forms";
       iframe.name = `${id === live ? "live" : ""} ${slow ? "slow" : ""}`;
       iframe.tabIndex = id === live && mode === "use" ? 0 : -1;
-      iframe.title = f.info.name;
+      iframe.title = info.name;
       // On the canvas "vh" is a part of the first window; in the prototype, of the window there is.
-      iframe.src = id === live ? f.info.src.replace(/([?&])h=\d+/, `$1h=${layout.boxes[id].height}`) : f.info.src;
+      iframe.src = id === live ? info.src.replace(/([?&])h=\d+/, `$1h=${layout.boxes[id].height}`) : info.src;
       if (id === live) proto.steps = [];
       f.iframe = iframe;
-      f.src = f.info.src;
-      failures.delete(f.info.target);
+      f.src = info.src;
+      failures.delete(info.target);
       iframe.className = "coming";
       iframe.addEventListener("load", () => reveal(f, iframe));
       setTimeout(() => reveal(f, iframe), 10000); // A file that never ends to load does not hide the screen.
-      f.element.classList.toggle("loading", !f.old);
       f.element.append(iframe);
       living += 1;
-    } else if (f.iframe && !keep.has(id) && living > KEEP) {
+      coming += 1;
+    } else if (f.iframe && (shown.has(id) ? !real.has(id) && hasPhoto(f) : !keep.has(id) && living > KEEP)) {
+      coming -= isComing(f);
       unmount(f);
       living -= 1;
     }
-    f.element.classList.toggle("off", !f.iframe);
+    // The photo knows where the elements are, for the pins and the comments.
+    if (!f.iframe && hasPhoto(f) && !spots.has(info.target)) tellPhoto(f);
+    f.element.classList.toggle("loading", !f.old && !(f.photo && id !== live) && (isComing(f) || (!f.iframe && real.has(id) && Boolean(info.src))));
+    f.element.classList.toggle("off", !f.iframe && !f.photo && !f.old);
   }
+  askPhotos(wanted);
 }
+let mounting = 0;
+const mountSoon = () => { mounting ||= requestAnimationFrame(() => { mounting = 0; mount(); }); };
 // The version that is on the screen stays there until the new one can take its place.
 function retire(f) {
-  if (f.iframe.classList.contains("coming")) f.iframe.remove();
+  if (isComing(f)) f.iframe.remove();
   else {
     f.old?.remove();
     f.old = f.iframe;
@@ -149,15 +183,132 @@ function reveal(f, iframe) {
   if (f.iframe !== iframe || !iframe.classList.contains("coming")) return;
   iframe.classList.remove("coming");
   f.element.classList.remove("loading");
-  const { old } = f;
+  const { old, photo } = f;
   f.old = null;
-  if (old) setTimeout(() => old.remove(), 250); // After the new one covers it.
+  if (photo && !hasPhoto(f)) f.photo = null;
+  setTimeout(() => { // After the new one covers it.
+    old?.remove();
+    if (photo !== f.photo) photo?.remove();
+  }, 250);
+  mountSoon(); // Another one can load.
 }
 function unmount(f) {
-  f.iframe.remove();
+  f.iframe?.remove();
   f.old?.remove();
   f.iframe = f.old = null;
   f.element.classList.remove("loading");
+}
+// The photo of this version comes under what is there, and takes its place when it is ready.
+function develop(f) {
+  const name = f.info.photo;
+  if (hasPhoto(f) || f.next?.name === name) return;
+  const image = new Image();
+  image.name = name;
+  image.alt = "";
+  image.className = "photo";
+  image.draggable = false;
+  image.src = `photo/${name}.webp`;
+  f.next = image;
+  image.decode().then(() => {
+    if (f.next !== image) return;
+    f.next = null;
+    if (f.info.photo !== name) return;
+    f.photo?.remove();
+    f.photo = image;
+    f.element.prepend(image);
+    if (!f.iframe) {
+      f.old?.remove();
+      f.old = null;
+      tellPhoto(f);
+    }
+    mountSoon();
+  }, () => {
+    if (f.next === image) f.next = null;
+    broken.add(name);
+    mountSoon();
+  });
+}
+async function tellPhoto(f) {
+  const name = f.info.photo;
+  if (f.telling === name) return;
+  f.telling = name;
+  const said = await fetch(`photo/${name}.json`).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+  f.telling = "";
+  if (!said || !Array.isArray(said.places) || f.iframe || f.info.photo !== name || frames.get(f.info.id) !== f) return;
+  if (said.error) broke(f, said.error);
+  placed(f, said.places, false);
+}
+// Asks for the photos that this board does not have, from the center of the window, when nothing is loading.
+let noPhotos = false; // There is no browser to take them.
+let wish;
+const wished = new Set();
+function askPhotos(order) {
+  clearTimeout(wish);
+  if (noPhotos || proto) return;
+  const missing = () => [...new Set([...order, ...frames.keys()])].map((id) => frames.get(id)?.info).filter((i) => i?.src && i.photo && !photoOf(i) && !broken.has(i.photo)).map((i) => i.photo);
+  if (!missing().some((n) => !wished.has(n))) return;
+  wish = setTimeout(async () => {
+    if (document.hidden || [...frames.values()].some(isComing)) return askPhotos(order);
+    const names = missing();
+    for (const n of names) wished.add(n);
+    const res = await fetch("photos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ names }) }).catch(() => null);
+    if (res?.ok) noPhotos = (await res.json()).off;
+    else for (const n of names) wished.delete(n);
+    return undefined;
+  }, 1500);
+}
+function photoTaken({ name, tall }) {
+  taken.set(name, tall);
+  for (const f of frames.values()) if (f.info.photo === name) measured(f);
+  mountSoon();
+}
+// With no page to say it, the photo says how tall the screen is.
+function measured(f) {
+  const tall = photoOf(f.info);
+  // What the living page of this same version said is worth more.
+  if (!tall || f.iframe || (f.src === f.info.src && heights.has(f.info.target)) || heights.get(f.info.target) === tall) return;
+  heights.set(f.info.target, tall);
+  redo(true);
+}
+// Many screens speak at the same time while they load: what follows from it is drawn once.
+let due = null;
+function redo(all) {
+  if (due) {
+    due.all ||= all;
+    return;
+  }
+  due = { all };
+  requestAnimationFrame(() => {
+    const now = due;
+    due = null;
+    if (!board) return;
+    if (now.all && !proto) {
+      arrange();
+      if (untouched) look(opening());
+    }
+    labels();
+    if (opened?.kind === "thread") box();
+    draw();
+  });
+}
+function placed(f, places, comes) {
+  const list = places.slice(0, 5000).filter((o) => Array.isArray(o) && typeof o[0] === "string" && (o.length === 5 || o.length === 9) && o.slice(1).every(Number.isFinite));
+  const names = (l) => l && JSON.stringify(l.map((o) => o[0]));
+  const before = spots.get(f.info.target);
+  const waited = entering.has(f.info.target);
+  spots.set(f.info.target, list);
+  if (comes) entering.add(f.info.target);
+  else entering.delete(f.info.target);
+  if (names(before) !== names(list) || waited !== entering.has(f.info.target)) redo(false);
+  draw();
+  const waiting = data.comments.find((c) => c.id === flyTo);
+  if (waiting?.frame === f.info.id && waiting.board === board.id && isKnown(waiting)) reach(waiting);
+}
+function broke(f, message) {
+  failures.set(f.info.target, { src: f.info.src, text: T.scriptError(String(message).slice(0, 300)) });
+  if (f.info.id === proto?.id) toast(failure(f.info), true);
+  redo(false);
+  sidebar();
 }
 
 addEventListener("message", (e) => {
@@ -167,20 +318,7 @@ addEventListener("message", (e) => {
   const live = f.info.id === proto?.id;
   if (live) reveal(f, f.iframe); // In the prototype the entrance of the screen has to be seen from its start.
   if (said.muza === "places" && Array.isArray(said.list)) {
-    const list = said.list.slice(0, 5000).filter((o) => Array.isArray(o) && typeof o[0] === "string" && (o.length === 5 || o.length === 9) && o.slice(1).every(Number.isFinite));
-    const names = (l) => l && JSON.stringify(l.map((o) => o[0]));
-    const before = spots.get(f.info.target);
-    const waited = entering.has(f.info.target);
-    spots.set(f.info.target, list);
-    if (said.entering === true) entering.add(f.info.target);
-    else entering.delete(f.info.target);
-    if (names(before) !== names(list) || waited !== entering.has(f.info.target)) {
-      labels();
-      if (opened?.kind === "thread") box();
-    }
-    draw();
-    const waiting = data.comments.find((c) => c.id === flyTo);
-    if (waiting?.frame === f.info.id && waiting.board === board.id && isKnown(waiting)) reach(waiting);
+    placed(f, said.list, said.entering === true);
   } else if (said.muza === "top" && typeof said.name === "string") {
     top = { frame: f.info.id, x: said.x, y: said.y, name: said.name };
     answered();
@@ -200,18 +338,8 @@ addEventListener("message", (e) => {
     if (heights.get(f.info.target) === height) return;
     if (live) return; // There it is as tall as the window.
     heights.set(f.info.target, height);
-    if (proto) return;
-    arrange();
-    labels();
-    if (untouched) look(opening());
-    else draw();
-  } else if (said.muza === "error" && !failure(f.info)) {
-    failures.set(f.info.target, { src: f.src, text: T.scriptError(String(said.message).slice(0, 300)) });
-    if (live) toast(failure(f.info), true);
-    labels();
-    sidebar();
-    draw();
-  }
+    if (!proto) redo(true);
+  } else if (said.muza === "error" && f.src === f.info.src && !failure(f.info)) broke(f, said.message);
 });
 
 /* ---------- the camera ---------- */
@@ -822,14 +950,14 @@ function act(action, body, more = {}) {
       const made = await send(action, p.on ? { ...body, id: p.on } : body);
       if (action === "comment") follow(p.id, made.comment.id);
       pending = pending.map((x) => (x.key === key ? { ...x, saved: true } : x));
-      if (action === "comment") update();
+      update();
       return made;
     } catch (error) {
       undo(p, error);
       return null;
     }
-  }).then(async (made) => {
-    await refresh().catch(failing);
+  }).then((made) => {
+    quietly(); // It is written: nobody waits for the whole project to come again.
     return made;
   });
 }
@@ -873,16 +1001,15 @@ function sendText() {
   return box(true);
 }
 // The version before stays on the screen while the new one loads: nobody decides about what did not appear yet.
-const isComing = (id) => Boolean(frames.get(id)?.iframe?.classList.contains("coming"));
 async function approve(id, seen) {
-  if (isComing(id) || !frames.get(id).iframe) return toast(T.notShown);
+  if (!isShown(frames.get(id))) return toast(T.notShown);
   const { info } = frames.get(id);
   if (await act("approve", { target: info.target, seen })) toast(T.approvedNow(info.name));
 }
 // What was on the screen when the user clicked is what they decide about.
 function askOption(n) {
   const g = groupsOf(board).filter((x) => !x.current)[n];
-  if (g.frames.some(isComing)) return toast(T.notShown);
+  if (g.frames.map((id) => frames.get(id)).some((f) => (f.iframe || f.photo || f.old) && !isShown(f))) return toast(T.notShown);
   const infos = g.frames.map((id) => frames.get(id).info);
   const wish = { proposal: board.id, round: roundOf(board), option: n, seen: Object.fromEntries(infos.map((i) => [i.target, i.seen])) };
   // A change in the Design System says first which screens it reaches.
@@ -1173,6 +1300,7 @@ function select(id) {
   if (selected && see(board, selected)) sidebar();
   labels();
   history.replaceState(null, "", board ? `#${board.id}${selected ? `:${selected}` : ""}` : "#");
+  mountSoon(); // The selected screen is a living page.
   draw();
 }
 function show(next, wanted = "") {
@@ -1180,6 +1308,8 @@ function show(next, wanted = "") {
   if (mode === "use") setMode("move");
   for (const f of frames.values()) f.element.remove();
   frames.clear();
+  wished.clear(); // The list of this board takes the place of the one before.
+  isNear = false;
   board = next;
   listing = false;
   unfold(board);
@@ -1206,12 +1336,13 @@ function sync() {
   const before = new Map(frames);
   frames.clear();
   for (const info of list) {
-    const f = before.get(info.id) || { element: node('<div class="frame off"></div>'), iframe: null, src: "" };
+    const f = before.get(info.id) || { element: node('<div class="frame off"></div>'), iframe: null, old: null, photo: null, next: null, src: "" };
     if (!f.element.isConnected) world.append(f.element);
     f.element.classList.toggle("won", !board.choice || (board.choice.round === roundOf(board) && board.rounds[board.choice.round].options[board.choice.option].frames.includes(info.id)));
     f.element.dataset.id = info.id;
     f.info = info;
     frames.set(info.id, f);
+    measured(f);
   }
   if (proto && !frames.has(proto.id)) {
     shut(); // Its screen left the board.
@@ -1268,14 +1399,24 @@ function failing(error) {
   box.hidden = false;
   $("#bar").hidden = true;
 }
+let version = ""; // Of the last answer.
 async function pull() {
   let written = [];
   const fresh = await turn(async () => {
     written = pending.filter((p) => p.saved).map((p) => p.key); // What this answer already has.
-    const res = await fetch("project").catch(() => { throw OFFLINE; });
+    const res = await fetch("project", { headers: data && version ? { "if-none-match": version } : {} }).catch(() => { throw OFFLINE; });
+    if (res.status === 304) return null;
     if (!res.ok) throw new Error(await res.text());
-    return res.json();
+    const answer = await res.json();
+    version = res.headers.get("etag");
+    return answer;
   });
+  if (!fresh) { // Nothing changed since the last time.
+    const left = pending.filter((p) => !written.includes(p.key));
+    if (left.length === pending.length) return undefined;
+    pending = left;
+    return update();
+  }
   const first = !data;
   // This page may not understand the data of another edition. It does not reload by itself: a comment may be half written here.
   if (ready && fresh.edition !== truth.edition) {
@@ -1285,6 +1426,7 @@ async function pull() {
   }
   T = { ...WORDS[fresh.lang], command: COMMAND };
   for (const b of fresh.boards) {
+    for (const f of b.frames) f.notes = f.notes.map((n) => fresh.notes[n]);
     if (b.group === "foundations" || b.id === "~system/tokens") b.name = T.foundations;
     for (const f of b.frames) {
       if (f.kind !== "tokens") continue;
@@ -1330,9 +1472,11 @@ function listen() {
   const connect = () => {
     const events = new EventSource("events");
     events.addEventListener("change", quietly);
+    events.addEventListener("photo", (e) => photoTaken(JSON.parse(e.data)));
     events.onopen = () => {
       if (lost) toast(T.back);
       lost = false;
+      wished.clear(); // The canvas may be another one, which was asked for nothing.
       quietly();
     };
     events.onerror = () => {

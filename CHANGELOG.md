@@ -1,5 +1,14 @@
 # muza plugin changelog
 
+## 0.10.0 - unreleased
+
+- The canvas stays quick with hundreds of screens. A comment or an approval is written in a fraction of a second, where a project with 264 screens took more than two.
+- From far, each screen is a photo of its exact version. From 40% of zoom on, and when it is selected, it is the living page. The photos are taken in the background by the Chrome, Edge, Brave or Chromium of the computer, stay in `.muza/.cache/photos`, and are taken again only when the screen changes. With no browser there are only living pages.
+- With no photo yet, the screens load from the middle of the window to the outside.
+- Many files that change together update the canvas once.
+- `muza open` finds the canvas that is already open also in a large project, and no longer opens another one.
+- `muza shot` waits for the screen to be painted, so a picture never comes empty.
+
 ## 0.9.4 - 2026-12-30
 
 - The page no longer freezes when two marks of an audit or of the notes are on the same place.

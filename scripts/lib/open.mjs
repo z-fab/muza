@@ -14,7 +14,9 @@ const addressOf = (root) => `http://127.0.0.1:${portOf(root)}/`;
 
 async function answers(url, root) {
   try {
-    const res = await fetch(`${url}project`, { signal: AbortSignal.timeout(1500), redirect: "error" });
+    const ask = (what, patience) => fetch(`${url}${what}`, { signal: AbortSignal.timeout(patience), redirect: "error" });
+    let res = await ask("who", 3000);
+    if (res.status === 404) res = await ask("project", 8000); // Up to 0.9.4 only the whole project says it, and a large one takes time.
     const data = res.ok ? await res.json() : {};
     return data.root === path.resolve(root) ? { url, edition: data.edition } : null;
   } catch {

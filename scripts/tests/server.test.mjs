@@ -322,7 +322,7 @@ test("the data tells what a screen uses, what an item reaches and where it was i
   const button = frameOf(data, "system/button", "button");
   assert.deepEqual(button.affects, ["home/desktop"]);
   assert.deepEqual(button.implemented, { path: "src/button.js", class: "btn" });
-  assert.equal(button.notes[0].title, "Hover");
+  assert.equal(data.notes[button.notes[0]].title, "Hover");
   assert.deepEqual(frameOf(data, "system/tokens", "tokens").affects, ["home/desktop", "home/mobile"]);
   put(repo, "system/tokens-b.css", TOKENS.replace("8px", "9px"));
   data = await state();
@@ -388,9 +388,10 @@ test("a note of one size holds for the other sizes that have its element", async
     { id: "tablet", name: "Tablet", width: 800, file: "desktop.html" },
     { id: "mobile-b", name: "Mobile B", width: 390, file: "mobile.html", alternativeOf: "mobile", notes: [note("title", "Only here")] },
   ] });
-  const { boards } = await state();
+  const { boards, notes } = await state();
+  assert.equal(notes.length, 5, "each note goes once");
   const frames = [...boards.find((b) => b.id === "home").frames, ...boards.find((b) => b.id === "~home/mobile").frames.filter((f) => !f.current)];
-  const titles = Object.fromEntries(frames.map((f) => [f.id, f.notes.map((n) => n.title)]));
+  const titles = Object.fromEntries(frames.map((f) => [f.id, f.notes.map((n) => notes[n].title)]));
   assert.deepEqual(titles, { desktop: ["Title", "Button", "Page"], mobile: ["Title"], tablet: ["Title", "Button", "Page"], "home/mobile-b": ["Only here", "Title"] });
 });
 test("a comment of the prototype takes its steps, and an old one without them is read", async (t) => {
