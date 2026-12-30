@@ -19,9 +19,9 @@ test("the example passes check, with something in each situation", async (t) => 
   assert.deepEqual([data.errors, data.warnings], [[], []]);
   const status = (await json(repo, "status")).data;
   const of = (target) => status.items.find((i) => i.target === target);
-  assert.equal(of("home/desktop").situation, "approved");
-  assert.equal(of("home/desktop").audit.conforms, false);
-  assert.equal(of("home/desktop-b").alternativeOf, "desktop");
+  assert.equal(of("home/overview").situation, "approved");
+  assert.equal(of("home/overview").audit.conforms, false);
+  assert.equal(of("home/overview-b").alternativeOf, "overview");
   assert.equal(of("system/amount").situation, "draft");
   assert.deepEqual([...new Set(status.comments.map((c) => c.waitsFor))].sort(), ["agent", "user"]);
 });

@@ -2,9 +2,8 @@
   "name": "Home",
   "screens": [
     {
-      "id": "desktop",
-      "name": "Desktop",
-      "width": 1440,
+      "id": "overview",
+      "name": "Overview",
       "notes": [
         {
           "anchor": "chart",
@@ -21,14 +20,7 @@
           "effect": "Each row comes up 10px, 60ms after the one before",
           "duration": "420ms",
           "curve": "--ease-out"
-        }
-      ]
-    },
-    {
-      "id": "mobile",
-      "name": "Mobile",
-      "width": 390,
-      "notes": [
+        },
         {
           "anchor": "top.menu",
           "title": "Menu",
@@ -40,15 +32,16 @@
       ]
     },
     {
-      "id": "mobile-menu",
-      "name": "Mobile, open menu",
-      "width": 390
+      "id": "menu",
+      "name": "Open menu",
+      "widths": [
+        "Mobile"
+      ]
     },
     {
-      "id": "desktop-b",
-      "name": "Desktop, bills first",
-      "width": 1440,
-      "alternativeOf": "desktop"
+      "id": "overview-b",
+      "name": "Overview, bills first",
+      "alternativeOf": "overview"
     }
   ]
 }

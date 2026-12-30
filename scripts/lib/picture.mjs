@@ -200,7 +200,7 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
   };
   const find = async (mk, act) => {
     const box = await run(boxOf(mk));
-    if (box.missing) throw Object.assign(new Error(`"${mk}" ${box.missing}.`), { known: true });
+    if (box.missing) throw Object.assign(new Error(`"${mk}" ${box.missing}.`), { known: true, absent: true });
     if (act && box.covered) add(`"${mk}" is covered by something else in the middle, so it does not get the pointer.`);
     return box;
   };
@@ -249,7 +249,7 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     }
     if (asks.scroll !== undefined) {
       await arm("scroll");
-      if (!await run(scrollTo(asks.scroll))) throw Object.assign(new Error(`"${asks.scroll}" is not visible in this screen.`), { known: true });
+      if (!await run(scrollTo(asks.scroll))) throw Object.assign(new Error(`"${asks.scroll}" is not visible in this screen.`), { known: true, absent: true });
       await settle("scroll");
     }
     for (const [i, mk] of asks.click.entries()) {
@@ -326,7 +326,7 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     if (!half) return shot;
     return { ...shot, ...(half ? { places: await run("window.__muza") || [], whole: height < TALLEST } : {}) };
   } catch (error) {
-    return { target: frame.target, file: null, problems: [...problems, error.known ? error.message : `No picture: ${clean(error.message)}`] };
+    return { target: frame.target, file: null, ...(error.absent ? { absent: true } : {}), problems: [...problems, error.known ? error.message : `No picture: ${clean(error.message)}`] };
   } finally {
     if (!kept) await page.close();
   }

@@ -5,7 +5,8 @@ import path from "node:path";
 import { at, commit, emptyRepo, json, page, project, put, read, readJson, run, TOKENS } from "./helpers.mjs";
 import { addComment } from "../lib/actions.mjs";
 
-const codes = (r) => [...r.data.errors, ...r.data.warnings].map((p) => p.code).sort();
+// The screens of these projects have a width of their own, and what check says about that has its test in widths.test.mjs.
+const codes = (r) => [...r.data.errors, ...r.data.warnings].map((p) => p.code).filter((c) => c !== "one_width").sort();
 const add = (repo, over = {}) => addComment(path.join(repo, ".muza"), { target: "home/desktop", anchor: "cta", at: [0.9, 0.66], text: "Bigger", ...over });
 const situation = async (repo, target) => (await json(repo, "status")).data.items.find((i) => i.target === target).situation;
 
@@ -57,7 +58,7 @@ test("check accepts a well-formed project", async (t) => {
 for (const [name, code, change] of [
   ["broken JSON", "bad_json", (r) => put(r, "boards/home/board.json", "{")],
   ["a screen with no file", "missing_file", (r) => fs.rmSync(at(r, "boards/home/mobile.html"))],
-  ["a screen with no width", "bad_board", (r) => put(r, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "D" }, { id: "mobile", name: "M", width: 390 }] })],
+  ["a screen with a width that is not a number", "bad_board", (r) => put(r, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "D", width: "large" }, { id: "mobile", name: "M", width: 390 }] })],
   ["two screens with the same id", "bad_board", (r) => put(r, "boards/home/board.json", { name: "Home", screens: ["desktop", "mobile", "mobile"].map((id) => ({ id, name: id, width: 9 })) })],
   ["an alternative of nothing", "bad_board", (r) => put(r, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "D", width: 9 }, { id: "mobile", name: "M", width: 9, alternativeOf: "tablet" }] })],
   ["an external address", "external", (r) => put(r, "boards/home/mobile.html", page('<img data-mk="a" src="https://example.com/a.png">'))],
@@ -503,7 +504,7 @@ test("a name that a script puts together is only for the canvas to check, in one
   add(repo, { anchor: "part.1" });
   add(repo, { target: "home/mobile", anchor: "lost" });
   const { data } = await json(repo, "check");
-  assert.deepEqual(data.warnings.map((w) => w.code).sort(), ["comment_without_place", "made_by_script", "note_without_place"], "the other screen is as before");
+  assert.deepEqual(codes({ data }), ["comment_without_place", "made_by_script", "note_without_place"], "the other screen is as before");
   assert.match(data.warnings.find((w) => w.code === "made_by_script").message, /home\/desktop .*: part\.2, part\.1\.$/);
   const { out } = await run(repo, "status", "home");
   assert.match(out, /home\/desktop · part\.1 \(made by a script\)/);

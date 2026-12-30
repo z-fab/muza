@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Send money</title><link rel="stylesheet" href="../../system/base.css"><link rel="stylesheet" href="../../system/button/style.css"><link rel="stylesheet" href="../../system/field/style.css"><link rel="stylesheet" href="../../system/amount/style.css"><link rel="stylesheet" href="send.css"></head>
-<body class="is-small is-done">
+<body class="is-done">
 <header class="bar"><div class="brand">Halden</div><a href="home" data-mk="back">Back to the overview</a></header>
 <main>
   <form novalidate data-mk="form">
@@ -12,7 +12,7 @@
     <div class="field" data-mk="field.message"><label for="message">Message for who receives</label><input id="message" autocomplete="off" value="Invoice 2042"></div>
     <button class="button" data-mk="send"><span>Send <span data-amount>€1,240.00</span></span></button>
   </form>
-  <section class="sent" data-mk="sent"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25l10 10 19-21"/></svg><h1><span data-amount>€1,240.00</span> is on its way</h1><p><span data-name>Norrland Paper</span> gets it today, before 18:00.</p><button class="button plain" type="button" data-go="mobile" data-again>Send another</button></section>
+  <section class="sent" data-mk="sent"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25l10 10 19-21"/></svg><h1><span data-amount>€1,240.00</span> is on its way</h1><p><span data-name>Norrland Paper</span> gets it today, before 18:00.</p><button class="button plain" type="button" data-go="form" data-again>Send another</button></section>
   <aside data-mk="summary"><h2 data-name>Norrland Paper</h2><dl><div><dt>Arrives</dt><dd>Today, before 18:00</dd></div><div><dt>Fee</dt><dd>None</dd></div><div><dt>Left in the account</dt><dd data-left>€47,010.00</dd></div></dl></aside>
 </main>
 <script src="../../system/amount/amount.js"></script>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Worker } from "node:worker_threads";
-import { GAP, HEAD, LINE, actionsAt, apart, areaAt, MOST_STEPS, beside, center, destination, elementAt, fit, fromCenter, isMissing, near, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "../../app/geometry.mjs";
+import { GAP, HEAD, LINE, actionsAt, apart, areaAt, MOST_STEPS, beside, center, destination, elementAt, fit, fromCenter, inWidth, isMissing, near, partOf, place, pointOf, prototypeSize, regionAt, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "../../app/geometry.mjs";
 
 const frame = (id, width, height, alternativeOf = "") => ({ id, width, height, alternativeOf });
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -27,19 +27,17 @@ test("without alternatives there is no area", () => assert.deepEqual(place([fram
 
 const VIEW = { width: 1200, height: 800 };
 const BAR = { width: 120, height: 36 };
-test("the actions stay at the top right of the screen, above it", () => {
-  assert.deepEqual(actionsAt({ x: 100, y: 200, width: 600, height: 300 }, BAR, VIEW), { x: 580, y: 160, over: false, tight: false });
+test("the actions stay over the name of the screen, from the left", () => {
+  assert.deepEqual(actionsAt({ x: 100, y: 200, width: 600, height: 300 }, BAR, VIEW), { x: 100, y: 132, over: false });
+  assert.deepEqual(actionsAt({ x: 100, y: 200, width: 110, height: 300 }, BAR, VIEW), { x: 100, y: 132, over: false }, "a small screen too");
 });
 test("the actions follow the window when the top or the side of the screen is out of it", () => {
-  assert.deepEqual(actionsAt({ x: 100, y: -500, width: 3000, height: 2000 }, BAR, VIEW), { x: 1072, y: 8, over: true, tight: false });
-});
-test("a small screen has the actions above its name", () => {
-  assert.deepEqual(actionsAt({ x: 100, y: 200, width: 110, height: 300 }, BAR, VIEW), { x: 100, y: 134, over: false, tight: true });
+  assert.deepEqual(actionsAt({ x: -300, y: -500, width: 3000, height: 2000 }, BAR, VIEW), { x: 8, y: 8, over: true });
+  assert.equal(actionsAt({ x: 1130, y: 200, width: 600, height: 300 }, BAR, VIEW).x, 1072);
 });
 test("the actions take the place of the name when they would cover it", () => {
-  assert.equal(actionsAt({ x: 100, y: 60, width: 110, height: 600 }, BAR, VIEW).over, true);
-  assert.equal(actionsAt({ x: 100, y: 84, width: 110, height: 600 }, BAR, VIEW).over, false);
-  assert.equal(actionsAt({ x: 100, y: 30, width: 600, height: 600 }, BAR, VIEW).over, false);
+  assert.equal(actionsAt({ x: 100, y: 70, width: 110, height: 600 }, BAR, VIEW).over, true);
+  assert.equal(actionsAt({ x: 100, y: 76, width: 110, height: 600 }, BAR, VIEW).over, false);
 });
 test("a screen that is leaving the window takes its actions along", () => {
   assert.equal(actionsAt({ x: 100, y: -290, width: 600, height: 320 }, BAR, VIEW), null);
@@ -49,7 +47,7 @@ test("a screen that is leaving the window takes its actions along", () => {
 
 test("actions go higher when the name of the screen takes two lines", () => {
   const o = { x: 100, y: 200, width: 110, height: 300 };
-  assert.equal(actionsAt(o, BAR, VIEW, 40).y, actionsAt(o, BAR, VIEW).y - 14);
+  assert.equal(actionsAt(o, BAR, VIEW, 44).y, actionsAt(o, BAR, VIEW).y - 16);
 });
 test("the room of a screen goes to the next one of its line", () => {
   const { boxes } = place([frame("a", 390, 844), frame("b", 390, 1200), frame("c", 5400, 900)]);
@@ -134,9 +132,9 @@ test("the edge of an area is at the same distance on the four sides, counting it
 
 test("a board with an area opens with the whole area in the window", () => {
   for (const height of [500, 1500, 4000]) {
-    const { size, areas } = place([frame("a", 1440, height), frame("a-b", 1440, height, "a")]);
-    const cam = fit(size, { width: 1200, height: 800 }, true);
-    const area = areaAt(areas[0], cam);
+    const { size, areas, room, over } = place([frame("a", 1440, height), frame("a-b", 1440, height, "a")]);
+    const cam = fit(size, { width: 1200, height: 800 }, over);
+    const area = areaAt(areas[0], cam, room);
     assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1200 && area.y + area.height <= 800 - 54, `${height}`);
   }
 });
@@ -273,4 +271,45 @@ test("the screens load from the middle of the window to the outside", () => {
   const box = (x) => ({ x, y: 0, width: 100, height: 100 });
   const boxes = { left: box(0), middle: box(450), right: box(700), far: box(2000) };
   assert.deepEqual(fromCenter(boxes, { x: 0, y: 0, z: 1 }, { width: 1000, height: 100 }, ["far", "left", "right", "middle"]), ["middle", "right", "left", "far"]);
+});
+
+const wide = (set, height = 900, more = {}) => [1440, 820, 390].map((width, n) => ({ ...frame(n ? `${set}@${width}` : set, width, height * (n + 1)), set, region: true, ...more }));
+test("the widths of a screen stay side by side, in a region of their own", () => {
+  const { boxes, sets, areas } = place([...wide("a"), ...wide("b"), frame("old", 1280, 800)]);
+  assert.deepEqual([boxes.a.x, boxes["a@820"].x, boxes["a@390"].x], [0, 1440 + GAP, 2260 + 2 * GAP]);
+  assert.deepEqual(sets.a, { x: 0, y: 0, width: 2650 + 2 * GAP, height: 2700, region: true });
+  assert.deepEqual(areas.map((a) => a.region), ["a", "b"], "the one with a width of its own has no region");
+  for (const n of ["b", "b@820", "b@390", "old"]) assert.ok(!overlap(boxes[n], sets.a), n);
+});
+test("an alternative in all the widths stays with its official screen", () => {
+  const { sets, areas } = place([...wide("a").slice(1), ...wide("a-b", 900, { alternativeOf: "a" }).slice(1)]);
+  assert.deepEqual(areas.map((a) => [a.id, a.others]), [["a", 1]]);
+  assert.equal(sets["a-b"].x, sets.a.width + 2 * GAP);
+});
+test("the regions and the names over them never cover each other, at any zoom", () => {
+  const { areas, room } = place(Array.from({ length: 9 }, (_, n) => wide(`s${n}`, 400 + n * 300)).flat());
+  assert.ok(new Set(areas.map((a) => a.y)).size > 1);
+  for (let z = 0.02; z <= 4; z *= 1.07) {
+    const shown = areas.map((a) => {
+      const r = regionAt(a, { x: 13, y: -40, z }, room);
+      return r.level === "none" ? r : { ...r, y: r.y - 28, height: r.height + 28 };
+    });
+    shown.forEach((a, n) => shown.slice(n + 1).forEach((b) => assert.ok(!overlap(a, b), `zoom ${z}`)));
+  }
+});
+test("a board with regions opens with the name, the actions and the whole region in the window", () => {
+  for (const height of [300, 900, 3000]) {
+    const { size, areas, room, over } = place(wide("a", height));
+    const cam = fit(size, VIEW, over);
+    const r = regionAt(areas[0], cam, room);
+    assert.ok(r.y - 28 - 40 >= 8 && r.x >= 0 && r.x + r.width <= VIEW.width && r.y + r.height <= VIEW.height - 54, `${height}`);
+  }
+});
+test("a link stays in the width that was chosen, also after a screen that only has another one", () => {
+  const screens = [...wide("home", 900, { screen: "home", page: "home.html" }), { ...frame("menu", 390, 844), set: "menu", region: true, screen: "menu", page: "home.html" }];
+  assert.equal(destination(["home"], { width: 390 }, screens).id, "home@390");
+  assert.equal(destination(["menu"], { width: 1440 }, screens).id, "menu", "not the other screen of the same file");
+  assert.equal(destination(["home"], { width: 1440 }, screens).id, "home");
+  assert.equal(inWidth(screens, "home@390", { width: 800 }).id, "home@820");
+  assert.equal(inWidth(screens.map((s) => ({ ...s, region: true })), "home", { width: 1280, chosen: 390 }).id, "home@390", "a screen of one width in between does not change the choice");
 });

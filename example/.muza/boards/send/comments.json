@@ -2,7 +2,7 @@
   "comments": [
     {
       "id": "a0a703",
-      "screen": "desktop",
+      "screen": "form",
       "anchor": "summary",
       "at": [
         0.7,
@@ -11,11 +11,12 @@
       "text": "Show what is left after the bills too.",
       "status": "open",
       "created": "2026-12-28T13:00:00.000Z",
-      "replies": []
+      "replies": [],
+      "width": 1440
     },
     {
       "id": "d2b55e",
-      "screen": "mobile",
+      "screen": "form",
       "anchor": "field.message",
       "at": [
         0.5,
@@ -30,7 +31,8 @@
           "at": "2026-12-28T13:05:00.000Z",
           "text": "The label now says it is for who receives."
         }
-      ]
+      ],
+      "width": 390
     }
   ]
 }

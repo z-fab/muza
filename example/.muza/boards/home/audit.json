@@ -1,7 +1,7 @@
 {
   "audits": [
     {
-      "screen": "desktop",
+      "screen": "overview",
       "at": "2026-12-28T14:00:00Z",
       "app": "localhost:3000",
       "differences": [
@@ -9,7 +9,8 @@
           "anchor": "hero.send",
           "title": "Height of the button",
           "expected": "48px, with a radius of 12px",
-          "found": "40px, with a radius of 6px"
+          "found": "40px, with a radius of 6px",
+          "width": 1440
         },
         {
           "anchor": "payments.list",
@@ -20,7 +21,7 @@
       ]
     },
     {
-      "screen": "mobile",
+      "screen": "menu",
       "at": "2026-12-28T14:00:00Z",
       "app": "localhost:3000",
       "differences": []

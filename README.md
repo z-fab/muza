@@ -48,7 +48,7 @@ codex plugin add muza@muza
 
 Then ask your agent, in your language:
 
-> *"Use Muza to draw the home page, desktop and mobile."*
+> *"Use Muza to draw the home page."*
 >
 > *"Make the changes I asked for on the canvas."*
 >
@@ -58,6 +58,7 @@ Then ask your agent, in your language:
 
 - **Comment on the screen itself.** Click a point and write. The pin follows the element when the agent redraws the screen.
 - **Compare before you choose.** Ideas come side by side, next to the version you have now. Ask for a mix, get another round, choose one.
+- **See every size at once.** Each screen is one responsive page, shown side by side in the widths of your project, and approved once.
 - **Try it before it is built.** Each screen is a real page, with its states and its motion.
 - **Keep one Design System.** The screens use its tokens and components. Before you approve a change, you see which screens it reaches.
 - **Know what was approved.** If an approved screen changes, Muza says so.
@@ -66,12 +67,16 @@ Then ask your agent, in your language:
 ## How it works
 
 1. You ask for a screen. The agent writes it in `.muza/`, with the tokens and components of the Design System.
-2. You open the canvas and look. **Open** shows a screen as a prototype, in the whole window: use it, follow its links to the other screens, play its animations again or see them in slow motion.
+2. You open the canvas and look. **Open** shows a screen as a prototype, in the whole window: use it, change its width, follow its links to the other screens, play its animations again or see them in slow motion.
 3. You choose **Comment** and click where something should change, on the canvas or in the prototype, with the menu open or the form filled. The canvas does not talk to the agent: go back to your session and ask for the changes.
 4. The agent redraws, looks at the result with `muza shot` in the Chrome, Edge, Brave or Chromium that you already have, and answers each comment. The canvas updates by itself.
 5. You approve. That screen is now the reference of the project.
 
 **The project already has an interface?** The agent proposes the main screens, rebuilds them and the Design System as the app is today, and compares the pictures of both before it shows you. What is inconsistent comes as a list, and each improvement you want becomes a proposal.
+
+The widths are in `.muza/config.json`: desktop and mobile, unless you tell the agent others. Components that change on a phone appear in both sizes too, and each comment stays in the size where you made it.
+
+What you do less often is in the `⋯` of each screen and of the top bar: undo an approval, see where a component is used, archive, bring back.
 
 A blue dot shows what changed since you last opened each screen. When the agent needs a decision from you, it may ask with a comment on the screen.
 
@@ -92,12 +97,12 @@ node scripts/muza.mjs open --repo example
 | | |
 |---|---|
 | `V` `C` | move, comment |
-| `I` `B` | open as a prototype, with the notes of behavior |
+| `I` `B` | open as a prototype, the notes of behavior |
 | wheel, or drag | move the view |
 | `⌘` or `Ctrl` + wheel, pinch | zoom |
 | `1` `0` `2` | fit, 100%, go to the selected screen |
 | `L` `N` | list of comments, next open comment |
-| `C` `R` `S` `F` `Esc` | in the prototype: use or comment, play again, slow motion, fill the monitor, leave |
+| `V` `C` `R` `S` `F` `Esc` | in the prototype: use, comment, play again, slow motion, fill the monitor, leave |
 | `?` | all the shortcuts |
 
 It is served only to your computer, at an address that is always the same in each project. Other sites cannot read it or change it. Each screen runs isolated, with no network and no access to the canvas.

@@ -29,28 +29,22 @@
     "at": "2026-12-29T02:26:42.445Z",
     "said": "Approved, it is good like this."
   },
-  "home/desktop": {
-    "hash": "f190f8b63bfda4e4",
+  "home/overview": {
+    "id": "41ff7543fb79",
+    "hash": "973b307685d6ab23",
     "uses": {
       "system/base.css": "2097efc86a4b8073"
     },
-    "at": "2026-12-29T02:26:42.610Z",
+    "at": "2026-12-30T19:16:03.566Z",
     "said": "Approved, it is good like this."
   },
-  "home/mobile": {
-    "hash": "4818082c179f1d72",
+  "home/menu": {
+    "id": "e8cdb2ea40d3",
+    "hash": "25c740b9ea154774",
     "uses": {
       "system/base.css": "2097efc86a4b8073"
     },
-    "at": "2026-12-29T02:26:42.768Z",
-    "said": "Approved, it is good like this."
-  },
-  "home/mobile-menu": {
-    "hash": "1523ef07e9e57c5a",
-    "uses": {
-      "system/base.css": "2097efc86a4b8073"
-    },
-    "at": "2026-12-29T02:26:42.922Z",
+    "at": "2026-12-30T19:16:03.714Z",
     "said": "Approved, it is good like this."
   }
 }

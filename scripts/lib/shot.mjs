@@ -32,7 +32,8 @@ export function sweep(folder = shotsFolder(), now = Date.now(), temporary = os.t
 }
 
 function wanted(data, target) {
-  const all = data.boards.flatMap((b) => b.frames.filter((f) => !f.current).map((f) => ({ ...f, group: b.group })));
+  // What was approved in a proposal is there and in its own board: one picture is enough.
+  const all = [...new Map(data.boards.flatMap((b) => b.frames.filter((f) => !f.current).map((f) => ({ ...f, group: b.group }))).toReversed().map((f) => [f.key, f])).values()].toReversed();
   const found = target === "system" ? all.filter((f) => f.kind !== "screen") : all.filter((f) => f.target === target);
   if (found.length) return found;
   const board = data.boards.find((b) => ["screens", "proposals"].includes(b.group) && b.id === target);
@@ -49,7 +50,7 @@ function appFrame(target, width = "1280", states) {
 
 // A screen in another width: its first height is the one of a window of that width.
 const atWidth = (frame, width) => {
-  const view = !frame.fixed && frame.view === firstHeight(frame.width) ? firstHeight(width) : frame.view;
+  const view = (!frame.fixed || frame.window) && frame.view === firstHeight(frame.width) ? firstHeight(width) : frame.view;
   return { ...frame, width, view, src: frame.src?.replace(/([?&]h=)\d+/, `$1${view}`) };
 };
 
@@ -65,7 +66,9 @@ export async function shot(root, target, { click = [], hover, focus, element, ou
   let browser;
   try {
     const data = app ? { files: "" } : await (await fetch(`${server.url}project`)).json();
-    const found = app ? [app] : wanted(data, target).map((f) => (width ? atWidth(f, Number(width)) : f));
+    // In one width each screen gives one picture: the page is the same in all of them.
+    const all = app ? [app] : wanted(data, target);
+    const found = app || !width ? all : all.filter((f) => f.set === f.id).map((f) => ({ ...atWidth(all.find((o) => o.set === f.set && o.width === Number(width)) || f, Number(width)), port: "" }));
     const frames = found.flatMap((frame) => instants.map((ms) => ({ frame, ms: ms === undefined ? undefined : Number(ms) })));
     browser = await launch(findBrowser());
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -76,9 +79,10 @@ export async function shot(root, target, { click = [], hover, focus, element, ou
     const queue = frames.entries();
     const work = async () => {
       for (const [i, { frame, ms }] of queue) {
-        const name = path.join(folder, `${slug([frame.target, ...(width || app ? [frame.width] : []), ...state].join("--"))}${ms === undefined ? "" : `--at-${ms}`}.png`);
+        const name = path.join(folder, `${slug([frame.target, ...(width || app || frame.ports > 1 ? [frame.width] : []), ...state].join("--"))}${ms === undefined ? "" : `--at-${ms}`}.png`);
         const late = new Promise((resolve) => { setTimeout(resolve, PATIENCE, { target: frame.target, file: null, problems: [`No picture: it took more than ${PATIENCE / 1000} seconds.`] }).unref(); });
-        shots[i] = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element, scroll, at: ms, dark, still }, after: app ? null : after, keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
+        const taken = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element, scroll, at: ms, dark, still }, after: app ? null : after, keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
+        shots[i] = Object.assign(taken, frame.port && frame.ports > 1 ? { port: frame.port } : {}); // The same object: how it moves is said later.
       }
     };
     await Promise.all(Array.from({ length: at === undefined ? Math.min(AT_ONCE, frames.length) : 1 }, work));

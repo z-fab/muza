@@ -40,6 +40,10 @@ function judge(root, project) {
   for (const target of Object.keys(approvals)) if (!items.some((i) => i.target === target)) add("warning", "approval_of_nothing", target, `${target} was approved and does not exist any more.`);
   for (const id of Object.keys(choices)) if (!project.proposals.some((p) => p.id === id)) add("warning", "choice_of_nothing", id, `The proposal ${id} was decided and does not exist any more.`);
   for (const id of Object.keys(project.filed)) if (!id.startsWith("~") && !project.boards.some((b) => b.id === id)) add("warning", "archive_of_nothing", id, `${id} was archived and does not exist any more.`);
+  for (const i of items) for (const d of i.audit?.differences || []) if (d.width && !project.archived.has(i.board) && !i.widths.some((w) => w.width === d.width)) add("warning", "audit_width", i.target, `A difference of ${i.target} is of ${d.width} pixels, where the screen is not shown. The canvas marks it on the first width.`);
+  // A size alone is for a proposal. What the user already approved like that stays as it is.
+  const alone = items.filter((i) => i.kind === "screen" && i.entry.width !== undefined && !approvals[(i.official || i).target] && !project.archived.has(i.board) && !project.proposals.some((p) => p.id === i.board));
+  if (alone.length) add("warning", "one_width", "boards", `${alone.length > 5 ? `${alone.slice(0, 5).map((i) => i.target).join(", ")} and ${alone.length - 5} more are` : `${alone.map((i) => i.target).join(", ")} ${alone.length > 1 ? "are" : "is"}`} shown only in the "width" of board.json. A screen is one page for every width of the project (${project.widths.map((w) => `${w.name} ${w.width}`).join(", ")}): leave "width" out. For a state that exists only in some of them, use "widths": ["${project.widths.at(-1).name}"].`);
   for (const b of project.boards.filter((x) => !x.broken)) {
     const known = new Set(items.filter((i) => i.board === b.id).map((i) => path.basename(i.file)));
     // A screen refused in board.json already has its own error.

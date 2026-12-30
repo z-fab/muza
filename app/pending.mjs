@@ -7,7 +7,7 @@ const SHOWS = {
   comment(data, { id, board, frame, frameName, body, at, saved }) {
     const b = data.boards.find((x) => x.id === board);
     const n = data.comments.filter((c) => c.board === board).length + 1;
-    data.comments.push({ id, n, by: "user", target: body.target, board, frame, boardName: b?.name || board, frameName: frameName || b?.frames.find((f) => f.id === frame)?.name || frame, anchor: body.anchor || "", at: body.at || [0, 0], text: body.text, steps: body.steps || [], ...(body.whole ? { whole: true, round: body.round, option: body.option } : {}), status: "open", created: at, replies: [], placed: true, waitsFor: "agent", saving: !saved });
+    data.comments.push({ id, n, by: "user", target: body.target, board, frame, boardName: b?.name || board, frameName: frameName || b?.frames.find((f) => f.id === frame)?.name || frame, anchor: body.anchor || "", at: body.at || [0, 0], text: body.text, steps: body.steps || [], ...(body.whole ? { whole: true, round: body.round, option: body.option } : {}), ...(body.width ? { width: body.width } : {}), status: "open", created: at, replies: [], placed: true, waitsFor: "agent", saving: !saved });
   },
   change(data, { on, body, at, saved }) {
     const c = data.comments.find((x) => x.id === on);
@@ -29,7 +29,7 @@ const SHOWS = {
     for (const { b, f } of framesOf(data, body.target)) {
       const chosen = f.audit?.at === body.at && f.audit.differences[body.index];
       if (!chosen) continue;
-      for (const o of b.frames) for (const d of o.audit?.differences || []) if (d === chosen || (o !== f && sameDifference(d, chosen))) d.decision = body.decision || undefined;
+      for (const o of b.frames) for (const d of o.audit?.differences || []) if (d === chosen || (o.target !== f.target && sameDifference(d, chosen))) d.decision = body.decision || undefined;
     }
   },
 };

@@ -221,3 +221,31 @@ test("ends with the way to the last look, and the way exists", { skip }, async (
   assert.match(fs.readFileSync(file, "utf8"), /^## Before you show it$/m);
   assert.match(fs.readFileSync(file, "utf8"), /^## Movement that stays light$/m);
 });
+
+test("a screen in all the widths gives a picture of each, and --width of only one", { skip }, async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/board.json", { name: "Home", screens: [{ id: "home", name: "Home" }] });
+  for (const f of ["desktop", "mobile"]) fs.rmSync(path.join(repo, `.muza/boards/home/${f}.html`));
+  put(repo, "boards/home/home.html", page('<h1 data-mk="title">Hi</h1><p data-mk="wide" style="width:600px">Too wide for a phone</p><style>@media (min-width: 700px) { [data-mk=small] { display: none } }</style><i data-mk="small">x</i>'));
+  const all = await json(repo, "shot", "home/home");
+  assert.deepEqual(all.data.shots.map((s) => [s.port, s.width]), [["Desktop", 1440], ["Mobile", 390]]);
+  assert.equal(new Set(all.data.shots.map((s) => s.file)).size, 2);
+  assert.deepEqual(all.data.shots.map((s) => s.problems.length > 0), [false, true], "only the phone says that it does not fit");
+  const one = await json(repo, "shot", "home/home", "--width", "390");
+  assert.deepEqual(one.data.shots.map((s) => s.width), [390]);
+  const part = await json(repo, "shot", "home/home", "--element", "small");
+  assert.equal(part.code, 0, "an element that only exists on the phone is not an error");
+});
+
+test("what a proposal approved gives one picture for each width, and the window has the height of its width", { skip }, async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/board.json", { name: "Home", screens: [{ id: "home", name: "Home", height: "window" }, { id: "home-b", name: "B", alternativeOf: "home" }] });
+  for (const f of ["desktop", "mobile"]) fs.rmSync(path.join(repo, `.muza/boards/home/${f}.html`));
+  for (const f of ["home", "home-b"]) put(repo, `boards/home/${f}.html`, page('<h1 data-mk="title">Hi</h1>'));
+  put(repo, "boards/new/board.json", { name: "New", rounds: [{ options: [{ name: "B", screens: ["home/home-b"] }] }] });
+  assert.equal((await run(repo, "approve", "new/A", "--user-said", "ok")).code, 0);
+  assert.deepEqual((await json(repo, "shot", "home/home")).data.shots.map((s) => s.width), [1440, 390]);
+  const one = (await json(repo, "shot", "home/home", "--width", "820")).data.shots;
+  assert.equal(one.length, 1);
+  assert.equal(sizeOf(one[0])[1], 1024);
+});

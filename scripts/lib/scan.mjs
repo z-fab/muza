@@ -104,6 +104,35 @@ export function scan(root, start) {
   return out;
 }
 
+// The styles of some files alone, and if they change something between two widths of the window. What a container asks
+// for depends on where the element is, so it always counts.
+export const cssOf = (files) => files.filter((f) => /\.(css|html)$/i.test(f)).map((f) => parse(f, [f], f, path.extname(f).toLowerCase()).css).join("\n");
+export function changesWithWidth(css, narrow, wide) {
+  // The width where a condition changes: from one that includes it on, or right after it.
+  const between = (p, sign) => (sign === ">=" || sign === "<" ? p > narrow && p <= wide : p >= narrow && p < wide);
+  const turned = { "<": ">", "<=": ">=", ">": "<", ">=": "<=", "=": "=" };
+  const size = (text) => {
+    const [, n, unit] = text.trim().match(/^(\d*\.?\d+)(px|r?em)?$/i) || [];
+    return n === undefined || (!unit && Number(n)) ? NaN : Number(n) * (!unit || unit.toLowerCase() === "px" ? 1 : 16);
+  };
+  const changes = (feature) => {
+    const [, limit, value] = feature.match(/^\s*(?:(min|max)-)?(?:device-)?(?:width|inline-size)\s*:(.*)$/is) || [];
+    const parts = feature.split(/(<=|>=|<|>|=)/).map((p) => p.trim());
+    const at = parts.findIndex((p) => /^(?:device-)?(?:width|inline-size)$/i.test(p));
+    const points = value !== undefined ? [[size(value), { min: ">=", max: "<=" }[limit?.toLowerCase()] || "="]]
+      : at === -1 ? [] : [...(at > 1 ? [[size(parts[at - 2]), turned[parts[at - 1]]]] : []), ...(at + 2 < parts.length ? [[size(parts[at + 2]), parts[at + 1]]] : [])];
+    // What is not a plain size, such as a sum, may change anywhere.
+    return !points.length || points.some(([p, sign]) => Number.isNaN(p) || (sign === "=" ? p >= narrow && p <= wide : between(p, sign)));
+  };
+  for (const [, kind, query] of css.matchAll(/@(media|container)\b([^{;]*)\{/gi)) {
+    for (const branch of query.split(",")) {
+      if (/^\s*(only\s+)?print\b/i.test(branch)) continue;
+      for (const [, feature] of branch.matchAll(/\(([^()]*\b(?:width|inline-size)\b(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/gi)) if (kind.toLowerCase() === "container" || changes(feature)) return true;
+    }
+  }
+  return false;
+}
+
 // A script may create the element, so its text counts too. A name that it puts together is only known in the browser.
 // Many screens load the same script: each name is looked for once in each file, and the answer goes away with what the file says.
 const looked = new WeakMap();

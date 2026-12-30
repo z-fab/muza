@@ -1,0 +1,41 @@
+{
+  "name": "Larguras do projeto",
+  "screens": [
+    {
+      "id": "canvas",
+      "name": "Telas",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "home.approve",
+          "title": "Aprovar o conjunto",
+          "trigger": "Clique em Aprovar",
+          "effect": "A aprovação vale para todas as larguras da região"
+        }
+      ]
+    },
+    {
+      "id": "component",
+      "name": "Design System",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "use",
+      "name": "Interativo",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "bar.widths",
+          "title": "Trocar a largura",
+          "trigger": "Clique na largura e escolha outra",
+          "effect": "A mesma tela passa para a outra largura, no mesmo passo do fluxo",
+          "duration": "220ms",
+          "curve": "ease-out"
+        }
+      ]
+    }
+  ]
+}

@@ -9,19 +9,22 @@ const ICONS = {
   proposals: '<path d="M5.8 11.2C5.6 9.6 3.8 8.9 3.8 6.2a4.2 4.2 0 0 1 8.4 0c0 2.7-1.8 3.4-2 5zM6.3 13.8h3.4"/>', done: '<circle cx="8" cy="8" r="5.7"/><path d="M5.6 8.2l1.7 1.7 3.1-3.6"/>', undo: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.5 4L3 6.5 5.5 9"/>',
   folder: '<path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.5 1.7H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/>', folderOpen: '<path d="M2.3 12.6V4.5a1 1 0 0 1 1-1h3l1.5 1.7h4.4a1 1 0 0 1 1 1v1M2.5 13l1.8-5.3H15L13.2 13z"/>',
   fold: '<path d="M6 3.5l4.5 4.5L6 12.5"/>', archive: '<path d="M2.5 3h11v3h-11zM3.5 6v7h9V6M6.5 8.8h3"/>',
+  more: '<path d="M3.5 8h.1M8 8h.1M12.5 8h.1" stroke-width="2.2"/>', screen: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M2.5 6h11"/>',
+  desktop: '<rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M8 11v2.2M5.5 13.2h5"/>', tablet: '<rect x="3" y="2" width="10" height="12" rx="1.4"/><path d="M7.4 11.8h1.2"/>', phone: '<rect x="4.8" y="2" width="6.4" height="12" rx="1.4"/><path d="M7.4 11.8h1.2"/>',
   list: '<path d="M3 4h10M3 8h10M3 12h6"/>', ok: '<path d="M3.5 8.5l3 3 6-7"/>', repeat: '<path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.2M12.6 2.6v2.6H10"/>', search: '<circle cx="7" cy="7" r="3.5"/><path d="M10 10l3 3"/>',
   talk: '<path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/><path d="M8 5.3v3.4M6.3 7h3.4"/>',
   back: '<path d="M9.5 3.5L5 8l4.5 4.5"/>', down: '<path d="M4 6l4 4 4-4"/>',
   notes: '<path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/>', alert: '<path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/>', slow: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
 };
 export const icon = (n) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[n]}</svg>`;
+export const deviceOf = (width) => (width < 600 ? "phone" : width < 1000 ? "tablet" : "desktop");
 // The mark next to a name. What asks for attention comes before the situation: first a problem, then what an audit found.
 export const count = (n, T) => (n === 1 ? T.problem : T.problems(n));
 export const mark = (situation, { problems, differences }, T) => ({
   shape: problems ? "failed" : differences ? "differs" : situation,
   title: [T[situation], problems && count(problems, T), differences && `${T.differs}: ${T.differences(differences)}`].filter(Boolean).join(", "),
 });
-const SIGNS = { failed: "close", differs: "alert" };
+const SIGNS = { failed: "close", differs: "alert", filed: "archive" };
 export const dot = (m) => `<i class="dot ${m.shape}" title="${esc(m.title)}">${SIGNS[m.shape] ? icon(SIGNS[m.shape]) : ""}</i>`;
 const mono = (s) => `<span class="mono">${esc(s)}</span>`;
 
@@ -77,10 +80,11 @@ export function audit(frame, boardName, T, on, names = {}, readOnly = false) {
   const { at, app, differences } = frame.audit;
   const decided = differences.filter((d) => d.decision).length;
   return `<div class="body"><div class="about"><span>${differences.length ? T.differences(differences.length) : T.noDifferences}</span><span>${moment(at, T)}</span>${app ? mono(app) : ""}</div>
-  ${differences.map((d, i) => `<div class="fact${on === i ? " on" : ""}" data-item="${i}" tabindex="0"><span class="num">${i + 1}</span><h3>${esc(titleOf(d))}</h3>${facts([[T.expected, esc(d.expected)], [T.found, esc(d.found)], [T.point, d.anchor && mono(d.anchor)], [T.alsoIn, elsewhere(d, names).map((n) => `<span class="screen">${esc(n)}</span>`).join("")], [T.decision, readOnly && d.decision && T.decisions[d.decision]]])}${readOnly ? "" : `<div class="seg" role="group" aria-label="${T.decision}">${["app", "design"].map((k) => `<button data-decision="${k}" aria-pressed="${d.decision === k}">${T.decisions[k]}</button>`).join("")}</div>`}</div>`).join("")}</div>${readOnly ? "" : `
+  ${differences.map((d, i) => `<div class="fact${on === i ? " on" : ""}" data-item="${i}" tabindex="0"><span class="num">${i + 1}</span><h3>${esc(titleOf(d))}</h3>${facts([[T.expected, esc(d.expected)], [T.found, esc(d.found)], [T.point, [d.anchor && mono(d.anchor), d.width && `${d.width} px`].filter(Boolean).join(", ")], [T.alsoIn, elsewhere(d, names).map((n) => `<span class="screen">${esc(n)}</span>`).join("")], [T.decision, readOnly && d.decision && T.decisions[d.decision]]])}${readOnly ? "" : `<div class="seg" role="group" aria-label="${T.decision}">${["app", "design"].map((k) => `<button data-decision="${k}" aria-pressed="${d.decision === k}">${T.decisions[k]}</button>`).join("")}</div>`}</div>`).join("")}</div>${readOnly ? "" : `
   <footer>${decided ? `<button class="btn main" data-request="${esc(requestOfDecisions(frame, boardName, T, names))}">${icon("copy")}${T.copyDecisions}</button>` : ""}<button class="btn" data-request="${esc(T.askAuditAgain(frame.name, boardName))}">${icon("copy")}${T.askAudit}</button></footer>`}`;
 }
-export const requestOfDecisions = (frame, boardName, T, names = {}) => T.aboutAudit(frame.name, boardName, frame.audit.differences.filter((d) => d.decision).map((d) => `${titleOf(d)}${d.anchor ? ` (${d.anchor})` : ""}${elsewhere(d, names).length ? `, ${T.alsoIn.toLowerCase()} ${elsewhere(d, names).join(", ")}` : ""}: ${T.decisions[d.decision].toLowerCase()}`).join("; "));
-export const notes = (all, T, on) => `<div class="body">${all.length ? `${all.map((d, i) => `<div class="fact note${on === i ? " on" : ""}" data-item="${i}" tabindex="0"><span class="num">${i + 1}</span><h3>${esc(d.title)}</h3>${facts([[T.trigger, esc(d.trigger)], [T.effect, esc(d.effect)], [T.duration, esc(d.duration || "")], [T.curve, esc(d.curve || "")]])}</div>`).join("")}` : `<p class="none">${T.noNotes}</p>`}</div>`;
-// The screens of the board, in the prototype.
-export const screens = (frames, current, T) => frames.map((f) => `<button data-screen="${esc(f.id)}" aria-current="${f.id === current}">${dot(mark(f.situation, { problems: f.problems.length, differences: f.audit?.differences.length }, T))}<b>${esc(f.name)}</b><small>${f.current ? T.current : f.letter || (f.alternativeOf ? T.alternative : f.width)}</small></button>`).join("");
+export const requestOfDecisions = (frame, boardName, T, names = {}) => T.aboutAudit(frame.name, boardName, frame.audit.differences.filter((d) => d.decision).map((d) => `${titleOf(d)}${d.anchor ? ` (${d.anchor})` : ""}${d.width ? `, ${d.width} px` : ""}${elsewhere(d, names).length ? `, ${T.alsoIn.toLowerCase()} ${elsewhere(d, names).join(", ")}` : ""}: ${T.decisions[d.decision].toLowerCase()}`).join("; "));
+export const notes = (all, T, on) => `<div class="body">${all.length ? `${all.map((d, i) => `${d.of && d.of !== all[i - 1]?.of ? `<h3 class="of">${esc(d.of)}</h3>` : ""}<div class="fact note${on === i ? " on" : ""}" data-item="${i}" tabindex="0"><span class="num">${i + 1}</span><h3>${esc(d.title)}</h3>${facts([[T.trigger, esc(d.trigger)], [T.effect, esc(d.effect)], [T.duration, esc(d.duration || "")], [T.curve, esc(d.curve || "")]])}</div>`).join("")}` : `<p class="none">${T.noNotes}</p>`}</div>`;
+// The widths of a screen and the screens of the board, in the prototype.
+export const ports = (frames, current) => frames.map((f) => `<button data-port="${esc(f.id)}" role="menuitemradio" aria-checked="${f.id === current}">${icon("ok")}${icon(deviceOf(f.width))}<b>${esc(f.port || f.width)}</b><small>${f.width}</small></button>`).join("");
+export const screens = (frames, current, T) => frames.map((f) => `<button data-screen="${esc(f.id)}" aria-current="${f.id === current}">${dot(mark(f.situation, { problems: f.problems.length, differences: f.audit?.differences.length }, T))}<b>${esc(f.name)}</b><small>${f.current ? T.current : f.letter || (f.alternativeOf ? T.alternative : f.only?.length ? esc(T.only(f.only)) : f.region ? "" : f.width)}</small></button>`).join("");

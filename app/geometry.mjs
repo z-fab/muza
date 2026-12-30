@@ -7,26 +7,34 @@ export const MIN = 0.02;
 export const MAX = 4;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+export const PORT = 32; // The width of a screen, over it.
+export const TITLE = 28; // The name of a screen, over it or over its region.
+export const ACTS = 40; // The actions, over the name.
+
 // The width decides the lines, never the height: a screen that loads and grows only pushes the ones below.
+// The same screen in each width is a set, side by side, with a region around it when it has "region".
 // An official screen and its alternatives are one piece, side by side, and "areas" says where each piece is.
 // In a proposal each option is a piece with its own area: "groups" are the ids of each one.
 export function place(frames, groups = null) {
-  const boxes = {};
-  const areas = [];
-  const ids = new Set(frames.map((f) => f.id));
-  const pieces = groups ? groups.map((g) => g.map((id) => frames.find((f) => f.id === id)).filter(Boolean)) : frames.filter((f) => !ids.has(f.alternativeOf)).map((f) => [f, ...frames.filter((o) => o.alternativeOf === f.id)]);
+  const [boxes, sets, areas] = [{}, {}, []];
+  const nameOf = (f) => f.set ?? f.id;
+  const ids = new Set(frames.map(nameOf));
+  const pieces = groups ? groups.map((g) => g.map((id) => frames.find((f) => f.id === id)).filter(Boolean)) : [...new Set(frames.filter((f) => !ids.has(f.alternativeOf)).map(nameOf))].map((id) => [...frames.filter((f) => nameOf(f) === id), ...frames.filter((o) => o.alternativeOf === id && nameOf(o) !== id)]);
   const total = frames.reduce((sum, f) => sum + f.width + GAP, 0);
-  const beside = GAP * (groups ? 3 : 2); // Between an area and what is next to it, and between two lines with areas.
-  const below = LINE * 1.7;
+  const across = GAP * (groups ? 3 : 2); // Between an area and what is next to it, and between two lines with areas.
+  // What stays over the screens of an area, and over the first line of the board.
+  const ports = frames.some((f) => f.region);
+  const plain = groups !== null || frames.some((f) => ids.has(f.alternativeOf));
+  const head = HEAD + (groups || !plain ? 0 : ACTS) + (plain && ports ? PORT : 0);
+  const down = LINE * 1.7 * (head / HEAD);
   const most = Math.max(5600, Math.sqrt(total * 4300));
   // Puts things in lines from a corner, and says how much room they took.
   const lines = (list, left, top, put) => {
-    const wide = (o) => Boolean(o?.list) && (groups !== null || o.list.length > 1); // An area needs room around it.
     let [x, y, tall, width, last] = [0, 0, 0, 0, null];
     for (const o of list) {
-      if (last) x += wide(o) || wide(last) ? beside : GAP;
+      if (last) x += o.area || last.area ? across : o.many || last.many ? GAP * 2 : GAP;
       if (x && x + o.width > most) {
-        y += tall + (list.some(wide) ? below : LINE);
+        y += tall + (list.some((i) => i.area) ? down : LINE);
         x = tall = 0;
       }
       put(o, left + x, top + y);
@@ -37,12 +45,20 @@ export function place(frames, groups = null) {
     }
     return { width, height: y + tall };
   };
-  const units = pieces.map((list, group) => ({ list, group, ...lines(list, 0, 0, () => {}) })).filter((u) => u.list.length);
+  const measured = (o, list) => ({ ...o, list, ...lines(list, 0, 0, () => {}) });
+  const units = pieces.map((list, group) => {
+    const own = [...Map.groupBy(list, nameOf)].map(([id, same]) => measured({ id, many: same.length > 1, region: Boolean(same[0].region) }, same));
+    return measured({ group, area: groups !== null || own.length > 1 || Boolean(own[0]?.region) }, own); // An area needs room around it.
+  }).filter((u) => u.list.length);
   const size = lines(units, 0, 0, (u, x, y) => {
-    lines(u.list, x, y, (f, left, top) => { boxes[f.id] = { x: left, y: top, width: f.width, height: f.height }; });
-    if (groups || u.list.length > 1) areas.push({ ...(groups ? { group: u.group } : { id: u.list[0].id, others: u.list.length - 1 }), x, y, width: u.width, height: u.height });
+    lines(u.list, x, y, (set, left, top) => {
+      sets[set.id] = { x: left, y: top, width: set.width, height: set.height, region: set.region };
+      lines(set.list, left, top, (f, l, t) => { boxes[f.id] = { x: l, y: t, width: f.width, height: f.height }; });
+    });
+    if (u.area) areas.push({ ...(groups ? { group: u.group } : u.list.length > 1 ? { id: u.list[0].id, others: u.list.length - 1 } : { region: u.list[0].id }), x, y, width: u.width, height: u.height });
   });
-  return { boxes, areas, room: { across: beside, down: below }, size: frames.length ? size : null };
+  const over = plain && areas.length ? head + 32 : ports ? 16 + PORT - 4 + TITLE + ACTS + 8 : 84;
+  return { boxes, sets, areas, room: { across, down, head }, over, size: frames.length ? size : null };
 }
 // The edge of an area in the window: the same distance on the four sides, less when everything is small.
 // The screens stay where they are and the space between two areas shrinks with the zoom, so the edge and the head
@@ -51,9 +67,19 @@ const NAME = 18; // Pixels of the letter and the name alone.
 const APART = 3;
 export function areaAt(o, cam, room = { across: Infinity, down: Infinity }) {
   const side = Math.max(0, Math.min(clamp(GAP * cam.z, 8, 24), (room.across * cam.z - APART) / 2));
-  const free = Math.max(0, Math.min(HEAD, room.down * cam.z - 2 * side - APART));
-  const level = free === HEAD ? "full" : free >= NAME ? "name" : "letter";
-  const head = level === "name" ? Math.min(free, NAME + 6) : level === "letter" ? 0 : HEAD;
+  const most = room.head ?? HEAD;
+  const free = Math.max(0, Math.min(most, room.down * cam.z - 2 * side - APART));
+  const level = free === most ? "full" : free >= NAME ? "name" : "letter";
+  const head = level === "name" ? Math.min(free, NAME + 6) : level === "letter" ? 0 : most;
+  return { x: cam.x + o.x * cam.z - side, y: cam.y + o.y * cam.z - head - side, width: o.width * cam.z + 2 * side, height: o.height * cam.z + head + 2 * side, side, head, level };
+}
+// The same for the region of a screen in all its widths. Its name stays over it, and the widths inside. With no room for
+// them the widths leave first, and then the name.
+export function regionAt(o, cam, room) {
+  const side = Math.max(0, Math.min(clamp((GAP / 2) * cam.z, 6, 16), (room.across * cam.z - APART) / 2));
+  const free = room.down * cam.z - 2 * side - APART;
+  const level = free >= PORT + TITLE ? "full" : free >= TITLE ? "name" : "none";
+  const head = level === "full" ? PORT - 4 : 0;
   return { x: cam.x + o.x * cam.z - side, y: cam.y + o.y * cam.z - head - side, width: o.width * cam.z + 2 * side, height: o.height * cam.z + head + 2 * side, side, head, level };
 }
 // How far a screen can go to its right, in the world, before the next one of its line.
@@ -82,15 +108,12 @@ export function spread(points, size) {
     return kept.at(-1);
   });
 }
-// Where the actions of a screen go: above its right corner; above its name when it is small; at the edge of the
-// window when the corner is out of it. All in the pixels of the window. "name" is the height of the name.
-export function actionsAt(o, bar, view, name = 26) {
-  const right = Math.min(o.x + o.width, view.width - 8);
-  if (right - Math.max(o.x, 0) < 60 || o.y + o.height < bar.height + 16 || o.y > view.height) return null;
-  const tight = o.width < bar.width + 90;
-  const y = o.y - bar.height - 4 - (tight ? name : 0);
-  const x = tight ? Math.min(o.x, view.width - 8 - bar.width) : right - bar.width;
-  return { x: Math.max(8, x), y: Math.max(8, y), over: tight ? y < 8 : o.y < 27, tight };
+// Where the actions of a screen go: over its name, from the left, and at the edge of the window when that is out of it.
+// All in the pixels of the window. "name" is the height of the name.
+export function actionsAt(o, bar, view, name = TITLE) {
+  if (Math.min(o.x + o.width, view.width - 8) - Math.max(o.x, 0) < 60 || o.y + o.height < bar.height + 16 || o.y > view.height) return null;
+  const y = o.y - name - ACTS;
+  return { x: Math.max(8, Math.min(o.x, view.width - 8 - bar.width)), y: Math.max(8, y), over: y < 8 };
 }
 
 export const toWorld = (cam, x, y) => ({ x: (x - cam.x) / cam.z, y: (y - cam.y) / cam.z });
@@ -102,10 +125,9 @@ export function center(box, view, z) {
   return { z, x: view.width / 2 - (box.x + box.width / 2) * z, y: view.height / 2 - (box.y + box.height / 2) * z };
 }
 // Room for the name and the actions above each screen, and for the bar below.
-export const over = (area) => (area ? HEAD + 32 : 84);
-export function fit(size, view, area = false) {
-  const z = clamp(Math.min((view.width - 96) / size.width, (view.height - over(area) - (area ? 84 : 66)) / size.height), MIN, 1);
-  return { z, x: (view.width - size.width * z) / 2, y: Math.max(over(area), (view.height - 50 - size.height * z) / 2 + 14) };
+export function fit(size, view, over = 84) {
+  const z = clamp(Math.min((view.width - 96) / size.width, (view.height - over - (over > 84 ? 84 : 66)) / size.height), MIN, 1);
+  return { z, x: (view.width - size.width * z) / 2, y: Math.max(over, (view.height - 50 - size.height * z) / 2 + 14) };
 }
 // The screens that touch the window grown by "margin" windows on each side.
 export function near(boxes, cam, view, margin) {
@@ -175,12 +197,19 @@ export function prototypeSize({ width, view, fixed }, room) {
   return { width, height: width < PHONE ? Math.min(fixed ? view : 844, window) : window, scale };
 }
 // Where a link leads: the ids it names, and the screen of the board that suits the size on the window.
+const setOf = (s) => s.set ?? s.id;
+const nearest = (list, width) => list.reduce((a, b) => (Math.abs(b.width - width) < Math.abs(a.width - width) ? b : a));
+// The width that the user chose holds for the screens that have several, whatever a screen of one width did in between.
+export const inWidth = (screens, id, { width, chosen = width }) => {
+  const own = screens.filter((s) => setOf(s) === setOf(screens.find((o) => o.id === id)));
+  return nearest(own, own[0]?.region ? chosen : width);
+};
 export function destination(ids, current, screens) {
   // An alternative links to the names of its board, and in a proposal the other alternatives are there for them.
-  const named = ids.map((id) => screens.find((s) => s.id === id || s.screen === id) || screens.find((s) => s.alternativeOf === id)).filter(Boolean);
-  if (named.length > 1) return named.reduce((a, b) => (Math.abs(b.width - current.width) < Math.abs(a.width - current.width) ? b : a));
+  const named = ids.map((id) => screens.find((s) => s.id === id || s.screen === id) || screens.find((s) => s.alternativeOf === id)).filter(Boolean).map((s) => inWidth(screens, s.id, current));
+  if (named.length > 1) return nearest(named, current.width);
   const [one] = named;
-  if (!one || one.width === current.width) return one || null;
+  if (!one || one.width === current.width || one.region) return one || null; // One with a region is already in all its widths.
   return screens.find((s) => s.page === one.page && s.width === current.width && !s.alternativeOf) || one;
 }
 // The steps since the screen opened: the last ones, with a repeated one counted.

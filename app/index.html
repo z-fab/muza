@@ -19,11 +19,8 @@
   <header class="top">
     <button class="icon" id="toggle-side"></button>
     <div class="trail" id="trail"></div>
-    <button class="text" id="reopen" hidden></button>
-    <button class="text" id="file" hidden></button>
-    <button class="text" id="toggle-list" aria-pressed="false"></button>
+    <div class="lists"><button class="text" id="toggle-notes" aria-pressed="false" hidden></button><button class="text" id="toggle-list" aria-pressed="false"></button></div>
   </header>
-  <div class="filed" id="filed" hidden></div>
   <main class="stage" id="stage">
     <div id="areas"></div>
     <div id="world"></div>
@@ -43,11 +40,13 @@
       <button class="icon" id="exit"></button>
       <button class="icon" id="back"></button>
       <button class="text" id="where" aria-expanded="false"></button>
+      <button class="text" id="port" aria-haspopup="menu" aria-expanded="false" hidden></button>
       <i class="gap"></i>
       <button class="text" data-mode="use"></button>
       <button class="text" data-mode="comment"></button>
       <i class="gap"></i>
       <button class="icon" id="notes" aria-pressed="false"></button>
+      <i class="gap"></i>
       <button class="icon" id="repeat"></button>
       <button class="icon" id="slow" aria-pressed="false"></button>
       <button class="icon" id="full"></button>

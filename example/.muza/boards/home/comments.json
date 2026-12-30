@@ -2,7 +2,7 @@
   "comments": [
     {
       "id": "eb942a",
-      "screen": "desktop-b",
+      "screen": "overview-b",
       "anchor": "hero.title",
       "at": [
         0.62,
@@ -17,11 +17,12 @@
           "at": "2026-12-28T13:05:00.000Z",
           "text": "It says “No bills until 31 January”. I can draw that state too, if you want to see it."
         }
-      ]
+      ],
+      "width": 1440
     },
     {
       "id": "96fc8f",
-      "screen": "desktop-b",
+      "screen": "overview-b",
       "anchor": "payment.returned",
       "at": [
         0.9,
@@ -30,7 +31,8 @@
       "text": "A returned payment has to stand out more than this.",
       "status": "open",
       "created": "2026-12-28T13:00:00.000Z",
-      "replies": []
+      "replies": [],
+      "width": 390
     }
   ]
 }

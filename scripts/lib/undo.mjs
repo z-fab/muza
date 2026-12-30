@@ -70,7 +70,7 @@ export function seal(root, id, data, items, copies = { board: "", screens: [], f
   for (const f of data.files) Object.assign(f, { after: markOf(path.join(root, f.file)), users: usersOf(root, items, f.file, f.copy === null) });
   for (const s of data.screens) s.after = screensOf(root, s.board).find((x) => x.id === s.official);
   const shown = copies.board ? screensOf(root, copies.board).filter((s) => copies.screens.includes(s.id)) : [];
-  const record = { ...data, copies: { board: copies.board, screens: shown, files: copies.files.map((f) => ({ file: rel(f), after: markOf(f) })) } };
+  const record = { ...data, copies: { board: copies.board, listed: Boolean(copies.listed), screens: shown, files: copies.files.map((f) => ({ file: rel(f), after: markOf(f) })) } };
   writeJson(root, path.join(folder(root, id), "undo.json"), { ...record, sum: sumOf(JSON.parse(JSON.stringify(record))) });
 }
 
@@ -143,9 +143,10 @@ export function restore(root, id, data) {
   }
   const { board, screens } = data.copies;
   if (screens.length && fs.existsSync(boardFile(root, board))) {
-    const { screens: shown = [], ...now } = readJson(boardFile(root, board));
-    const left = shown.filter((s) => !screens.some((x) => x.id === s.id));
-    writeJson(root, boardFile(root, board), { ...now, ...(left.length ? { screens: left } : {}) }); // A proposal of changes has no screens of its own.
+    const now = readJson(boardFile(root, board));
+    now.screens = (now.screens || []).filter((s) => !screens.some((x) => x.id === s.id));
+    if (!now.screens.length && !data.copies.listed) delete now.screens; // A proposal of changes has no screens of its own.
+    writeJson(root, boardFile(root, board), now);
   }
 }
 export const forget = (root, id) => remove(root, folder(root, id));

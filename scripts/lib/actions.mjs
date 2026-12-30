@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { copy, fail, inside, locked, move, readJson, remove, writeFile, writeJson } from "./store.mjs";
-import { isSteps, load, sameDifference, seen as look, uses } from "./project.mjs";
+import { isSteps, load, sameDifference, seen as look, shapeOf, uses, WIDTHS, wrongWidths } from "./project.mjs";
 import { hasAnchor, namesByScript, tokenValues } from "./scan.mjs";
 import { check, unused } from "./check.mjs";
 import { findInterface } from "./interface.mjs";
@@ -16,8 +16,10 @@ const TOKENS = new URL("../../assets/tokens.css", import.meta.url);
 const TITLES = { pt: [["The starting point of the Design System. Change the values with the user; screens use the names.", "O ponto de partida do Design System. Mude os valores com o usuário; as telas usam os nomes."], ["Color", "Cor"], ["Typography", "Tipografia"], ["Space", "Espaço"], ["Shape", "Forma"], ["Motion", "Movimento"]] };
 const firstTokens = (lang) => (TITLES[lang] || []).reduce((css, [en, own]) => css.replace(`/* ${en} */`, `/* ${own} */`), fs.readFileSync(TOKENS, "utf8"));
 
-export function init(folder, { lang = "en" } = {}) {
+export function init(folder, { lang = "en", widths: asked } = {}) {
   if (!["en", "pt"].includes(lang)) fail("--lang is en or pt.");
+  const widths = asked === undefined ? WIDTHS : asked.split(",").map((w) => w.trim().match(/^(.+?)\s+(\d+)$/)).map((m) => ({ name: m?.[1] || "", width: Number(m?.[2]) }));
+  if (wrongWidths(widths)) fail(`--widths has a name and the pixels of each width, as in "Desktop 1440, Tablet 820, Mobile 390": ${wrongWidths(widths)}.`);
   const root = path.join(folder, ".muza");
   const there = fs.lstatSync(root, { throwIfNoEntry: false });
   if (there && !there.isDirectory()) fail(`${root} exists and is not a folder.`);
@@ -27,7 +29,7 @@ export function init(folder, { lang = "en" } = {}) {
   const found = findInterface(folder);
   locked(root, () => {
     for (const [name, content] of [
-      ["config.json", `${JSON.stringify({ format: 1, lang }, null, 2)}\n`],
+      ["config.json", `${JSON.stringify({ format: 1, lang, widths }, null, 2)}\n`],
       [".gitignore", ".cache/\n"],
       ["system/tokens.css", found ? ":root {\n}\n" : firstTokens(lang)],
     ]) {
@@ -37,7 +39,7 @@ export function init(folder, { lang = "en" } = {}) {
     }
     fs.mkdirSync(path.join(root, "boards"), { recursive: true });
   });
-  return { root, created, interface: created.includes("system/tokens.css") ? found : null };
+  return { root, created, widths: load(root).widths, interface: created.includes("system/tokens.css") ? found : null };
 }
 
 const commentsFile = (root, board) => path.join(root, ...(board === "system" ? ["system"] : ["boards", board]), "comments.json");
@@ -73,7 +75,7 @@ function wholePlace(project, target, round, option) {
   if (project.boards.some((b) => b.id === target)) return { board: target, place: {} };
   return fail(`There is no "${target}".`);
 }
-export function addComment(root, { target, anchor = "", at, text, steps = [], whole = false, round, option, by: who = "user" }) {
+export function addComment(root, { target, anchor = "", at, text, steps = [], whole = false, round, option, width, by: who = "user" }) {
   if (typeof text !== "string" || !text.trim()) fail("A comment needs a text.");
   if (typeof anchor !== "string" || anchor.length > 200) fail("The element of the comment is the text of its data-mk.");
   if (!whole && (!Array.isArray(at) || at.length !== 2 || !at.every((n) => Number.isFinite(n) && n >= 0 && n <= 1))) fail("A comment needs the point where it was made: [x, y], each from 0 to 1.");
@@ -89,11 +91,12 @@ export function addComment(root, { target, anchor = "", at, text, steps = [], wh
     refuseClosed(project, on.board, on.item);
     if (on.shown) refuseArchived(project, on.shown);
     if (who === "agent" && anchor && !(item.kind === "tokens" ? tokenValues(item.scan.css).has(anchor) : hasAnchor(item.scan, anchor) || namesByScript(item.scan))) fail(`${target} has no data-mk="${anchor}".`);
+    if (width !== undefined && !item?.widths.some((w) => w.width === width)) fail(`${target} is not shown in ${width} pixels any more.`, { code: "stale" });
     const file = commentsFile(root, on.board);
     const data = readJson(file, { comments: [] });
     let id;
     do id = crypto.randomBytes(3).toString("hex"); while (comments.some((c) => c.id === id));
-    const comment = { id, ...(whole ? { whole: true } : {}), ...on.place, text: text.trim(), ...(who === "agent" ? { by: who } : {}), ...(done.length ? { steps: done } : {}), status: "open", created: now(), replies: [] };
+    const comment = { id, ...(whole ? { whole: true } : {}), ...on.place, ...(!whole && width && item.widths.length > 1 ? { width } : {}), text: text.trim(), ...(who === "agent" ? { by: who } : {}), ...(done.length ? { steps: done } : {}), status: "open", created: now(), replies: [] };
     writeJson(root, file, { ...data, comments: [...data.comments, comment] });
     return comment;
   });
@@ -281,6 +284,7 @@ function decideOn(root, project, { p, round, option, said, seen, page = false })
     const wrong = problemsOf(root, project);
     const kept = keep(root, id, chosen.items, project.comments);
     const made = [];
+    const listed = !p.implicit && readJson(path.join(p.dir, "board.json")).screens !== undefined;
     record.replaced = Object.fromEntries(chosen.items.map((i) => [i.target, i.official.target]));
     const before = p.implicit ? [] : chosen.items.map((i) => [i.official.target, copyBefore(root, p, i.official, made)]).filter(([, id]) => id);
     if (before.length) record.before = Object.fromEntries(before);
@@ -290,7 +294,7 @@ function decideOn(root, project, { p, round, option, said, seen, page = false })
     }
     record.approved = done.approved.map((a) => a.target);
     write();
-    seal(root, id, kept, refuseBroken(root, wrong, [...record.approved, p.id]).items, { board: p.implicit ? "" : p.id, screens: before.map(([, screen]) => screen), files: made });
+    seal(root, id, kept, refuseBroken(root, wrong, [...record.approved, p.id]).items, { board: p.implicit ? "" : p.id, screens: before.map(([, screen]) => screen), files: made, listed });
   } else write();
   return { ...done, closed: closeComments(root, project, open, chosen.change ? "approve" : "choose", id) };
 }
@@ -419,8 +423,8 @@ function copyBefore(root, p, official, made) {
     writeFile(root, to, fs.readFileSync(from));
     made.push(to);
   }
-  const { width, height, notes } = official.entry;
-  writeJson(root, file, { ...board, screens: [...screens, { id, name: official.name, width, ...(height ? { height } : {}), ...(notes ? { notes } : {}) }] });
+  const { width, widths, height, notes } = official.entry;
+  writeJson(root, file, { ...board, screens: [...screens, { id, name: official.name, ...(width ? { width } : {}), ...(widths ? { widths } : {}), ...(height ? { height } : {}), ...(notes ? { notes } : {}) }] });
   return id;
 }
 
@@ -459,7 +463,7 @@ function replace(root, project, item, official) {
     const kept = keepAside(root, official.target, official.dir);
     const { alternativeOf, ...meta } = item.meta;
     const implemented = meta.implemented ?? official.meta.implemented;
-    writeJson(root, path.join(item.dir, "item.json"), { ...meta, name: official.name, ...(implemented === undefined ? {} : { implemented }) });
+    writeJson(root, path.join(item.dir, "item.json"), { ...meta, name: official.name, ...(shapeOf(item).widths === undefined ? {} : { widths: shapeOf(item).widths }), ...(implemented === undefined ? {} : { implemented }) });
     const old = path.join(root, ".cache", `old-${crypto.randomBytes(4).toString("hex")}`);
     if (!inside(root, old)) fail("Refusing to write outside .muza/: .muza/.cache is a link to another place.");
     move(root, official.dir, old);
@@ -473,7 +477,8 @@ function replace(root, project, item, official) {
   // A page can also show the file of another one.
   const loaded = (file) => project.items.some((i) => i !== item && i !== official && i.scan.files.includes(file));
   const { id, name, file, alternativeOf, ...shown } = item.entry;
-  const entry = { id: official.id, name: official.name, ...shown };
+  const { width, widths } = shapeOf(item); // What it says nothing about stays as it is.
+  const entry = { id: official.id, name: official.name, ...(width === undefined ? {} : { width }), ...(widths === undefined ? {} : { widths }), ...shown };
   let kept = null;
   const sameFile = (a, b) => a === b || ((x, y) => x.ino === y.ino && x.dev === y.dev)(fs.statSync(a), fs.statSync(b));
   if (sameFile(item.file, official.file) || shared(official.file, [official, item])) {

@@ -2,9 +2,8 @@
   "name": "Send money",
   "screens": [
     {
-      "id": "desktop",
-      "name": "Desktop",
-      "width": 1280,
+      "id": "form",
+      "name": "Form",
       "notes": [
         {
           "anchor": "field.account",
@@ -25,15 +24,9 @@
       ]
     },
     {
-      "id": "mobile",
-      "name": "Mobile",
-      "width": 390
-    },
-    {
       "id": "done",
-      "name": "Mobile, sent",
-      "width": 390,
-      "height": 844
+      "name": "Sent",
+      "height": "window"
     }
   ]
 }

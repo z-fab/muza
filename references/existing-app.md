@@ -11,7 +11,7 @@ Read this when the project already has an interface and `.muza/` does not have i
 
 ## 2. Agree on the screens
 
-Propose from three to five main screens, each with its address and why: the ones where people do the main job, and that together use most of the components. Say in which widths. **Wait for the ok of the user before you draw.** The others are brought when the user asks.
+Propose from three to five main screens, each with its address and why: the ones where people do the main job, and that together use most of the components. Say in which widths: they go in `widths` of `config.json` (see `format.md`), and are the ones the app is used in. If the app has only one, the list has only that one. **Wait for the ok of the user before you draw.** The others are brought when the user asks.
 
 ## 3. Rebuild what is there
 
@@ -27,7 +27,7 @@ For each screen and each width, take the two pictures and look at one after the 
 
 ```bash
 muza shot http://localhost:3000/orders --width 390
-muza shot orders/list-mobile
+muza shot orders/list --width 390
 ```
 
 Compare the height of the page, the position and the size of each block, the type, the colors, the space, the corners and the icons. When you are not sure, measure: read the value in the styles of the app. `muza check` does not see a wrong look: only the pictures show it. Fix the drawing and compare again until what is left is only the data. Then run `muza check`, and delete the pictures.

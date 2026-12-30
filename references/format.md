@@ -2,7 +2,7 @@
 
 ```text
 .muza/
-  config.json            language of the canvas ("en" or "pt"), groups of boards and archive
+  config.json            language of the canvas ("en" or "pt"), widths of the project, groups of boards and archive
   approvals.json         written by "muza approve" and by the canvas, from the first approval on
   choices.json           the option chosen in each proposal, written by the same ones
   archive.json           what the user archived, when and why, written by the same ones
@@ -18,14 +18,24 @@
   boards/
     home/                a board
       board.json
-      desktop.html       a screen
-      desktop-b.html     an alternative of it
+      overview.html      a screen
+      overview-b.html    an alternative of it
       comments.json      written by the canvas and by "muza comment"
       audit.json         the last report of each screen
     follow-trip/         a proposal: a board with rounds of options
       board.json
       map.html
 ```
+
+## Widths
+
+```json
+{ "format": 1, "lang": "en", "widths": [{ "name": "Desktop", "width": 1440 }, { "name": "Mobile", "width": 390 }] }
+```
+
+The widths where the canvas shows every screen, from one to six, in `config.json`. Each has a `name` of one line, up to 30 characters, and a `width` from 200 to 5000 pixels, and none is repeated. The order does not matter: the widest comes first. Without `widths`, or with a list that is wrong, the project has these two. Changing the list approves nothing and takes no approval away.
+
+A screen, or a component that changes with the width, is **one item in several widths**: one HTML file, one approval, one list of comments.
 
 ## Groups and archive
 
@@ -61,20 +71,21 @@ A board or a component whose folder gets another name keeps its approvals while 
 {
   "name": "Home",
   "screens": [
-    { "id": "desktop", "name": "Desktop", "width": 1440, "notes": [] },
-    { "id": "mobile", "name": "Mobile", "width": 390 },
-    { "id": "menu", "name": "Mobile, open menu", "width": 390, "height": 844 },
-    { "id": "desktop-b", "name": "Desktop, list first", "width": 1440, "alternativeOf": "desktop" }
+    { "id": "overview", "name": "Overview", "notes": [] },
+    { "id": "menu", "name": "Open menu", "widths": ["Mobile"], "height": "window" },
+    { "id": "overview-b", "name": "Overview, list first", "alternativeOf": "overview" }
   ]
 }
 ```
 
 | Field | |
 |---|---|
-| `id`, `name`, `width` | needed. The width is in pixels |
-| `height` | only for a screen with a fixed height, that scrolls inside. Without it, the canvas shows the whole page |
-| `file` | the HTML file, when it is not `<id>.html`. Two screens can share one file, when only the size changes |
-| `alternativeOf` | the `id` of the official screen it may replace. The canvas shows it in a proposal |
+| `id`, `name` | needed |
+| `widths` | the names of the widths of the project where the screen exists, when it is not in all of them |
+| `width` | in pixels: the screen is shown in this size only, and not in the widths of the project. For the screens of a proposal, and for the ones from before the widths. Never together with `widths` |
+| `height` | only for a screen with a fixed height, that scrolls inside: in pixels, or `"window"` for the height of the window of each width. Without it, the canvas shows the whole page |
+| `file` | the HTML file, when it is not `<id>.html` |
+| `alternativeOf` | the `id` of the official screen it may replace. The canvas shows it in a proposal, in the widths of the official one, so `width` stays out when that one has none. To take a screen of one `width` to all of them, name them in `widths` of the alternative |
 | `notes` | the behavior of the screen |
 
 The canvas follows the order of the list.
@@ -102,11 +113,11 @@ A board with `rounds` is a proposal. The canvas shows it in its own section, the
 
 An option has one of two kinds of `screens`, never both:
 
-- **Screens of the proposal**, by their `id`. The user **chooses** the option. It approves nothing.
-- **Alternatives of what already exists**, by their target: `home/desktop-b`, `system/button-b`, `system/tokens-b`. The canvas shows the current version beside them, and the user **approves** the option: all its alternatives take the place of the official ones, already approved. Such a proposal needs no `screens` list.
+- **Screens of the proposal**, by their `id`, in the widths that are enough to compare. The user **chooses** the option. It approves nothing.
+- **Alternatives of what already exists**, by their target: `home/overview-b`, `system/button-b`, `system/tokens-b`. The canvas shows the current version beside them, and the user **approves** the option: all its alternatives take the place of the official ones, already approved. Such a proposal needs no `screens` list.
 
 ```json
-{ "name": "Timetable first", "rounds": [{ "options": [{ "name": "Timetable on top", "screens": ["home/desktop-b", "home/mobile-b"] }] }] }
+{ "name": "Timetable first", "rounds": [{ "options": [{ "name": "Timetable on top", "screens": ["home/overview-b", "home/menu-b"] }] }] }
 ```
 
 An alternative is in one proposal at most. One that is in no proposal appears as a proposal by itself, with no file for it.
@@ -135,13 +146,15 @@ Proposals are in no group. One can be in the archive.
 { "anchor": "form.send", "title": "Sending", "trigger": "Click with everything right", "effect": "The button shows a ring, then the ticket comes up", "duration": "700ms (--time-slow)", "curve": "--ease-out" }
 ```
 
-`title`, `trigger` and `effect` are needed. `anchor` is the `data-mk` of the element. A note also holds for the other sizes of the board that have that element, so it is written once.
+`title`, `trigger` and `effect` are needed. `anchor` is the `data-mk` of the element. A note also holds for the other screens of the board that have that element, so it is written once.
 
 ## A component
 
 ```json
 { "name": "Button", "notes": [], "implemented": { "path": "src/ui/button.css", "class": "btn" } }
 ```
+
+The canvas shows a component once, in 1080 pixels, unless its own CSS changes between the widths of the project: with a `@media` of width, or any `@container` of width. Then it is in all of them, the widest in 1080 pixels. When this is not right, `widths` in `item.json` corrects it: `true` for all, `false` for once, or a list of names, such as `["Mobile"]`. It does not touch the approval. The widths of 1080 or more are one, with the name of the widest of them.
 
 `implemented` is optional and has `path`, `class` or `component`. An alternative is another folder, with `"alternativeOf": "button"`.
 
@@ -152,7 +165,7 @@ Proposals are in no group. One can be in the archive.
 - Files that a script loads count when their name is written in it (`import "./menu.js"`, `"photo.svg"`). A name that is put together while it runs is not seen by `check` nor by the approval.
 - `data-mk` names an element, once in each screen. A script may make the element: write the whole name in it when you can, because `check` does not see a name that is put together (`"part." + n`). The canvas uses it for comments, notes and differences.
 - It runs isolated: no network, no storage (`localStorage` and cookies fail), no other pages. A link only leads to another screen of its board (below), and a form is not sent, but its `submit` event happens. Keep the state in JavaScript variables.
-- `data-go="<id>"` on a link or a button leads to another screen of the same board, in the prototype. When the target has one screen for each size, name them all, `data-go="done done-mobile"`: the one with the nearest width opens. A script that decides when to go, after a form is checked for example, uses `dispatchEvent(new CustomEvent("muza:go", { detail: "done" }))`. A link without `data-go` tells the user that it leads nowhere yet, unless a script of the screen handles it.
+- `data-go="<id>"` on a link or a button leads to another screen of the same board, in the prototype. The prototype stays in the width the user chose; a target that does not exist in it opens in the nearest one. When there is one screen for each size, name them all, `data-go="done done-mobile"`: the one with the nearest width opens. A script that decides when to go, after a form is checked for example, uses `dispatchEvent(new CustomEvent("muza:go", { detail: "done" }))`. A link without `data-go` tells the user that it leads nowhere yet, unless a script of the screen handles it.
 - The canvas shows the page in its full height. `vh` keeps the value of the first window: 800 pixels for a wide screen, 844 for a phone, or the `height` of the screen. In the prototype the page is as tall as the window, and `vh` is a part of that.
 - Slow motion reaches CSS transitions, CSS animations and the Web Animations API, not timers.
 
@@ -162,7 +175,7 @@ Custom properties in `:root`. A comment of one line inside the block, such as `/
 
 ## A comment
 
-The canvas writes it, and `muza comment <target> --ask` writes one of the agent, with `"by": "agent"`. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
+The canvas writes it, and `muza comment <target> --ask` writes one of the agent, with `"by": "agent"`. On an item shown in several widths, `width` is the one where the comment was made, and its pin is only there. A comment without it is on the first. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
 
 ```json
 "steps": [{ "kind": "click", "name": "top.menu", "label": "Menu", "times": 1 }]
@@ -176,18 +189,18 @@ The canvas writes it, and `muza comment <target> --ask` writes one of the agent,
 {
   "audits": [
     {
-      "screen": "desktop",
+      "screen": "overview",
       "at": "2027-03-01T14:00:00Z",
       "app": "localhost:3000",
       "differences": [
-        { "anchor": "hero.book", "title": "Height of the button", "expected": "52px", "found": "44px" }
+        { "anchor": "hero.book", "title": "Height of the button", "expected": "52px", "found": "44px", "width": 390 }
       ]
     }
   ]
 }
 ```
 
-One entry for each screen. `expected` and `found` are needed in each difference; `title` and `anchor` are optional. `app` is where it was opened: an address or a file. The user adds `"decision": "app"` or `"design"` on the canvas; the agent never writes it. An empty list of differences means that the screen conforms. Two screens of a board with a difference of the same `title` and the same `expected` have one difference: it is counted once, and the decision is written in both. `found` may change from one to the other.
+One entry for each screen. `expected` and `found` are needed in each difference; `title`, `anchor` and `width` are optional. `width` is one of the widths of the screen, when the difference is only there; without it, the canvas marks it in all of them. One that the screen does not have is marked on the first, and `check` warns. `app` is where it was opened: an address or a file. The user adds `"decision": "app"` or `"design"` on the canvas; the agent never writes it. An empty list of differences means that the screen conforms. Two screens of a board with a difference of the same `title` and the same `expected` have one difference: it is counted once, and the decision is written in both. `found` may change from one to the other.
 
 ## The situation of an item
 
@@ -203,4 +216,4 @@ The approval of a screen covers its own files, the shared files that it uses, in
 
 ## What check refuses
 
-Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals, choices and records of the archive that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.
+Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals, choices and records of the archive that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. A wrong list of `widths`, and a screen or component that names a width the project does not have. It warns about screens in draft that `width` holds in one size, comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.

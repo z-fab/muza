@@ -1,4 +1,14 @@
 {
   "format": 1,
-  "lang": "en"
+  "lang": "en",
+  "widths": [
+    {
+      "name": "Desktop",
+      "width": 1440
+    },
+    {
+      "name": "Mobile",
+      "width": 390
+    }
+  ]
 }

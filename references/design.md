@@ -43,7 +43,7 @@ For a new screen, think of three structures that differ in what comes first and 
 - A control is next to what it changes. **An action has one place in the product:** if it approves at the top right of an item here, it approves there everywhere. When there are several items on the screen, that place is next to each one, not in a header far from it. The same for close, search and filter.
 - One filled button for the main action of a screen or, in a list or a canvas, of each item. The others are quiet. A button keeps its look: selecting its item does not change it.
 - One alignment for each section, and edges that really meet. Controls side by side have the same height.
-- The main content appears without scrolling at 1280 × 720. On a phone, recompose instead of shrinking: order, not only width.
+- The main content appears without scrolling at 1280 × 720. On a phone, recompose instead of shrinking: order, not only width. It is one page: `@media` moves the blocks, and nothing is drawn twice to show one and hide the other, unless the two have different content.
 - Use the width there is before you cut a text. Lines to read have 60 to 75 characters: put that limit on the text, not on the `body`, or the whole screen stops growing in a wide window.
 
 ## Type, color and shape

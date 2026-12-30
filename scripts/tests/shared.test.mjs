@@ -9,7 +9,7 @@ import { at, json, project, put, read, readJson } from "./helpers.mjs";
 
 const root = (repo) => path.join(repo, ".muza");
 const situation = (repo, target) => load(root(repo)).items.find((i) => i.target === target)?.situation;
-const problems = async (repo) => { const { data } = await json(repo, "check"); return [...data.errors, ...data.warnings]; };
+const problems = async (repo) => { const { data } = await json(repo, "check"); return [...data.errors, ...data.warnings].filter((p) => p.code !== "one_width"); };
 const link = (repo, file, tag) => put(repo, file, read(repo, file).replace("</head>", `${tag}</head>`));
 const move = (repo, from, to) => fs.renameSync(at(repo, from), at(repo, to));
 const ok = (repo, ...targets) => targets.forEach((t) => approve(root(repo), t, { said: "ok" }));

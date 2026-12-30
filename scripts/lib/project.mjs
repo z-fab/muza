@@ -5,7 +5,7 @@ import path from "node:path";
 import { memo, once, together } from "./memo.mjs";
 import { MuzaError, inside, readJson } from "./store.mjs";
 import { letter, listedNames, placeOf, readProposals } from "./proposals.mjs";
-import { BIGGEST, changedTokens, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
+import { BIGGEST, changedTokens, changesWithWidth, cssOf, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -27,6 +27,45 @@ const isShared = (dir) => !fs.readdirSync(dir).some((f) => OWN.includes(f)) && !
 
 // The same name and the same expectation in two screens of a board is one difference, and one decision of the user.
 export const sameDifference = (a, b) => isText(a.title) && a.title === b.title && a.expected === b.expected;
+
+// The widths of the project: every screen, and every component that changes with the width, is shown in all of them.
+export const WIDTHS = [{ name: "Desktop", width: 1440 }, { name: "Mobile", width: 390 }];
+const LARGE = 1080; // How wide the page of a component is, in the largest width of the project.
+export function wrongWidths(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 6) return '"widths" is a list with one to six widths, as in [{ "name": "Mobile", "width": 390 }]';
+  if (!list.every((w) => isObject(w) && isText(w.name) && isLine(w.name, 30) && isSize(w.width) && w.width >= 200 && w.width <= 5000)) return 'each one of "widths" has a "name" of one line, up to 30 characters, and a "width" from 200 to 5000 pixels';
+  if (new Set(list.map((w) => plain(w.name))).size < list.length || new Set(list.map((w) => w.width)).size < list.length) return '"widths" has the same name or the same width twice';
+  return "";
+}
+const plain = (name) => name.trim().toLowerCase();
+// What is written on a screen or a component wins; an alternative that says nothing is shown as what it replaces.
+export const shapeOf = (i) => {
+  const own = i.entry || i.meta || {};
+  const other = i.official?.entry || i.official?.meta;
+  if (!other) return own;
+  if (i.kind === "screen" && other.width === undefined && own.width !== undefined) return other;
+  return own.width === undefined && own.widths === undefined ? other : own;
+};
+function shownIn(i, all, add) {
+  const own = i.entry || i.meta || {};
+  const shape = shapeOf(i);
+  if (i.kind === "tokens") return { widths: [{ name: "", width: LARGE }], only: [], region: false };
+  if (i.kind === "screen" && shape.width !== undefined) return { widths: [{ name: all.find((w) => w.width === shape.width)?.name || "", width: shape.width }], only: [], region: false };
+  if (i.kind === "screen" && own.width !== undefined) add("bad_widths", i.target, `${i.target} is an alternative of a screen that is shown in every width: leave its "width" out.`);
+  // The page of a component is never wider than LARGE: the widths above it are one, with the name of the widest.
+  const shownAs = (l) => (i.kind === "screen" ? l : l.filter((w, n) => n === 0 || w.width < LARGE).map((w) => ({ name: w.name, width: Math.min(w.width, LARGE) })));
+  const list = shownAs(all);
+  const { widths } = shape;
+  const known = Array.isArray(widths) && widths.length > 0 && widths.every((n) => isText(n) && all.some((w) => plain(w.name) === plain(n)));
+  if (own.widths !== undefined && !known && !(i.kind === "component" && typeof own.widths === "boolean")) add("bad_widths", i.target, `"widths" of ${i.target} is a list with the names of widths of the project (${all.map((w) => w.name).join(", ")})${i.kind === "component" ? ", true for all of them or false for one" : ""}.`);
+  if (known) {
+    const chosen = shownAs(all.filter((w) => widths.some((x) => plain(x) === plain(w.name))));
+    return { widths: chosen, only: chosen.length < list.length ? chosen.map((w) => w.name) : [], region: i.kind === "screen" || list.length > 1 };
+  }
+  if (i.kind === "screen") return { widths: list, only: [], region: true };
+  const every = widths === true || (widths !== false && changesWithWidth(cssOf(i.scan.files.filter((f) => isOwn(i, f))), list.at(-1).width, list[0].width));
+  return every && list.length > 1 ? { widths: list, only: [], region: true } : { widths: [{ name: "", width: every ? list[0].width : LARGE }], only: [], region: false };
+}
 
 export const load = (root) => together(() => read(root));
 function read(root) {
@@ -51,6 +90,9 @@ function read(root) {
   };
 
   const config = json("config.json", {}, "config");
+  const refused = config.widths === undefined ? "" : wrongWidths(config.widths);
+  if (refused) add("bad_config", "config", `config.json: ${refused}.`);
+  const widths = (config.widths === undefined || refused ? WIDTHS : config.widths).map((w) => ({ name: w.name.trim(), width: w.width })).toSorted((a, b) => b.width - a.width);
   const approvals = json("approvals.json", {}, "approvals");
   for (const [target, a] of Object.entries(approvals)) {
     if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page") && [a.uses, a.shared].every((v) => v === undefined || (isObject(v) && Object.values(v).every(isText)))) continue;
@@ -86,7 +128,7 @@ function read(root) {
     data.comments.forEach((c, index) => {
       // A comment on the whole has no point: of a screen, of an option of a round, or of the board itself.
       const place = isObject(c) && (c.whole === true ? (c.screen === undefined || isText(c.screen)) && (c.option === undefined ? c.round === undefined : [c.round, c.option].every((n) => Number.isInteger(n) && n >= 0)) : isText(c.screen) && typeof c.anchor === "string" && isPoint(c.at));
-      const right = place && [c.id, c.text].every(isText) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by)
+      const right = place && [c.id, c.text].every(isText) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by) && (c.width === undefined || isSize(c.width))
         && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
       if (right) comments.push({ ...c, ...(c.whole ? { screen: c.screen || "", anchor: "", at: [0, 0] } : {}), replies: c.replies || [], board, target: c.screen ? `${board}/${c.screen}` : c.option === undefined ? board : `${board}/${c.round + 1}${letter(c.option)}` });
       else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "muza comment", never by hand.`);
@@ -149,7 +191,8 @@ function read(root) {
       const wrong = !isObject(s) || typeof s.id !== "string" || !ID.test(s.id) ? 'each screen needs an "id" with lowercase letters, numbers and hyphens'
         : seen.has(s.id) ? `the screen "${s.id}" appears twice`
         : !isText(s.name) ? `the screen "${s.id}" needs a "name"`
-        : !isSize(s.width) || (s.height !== undefined && !isSize(s.height)) ? `the screen "${s.id}" needs a "width" in pixels ("height" is optional)`
+        : (s.width !== undefined && !isSize(s.width)) || (s.height !== undefined && s.height !== "window" && !isSize(s.height)) ? `the "width" and the "height" of the screen "${s.id}" are in pixels, and both are optional ("height" can also be "window")`
+        : s.width !== undefined && s.widths !== undefined ? `the screen "${s.id}" has "width" and "widths": use only one`
         : s.file !== undefined && (typeof s.file !== "string" || path.basename(s.file) !== s.file || !s.file.endsWith(".html")) ? `the "file" of "${s.id}" must be an .html of this folder`
         : s.alternativeOf && !listed.some((o) => o?.id === s.alternativeOf && !o.alternativeOf) ? `"${s.id}" is an alternative of "${s.alternativeOf}", which is not an official screen of the board`
         : "";
@@ -168,7 +211,7 @@ function read(root) {
         : !seen.has(a.screen) ? `the screen "${a.screen}" is not in the board`
         : !isDate(a.at) ? `the audit of "${a.screen}" needs a date in "at"`
         : a.differences.some((d) => !isObject(d) || !isText(d.expected) || !isText(d.found)) ? `each difference of "${a.screen}" needs "expected" and "found"`
-        : a.differences.some((d) => [d.title, d.anchor].some((v) => v !== undefined && typeof v !== "string") || (d.decision !== undefined && !DECISIONS.includes(d.decision))) ? `in a difference of "${a.screen}", "title" and "anchor" are texts and "decision", written by the user in the canvas, is "app" or "design"`
+        : a.differences.some((d) => [d.title, d.anchor].some((v) => v !== undefined && typeof v !== "string") || (d.width !== undefined && !isSize(d.width)) || (d.decision !== undefined && !DECISIONS.includes(d.decision))) ? `in a difference of "${a.screen}", "title" and "anchor" are texts, "width" is in pixels and "decision", written by the user in the canvas, is "app" or "design"`
         : "";
       if (wrong) add("bad_audit", id, `boards/${id}/audit.json: ${wrong}.`);
       else items.find((i) => i.target === `${id}/${a.screen}`).audit = { at: a.at, app: a.app || "", conforms: a.differences.length === 0, differences: a.differences };
@@ -225,6 +268,7 @@ function read(root) {
     i.situation = !a ? "draft" : a.hash === i.hash && !i.sharedChanged.length ? "approved" : "changed";
   }
   for (const i of items) i.official = i.alternativeOf ? items.find((o) => o.board === i.board && o.kind === i.kind && o.id === i.alternativeOf && !o.alternativeOf) || null : null;
+  for (const i of items) Object.assign(i, shownIn(i, widths, add));
   const listed = listedNames(boards);
   // A change with no board of its own is archived with the alternatives it had: a new one opens it again.
   for (const [id, f] of Object.entries(filed)) {
@@ -249,7 +293,7 @@ function read(root) {
     // A decision closed it before the agent answered: the agent still has to take it into account.
     c.pending = c.status === "resolved" && Boolean(c.closed) && c.waitsFor === "agent";
   }
-  return { root, config, approvals, choices, filed, boards, proposals, groups, archived, items, comments, problems };
+  return { root, config, widths, approvals, choices, filed, boards, proposals, groups, archived, items, comments, problems };
 }
 
 // The files that an item uses outside its own folder and that are not approved apart, as the tokens and the
@@ -286,6 +330,7 @@ function fingerprint(i) {
   const files = i.kind === "component" ? fs.readdirSync(i.dir, { recursive: true }).map((f) => path.join(i.dir, f)).filter((f) => !path.relative(i.dir, f).split(path.sep).some((n) => n.startsWith(".")) && inside(i.root, f) && path.basename(f) !== "item.json" && fs.statSync(f, { throwIfNoEntry: false })?.isFile() && fs.statSync(f).size <= BIGGEST)
     : i.scan.files.filter((f) => i.kind === "tokens" ? f === i.file : isOwn(i, f));
   const { id, name, file, alternativeOf, implemented, ...shown } = i.entry || i.meta || {};
+  if (i.kind === "component") delete shown.widths; // It corrects what the canvas found out by itself.
   const entry = JSON.stringify(Object.entries(shown).sort(([a], [b]) => (a < b ? -1 : 1)));
   files.sort();
   return hashOf(JSON.stringify([i.file, i.dir, entry, files]), files, i, files, entry);
@@ -306,7 +351,8 @@ const hashOf = memo((i, files, entry) => {
 export function seen(i) {
   const hash = crypto.createHash("sha256").update(i.hash);
   for (const f of i.scan.files) hash.update(`${f}\0${contentOf(f)}\0`);
-  if (i.official) hash.update(`${i.official.target}\0${i.official.hash}`);
+  hash.update(i.widths.map((w) => w.width).join());
+  if (i.official) hash.update(`${i.official.target}\0${i.official.hash}\0${i.official.widths.map((w) => w.width).join()}`);
   return hash.digest("hex").slice(0, 16);
 }
 // The folders of the Design System that a screen loads something from.
