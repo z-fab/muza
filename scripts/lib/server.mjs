@@ -112,7 +112,7 @@ export function forPage(project, base, photos = null) {
   const framesOf = (i, id = i.id) => {
     const about = { situation: i.situation, decision: decisionOf(project.approvals[i.target]), alternativeOf: i.alternativeOf, stamp: `${i.hash}${i.widths.length > 1 ? ` ${i.widths.map((w) => w.width).join()}` : ""}`, proposals: asked(i), seen: seen(i), page: path.basename(i.file),
       notes: notesOf(project, i).map(number), audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }), problems: problems.filter((p) => p.target === i.target).map((p) => p.message) };
-    return i.widths.map((w, n) => ({ ...frame(i, w), ...about, id: nameIn(id, n && w.width), set: id, ports: i.widths.length, port: w.name, only: i.only, region: i.region }));
+    return i.widths.map((w, n) => ({ ...frame(i, w), ...about, id: nameIn(id, n && w.width), set: id, ports: i.widths.length, port: w.name, only: i.only, region: i.region, ...(i.same ? { same: true } : {}) }));
   };
   const frame = (i, { width }) => {
     const height = i.entry?.height;

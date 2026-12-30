@@ -1,3 +1,4 @@
 .amount { display: flex; align-items: baseline; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); color: var(--color-text-soft); font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.03em; transition: border-color var(--time-fast) var(--ease-out); }
 .amount:focus-within { border-color: var(--color-accent); }
 .amount input { flex: 1; width: 0; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--color-text); font: inherit; font-size: 64px; line-height: 1.1; letter-spacing: inherit; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .amount { font-size: 32px; } .amount input { font-size: 44px; } }

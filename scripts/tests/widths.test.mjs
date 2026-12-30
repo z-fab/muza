@@ -80,29 +80,31 @@ test("the styles say if something changes between two widths", () => {
   for (const css of ["@media (max-width: 760px) { a {} }", "@media screen and (min-width: 48em) { a {} }", "@media (width < 700px) {}", "@media (400px <= width <= 900px) {}", "@container (max-width: 300px) {}", "@container card (inline-size > 20rem) {}", "@media print, (max-width: 760px) {}", "@media (max-width: calc(700px + 1px)) {}", "@media (max-width: calc(1200px - 200px)) {}", "@media (min-width: calc(20rem + 5rem)) {}", "@media (width > 390px) {}", "@media (900px > width) {}", "@media (width: 800px) {}", "@media (min-width: 60vw) {}"]) assert.equal(changes(css), true, css);
   for (const css of ["a { max-width: 760px }", "@media (min-width: 1300px) { a {} }", "@media (max-width: 320px) {}", "@media print and (max-width: 760px) {}", "@media (prefers-reduced-motion: reduce) { a { width: 3px } }", "@media (min-width: 390px) {}", "@media (max-width: 1080px) {}", "@container style(--a: b) {}", "@media (min-height: 700px) {}", "@media (width >= 390px) {}", "@media (width <= 1080px) {}", "@media (1200px <= width <= 1400px) {}", "@media print and (max-width: 600px), screen and (min-width: 1200px) {}"]) assert.equal(changes(css), false, css);
 });
-test("a component that changes with the width is shown in all of them, keeps its approval and is news", async (t) => {
+test("the Design System is shown in all the widths, keeps its approvals, and says what has no rule for width", async (t) => {
   const repo = await project(t);
+  put(repo, "system/button/item.json", { name: "Button", widths: false }); // As it was before.
   await run(repo, "approve", "system/button", "--user-said", "ok");
   const read = await canvas(t, repo);
-  const button = async () => (await read()).boards.find((b) => b.id === "system/button").frames;
-  const [before] = await button();
-  assert.deepEqual([(await button()).length, before.width, before.region], [1, 1080, false]);
-  put(repo, "system/button/item.json", { name: "Button", widths: true }); // As a new version of Muza that starts to see it.
-  const after = await button();
-  assert.deepEqual(after.map((f) => [f.id, f.width, f.port, f.situation]), [["button", 1080, "Desktop", "approved"], ["button@390", 390, "Mobile", "approved"]]);
-  assert.notEqual(after[0].stamp, before.stamp);
+  const shown = async (id) => (await read()).boards.find((b) => b.id === id).frames;
+  const [before] = await shown("system/button");
+  assert.deepEqual([(await shown("system/button")).length, before.width, before.region], [1, 1080, false]);
   put(repo, "system/button/item.json", { name: "Button" });
+  const after = await shown("system/button");
+  assert.deepEqual(after.map((f) => [f.id, f.width, f.port, f.situation, f.same]), [["button", 1080, "Desktop", "approved", true], ["button@390", 390, "Mobile", "approved", true]]);
+  assert.notEqual(after[0].stamp, before.stamp);
+  assert.deepEqual((await shown("system/tokens")).map((f) => [f.width, f.same]), [[1080, undefined], [390, undefined]]);
   put(repo, "system/button/style.css", ".b { background: var(--action); } @media (max-width: 760px) { .b { width: 100%; } }");
-  assert.deepEqual(widthsOf(repo, "system/button"), [1080, 390]);
-  put(repo, "system/button/item.json", { name: "Button", widths: false });
-  assert.deepEqual(widthsOf(repo, "system/button"), [1080]);
+  assert.deepEqual((await shown("system/button")).map((f) => f.same), [undefined, undefined]);
   put(repo, "system/button/item.json", { name: "Button", widths: ["Mobile"] });
   assert.deepEqual([widthsOf(repo, "system/button"), itemOf(repo, "system/button").only], [[390], ["Mobile"]]);
+  put(repo, "config.json", { format: 1, lang: "en", widths: [{ name: "Desktop", width: 1440 }] });
+  put(repo, "system/button/item.json", { name: "Button" });
+  assert.deepEqual([widthsOf(repo, "system/button"), itemOf(repo, "system/button").region], [[1080], false]);
 });
-test("what a component uses from the others does not count as a change of its own", async (t) => {
+test("a rule of the tokens is not a rule of the component", async (t) => {
   const repo = await project(t);
   put(repo, "system/tokens.css", `${":root {\n  --blue: #00f;\n  --action: var(--blue);\n  --space: 8px;\n}\n"}@media (max-width: 760px) { :root { --space: 4px; } }`);
-  assert.deepEqual(widthsOf(repo, "system/button"), [1080]);
+  assert.equal(itemOf(repo, "system/button").same, true);
 });
 test("a width that came after the user looked asks for another look before the approval", async (t) => {
   const repo = await wide(t);

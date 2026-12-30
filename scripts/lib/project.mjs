@@ -49,10 +49,9 @@ export const shapeOf = (i) => {
 function shownIn(i, all, add) {
   const own = i.entry || i.meta || {};
   const shape = shapeOf(i);
-  if (i.kind === "tokens") return { widths: [{ name: "", width: LARGE }], only: [], region: false };
   if (i.kind === "screen" && shape.width !== undefined) return { widths: [{ name: all.find((w) => w.width === shape.width)?.name || "", width: shape.width }], only: [], region: false };
   if (i.kind === "screen" && own.width !== undefined) add("bad_widths", i.target, `${i.target} is an alternative of a screen that is shown in every width: leave its "width" out.`);
-  // The page of a component is never wider than LARGE: the widths above it are one, with the name of the widest.
+  // The page of a component, or of the tokens, is never wider than LARGE: the widths above it are one, with the name of the widest.
   const shownAs = (l) => (i.kind === "screen" ? l : l.filter((w, n) => n === 0 || w.width < LARGE).map((w) => ({ name: w.name, width: Math.min(w.width, LARGE) })));
   const list = shownAs(all);
   const { widths } = shape;
@@ -63,8 +62,11 @@ function shownIn(i, all, add) {
     return { widths: chosen, only: chosen.length < list.length ? chosen.map((w) => w.name) : [], region: i.kind === "screen" || list.length > 1 };
   }
   if (i.kind === "screen") return { widths: list, only: [], region: true };
-  const every = widths === true || (widths !== false && changesWithWidth(cssOf(i.scan.files.filter((f) => isOwn(i, f))), list.at(-1).width, list[0].width));
-  return every && list.length > 1 ? { widths: list, only: [], region: true } : { widths: [{ name: "", width: every ? list[0].width : LARGE }], only: [], region: false };
+  if (widths === false) return { widths: [{ name: "", width: LARGE }], only: [], region: false };
+  if (list.length === 1) return { widths: [{ name: "", width: list[0].width }], only: [], region: false };
+  // The user sees it in every width. When nothing in its own CSS changes between them, the canvas says it.
+  const same = i.kind === "component" && widths !== true && !changesWithWidth(cssOf(i.scan.files.filter((f) => isOwn(i, f))), list.at(-1).width, list[0].width);
+  return { widths: list, only: [], region: true, same };
 }
 
 export const load = (root) => together(() => read(root));

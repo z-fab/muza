@@ -102,12 +102,12 @@ test("a file that changes and goes back while its photo is taken is photographed
 });
 test("an open canvas takes the photos of what the agent makes, with no page asking for them", { skip }, async (t) => {
   const { repo, heard, until, frames } = await start(t, { ahead: true });
-  await until(4); // The two screens, the button and the tokens.
+  await until(6); // The two screens, and the button and the tokens in two widths.
   put(repo, "boards/home/mobile.html", page('<h1 data-mk="title">New</h1>'));
-  await until(5);
-  assert.equal(heard[4].name, (await frames())[1].photo);
+  await until(7);
+  assert.equal(heard[6].name, (await frames())[1].photo);
   await new Promise((resolve) => { setTimeout(resolve, 500); });
-  assert.equal(heard.length, 5, "only what changed");
+  assert.equal(heard.length, 7, "only what changed");
 });
 test("two pages that ask for different screens get all of them", { skip }, async (t) => {
   const { frames, want, until } = await start(t);

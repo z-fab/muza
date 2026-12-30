@@ -39,7 +39,7 @@ function status(root, board) {
   const { archived } = project;
   const isProposal = (id) => project.proposals.some((p) => p.id === id);
   const items = project.items.filter((i) => (change ? members.includes(i) || members[0].official === i : board ? i.board === board : !archived.has(i.board) && !isProposal(i.board))).map((i) => ({
-    target: i.target, name: i.name, kind: i.kind, situation: i.situation, alternativeOf: i.alternativeOf || null, widths: i.widths, ...(i.only.length ? { only: i.only } : {}), audit: i.audit || null,
+    target: i.target, name: i.name, kind: i.kind, situation: i.situation, alternativeOf: i.alternativeOf || null, widths: i.widths, ...(i.only.length ? { only: i.only } : {}), ...(i.same ? { same: true } : {}), audit: i.audit || null,
     ...(i.kind === "screen" ? {} : { affects: affects(project, i.target) }),
   }));
   const comments = project.comments.filter((c) => c.status === "open" && (board ? c.board === board || c.place === board : !archived.has(c.board) && !archived.has(c.place)))

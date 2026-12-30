@@ -65,7 +65,7 @@ test("a board, a screen, an element and the Design System, in real size", { skip
   assert.deepEqual(board.data.shots.map((s) => [s.target, s.width, s.problems]), [["home/desktop", 1280, []], ["home/mobile", 390, []]]);
   assert.ok(board.data.shots[1].height >= 2000);
   for (const s of [...board.data.shots, ...system.data.shots, ...element.data.shots]) assert.deepEqual(sizeOf(s), [s.width, s.height], s.target);
-  assert.deepEqual(system.data.shots.map((s) => [s.target, s.width]), [["system/tokens", 1080], ["system/button", 1080]]);
+  assert.deepEqual(system.data.shots.map((s) => [s.target, s.width]), [["system/tokens", 1080], ["system/tokens", 390], ["system/button", 1080], ["system/button", 390]]);
   assert.deepEqual([element.data.shots[0].width, element.data.shots[0].height], [50, 20]);
 });
 

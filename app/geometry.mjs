@@ -2,7 +2,6 @@
 // A camera is { x, y, z }: the place of the corner of the world in the window, and the zoom.
 export const GAP = 96;
 export const LINE = 360; // Room for the names, also when the zoom is small.
-export const HEAD = 68; // Pixels over the screens of an area: its title, the names and the actions.
 export const MIN = 0.02;
 export const MAX = 4;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,11 +21,12 @@ export function place(frames, groups = null) {
   const pieces = groups ? groups.map((g) => g.map((id) => frames.find((f) => f.id === id)).filter(Boolean)) : [...new Set(frames.filter((f) => !ids.has(f.alternativeOf)).map(nameOf))].map((id) => [...frames.filter((f) => nameOf(f) === id), ...frames.filter((o) => o.alternativeOf === id && nameOf(o) !== id)]);
   const total = frames.reduce((sum, f) => sum + f.width + GAP, 0);
   const across = GAP * (groups ? 3 : 2); // Between an area and what is next to it, and between two lines with areas.
-  // What stays over the screens of an area, and over the first line of the board.
+  // What stays inside an area, over its screens: their names and widths and, when each one is decided apart, the actions.
   const ports = frames.some((f) => f.region);
   const plain = groups !== null || frames.some((f) => ids.has(f.alternativeOf));
-  const head = HEAD + (groups || !plain ? 0 : ACTS) + (plain && ports ? PORT : 0);
-  const down = LINE * 1.7 * (head / HEAD);
+  const head = plain ? TITLE + (groups ? 0 : ACTS) + (ports ? PORT : 0) : 0;
+  const above = TITLE + (groups ? ACTS : 0); // And over its line: its name and, in a proposal, the actions of the option.
+  const down = LINE * 1.7 * Math.max(1, (head + above) / 68);
   const most = Math.max(5600, Math.sqrt(total * 4300));
   // Puts things in lines from a corner, and says how much room they took.
   const lines = (list, left, top, put) => {
@@ -57,31 +57,26 @@ export function place(frames, groups = null) {
     });
     if (u.area) areas.push({ ...(groups ? { group: u.group } : u.list.length > 1 ? { id: u.list[0].id, others: u.list.length - 1 } : { region: u.list[0].id }), x, y, width: u.width, height: u.height });
   });
-  const over = plain && areas.length ? head + 32 : ports ? 16 + PORT - 4 + TITLE + ACTS + 8 : 84;
+  const over = plain && areas.length ? 24 + head + above + 8 : ports ? 16 + PORT - 4 + TITLE + ACTS + 8 : 84;
   return { boxes, sets, areas, room: { across, down, head }, over, size: frames.length ? size : null };
 }
-// The edge of an area in the window: the same distance on the four sides, less when everything is small.
-// The screens stay where they are and the space between two areas shrinks with the zoom, so the edge and the head
-// only take what there is of it ("room", in the world). "level" is what still fits in the head.
-const NAME = 18; // Pixels of the letter and the name alone.
+// The dashed line around an area or a region, in the window: the same distance on the four sides, less when everything is
+// small. The screens stay where they are and the space between two of them shrinks with the zoom, so what is over the
+// screens only takes what there is of it ("room", in the world). The name stays over the line. "level" is what still fits:
+// all, the name alone, or nothing.
 const APART = 3;
-export function areaAt(o, cam, room = { across: Infinity, down: Infinity }) {
-  const side = Math.max(0, Math.min(clamp(GAP * cam.z, 8, 24), (room.across * cam.z - APART) / 2));
-  const most = room.head ?? HEAD;
-  const free = Math.max(0, Math.min(most, room.down * cam.z - 2 * side - APART));
-  const level = free === most ? "full" : free >= NAME ? "name" : "letter";
-  const head = level === "name" ? Math.min(free, NAME + 6) : level === "letter" ? 0 : most;
-  return { x: cam.x + o.x * cam.z - side, y: cam.y + o.y * cam.z - head - side, width: o.width * cam.z + 2 * side, height: o.height * cam.z + head + 2 * side, side, head, level };
-}
-// The same for the region of a screen in all its widths. Its name stays over it, and the widths inside. With no room for
-// them the widths leave first, and then the name.
-export function regionAt(o, cam, room) {
-  const side = Math.max(0, Math.min(clamp((GAP / 2) * cam.z, 6, 16), (room.across * cam.z - APART) / 2));
+function edgeOf(o, cam, room, gap, inside, [least, most]) {
+  const side = Math.max(0, Math.min(clamp(gap * cam.z, least, most), (room.across * cam.z - APART) / 2));
   const free = room.down * cam.z - 2 * side - APART;
-  const level = free >= PORT + TITLE ? "full" : free >= TITLE ? "name" : "none";
-  const head = level === "full" ? PORT - 4 : 0;
+  const level = free >= inside + TITLE ? "full" : free >= TITLE ? "name" : "none";
+  const head = level === "full" ? inside : 0;
   return { x: cam.x + o.x * cam.z - side, y: cam.y + o.y * cam.z - head - side, width: o.width * cam.z + 2 * side, height: o.height * cam.z + head + 2 * side, side, head, level };
 }
+const OPEN = { across: Infinity, down: Infinity, head: TITLE };
+// Some screens together: an option of a proposal, or an official screen and its alternatives.
+export const areaAt = (o, cam, room = OPEN) => edgeOf(o, cam, room, GAP, room.head, [8, 24]);
+// A screen in all its widths, with the names of the widths inside.
+export const regionAt = (o, cam, room = OPEN) => edgeOf(o, cam, room, GAP / 2, PORT - 4, [6, 16]);
 // How far a screen can go to its right, in the world, before the next one of its line.
 export function roomOf(boxes, id) {
   const o = boxes[id];

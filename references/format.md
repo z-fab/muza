@@ -154,7 +154,7 @@ Proposals are in no group. One can be in the archive.
 { "name": "Button", "notes": [], "implemented": { "path": "src/ui/button.css", "class": "btn" } }
 ```
 
-The canvas shows a component once, in 1080 pixels, unless its own CSS changes between the widths of the project: with a `@media` of width, or any `@container` of width. Then it is in all of them, the widest in 1080 pixels. When this is not right, `widths` in `item.json` corrects it: `true` for all, `false` for once, or a list of names, such as `["Mobile"]`. It does not touch the approval. The widths of 1080 or more are one, with the name of the widest of them.
+The canvas shows every component, and the tokens, in all the widths of the project, for the user to check each one. The page is never wider than 1080 pixels: the widths of 1080 or more are one, with the name of the widest of them. Muza reads the own CSS of the component, and says "No rule for width" by its name when no `@media` of width nor `@container` changes anything between the widths. That may be right, as in a small button, or a version that is missing. `widths` in `item.json` changes this: `true` takes the text away, when being the same is right, `false` shows it once, and a list of names, such as `["Mobile"]`, only in those. It does not touch the approval.
 
 `implemented` is optional and has `path`, `class` or `component`. An alternative is another folder, with `"alternativeOf": "button"`.
 

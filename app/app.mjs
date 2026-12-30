@@ -427,7 +427,8 @@ function settle() {
   learn(names, CUTS, cutTo);
   learn(bars, ["over", "", "short"], barAs);
   for (const n of names) n.spot = n.at();
-  const rank = ({ id }) => (opened?.frame === id && opened.kind !== "new" ? 2 : id === selected ? 1 : 0);
+  const rank = ({ holds, option }) => (opened && opened.kind !== "new" && (opened.kind === "confirm" ? opened.option === option : holds.includes(opened.frame)) ? 2 : holds.includes(selected) ? 1 : 0);
+  const lines = [...layout.areas.map(edgeOf), ...Object.values(layout.sets || {}).map(onScreen)];
   const wanted = bars.flatMap((bar) => {
     bar.spot = null;
     const { o, level } = bar.edge();
@@ -435,7 +436,7 @@ function settle() {
     const [named, plain, short] = bar.sizes;
     // Every screen shows its actions when there is room to read it and to hold them. With less room, one text leaves.
     const fits = [plain, short].find((s) => s.width <= bar.room * cam.z - 8);
-    if (!rank(bar) && !(fits && (cam.z >= NEAR || o.width >= plain.width + 24))) return [];
+    if (!rank(bar) && !(fits && (bar.always || cam.z >= NEAR || o.width >= plain.width + 24))) return [];
     const now = fits || plain;
     const tall = bar.name.spot?.tall ? TITLE + 16 : TITLE;
     // With the name out of the window, the actions say whose they are.
@@ -443,7 +444,7 @@ function settle() {
     const over = Boolean(first?.over);
     let at = over ? { ...actionsAt(o, named, size(), tall), over } : first;
     // With little zoom there is no room between two lines: over a screen of the line above, only the selected one stays, inside its own.
-    if (at && !over && Object.values(layout.sets).map(onScreen).some((s) => s.y + s.height <= o.y && s.y + s.height > at.y - 4 && s.x < at.x + now.width && s.x + s.width > at.x)) {
+    if (at && !over && lines.some((s) => s.y + s.height <= o.y && s.y + s.height > at.y - 4 && s.x < at.x + now.width && s.x + s.width > at.x)) {
       if (!rank(bar)) return [];
       at = { ...at, y: o.y + 4 };
     }
@@ -608,19 +609,40 @@ function moreOfBoard() {
   return withLast([decided && entry('id="reopen"', "undo", board.rounds[decided.round]?.options[decided.option]?.change ? T.undoApproval : T.undoChoice)], file);
 }
 const waits = (name) => (working === name ? ' aria-busy="true"' : working ? ' aria-disabled="true"' : "");
-// The head of an option: its letter and name, how to see it and what the user decides.
-function optionHead(g, n) {
-  if (g.current) return `<div class="area now"><header><b>${board.rounds[roundOf(board)].done ? T.previousOne : T.currentOne}</b><button class="btn quiet" data-use="${esc(g.frames[0])}" aria-label="${esc(`${T.open}: ${T.currentOne}`)}">${icon("use")}<span>${T.open}</span></button></header></div>`;
+// An option of a proposal has the same as a screen: its name over the line, and over it the bar, to use it and to decide.
+function optionOf(g, n) {
+  if (g.current) {
+    const name = board.rounds[roundOf(board)].done ? T.previousOne : T.currentOne;
+    return { name, kind: "now", first: g.frames[0], label: `<button data-select="${esc(g.frames[0])}">${icon(frames.get(g.frames[0]).info.kind === "screen" ? "screen" : "system")}<b>${name}</b></button>`,
+      what: `<button class="btn open" data-use="${esc(g.frames[0])}" aria-label="${esc(`${T.open}: ${name}`)}" title="${T.openHow}">${icon("use")}<span>${T.open}</span></button>` };
+  }
   const won = board.choice?.round === roundOf(board) && board.choice.option === n;
   const label = g.change ? T.approve : T.chooseOne;
   const place = `option ${roundOf(board)} ${n}`;
   const first = selected && g.frames.includes(selected) ? selected : g.frames[0];
-  return `<div class="area option${won ? " chosen" : ""}"><header><i class="letter">${g.letter}</i><b title="${esc(g.name)}" data-head="${place}">${esc(g.name)}</b>${wholePins(place)}${talkButton(place, g.name)}${won ? `<span class="tag won">${icon("ok")}${g.change ? T.approvedOne : T.chosenOne}</span>` : ""}<button class="btn quiet" data-use="${esc(first)}" aria-label="${esc(`${T.open}: ${g.name}`)}" title="${T.openHow}">${icon("use")}<span>${T.open}</span></button>${isClosed(board) ? "" : `<button class="btn main" data-choose="${n}"${waits(`choose ${n}`)} aria-label="${esc(`${label}: ${g.name}`)}">${g.change ? icon("ok") : ""}${label}</button>`}</header></div>`;
+  return { name: `${g.letter} ${g.name}`, kind: `option${won ? " chosen" : ""}`, first, option: n,
+    label: `<button data-head="${place}" title="${esc(g.name)}"><i class="letter">${g.letter}</i>${icon("proposals")}<b>${esc(g.name)}</b>${won ? `<span class="won">${icon("ok")}${g.change ? T.approvedOne : T.chosenOne}</span>` : ""}</button>${wholePins(place)}`,
+    what: [`<button class="btn open" data-use="${esc(first)}" aria-label="${esc(`${T.open}: ${g.name}`)}" title="${T.openHow}">${icon("use")}<span>${T.open}</span></button>${talkButton(place, g.name)}`,
+      isClosed(board) ? "" : `<button class="btn main" data-choose="${n}"${waits(`choose ${n}`)} aria-label="${esc(`${label}: ${g.name}`)}">${g.change ? icon("ok") : ""}${label}</button>`].filter(Boolean).join('<i class="gap"></i>') };
+}
+const edgeOf = (a) => (a.region === undefined ? areaAt : regionAt)(a, cam, layout.room);
+// The name of an area, over its line. It leaves what fits less, and goes out of a small one while there is room.
+function areaName(a, element) {
+  const name = { element, sizes: null, spot: null, at: () => {
+    const o = edgeOf(a);
+    if (o.level === "none" || !inView(o)) return null;
+    const width = Math.max(26, o.width, Math.min(o.width + layout.room.across * cam.z - 2 * o.side - 8, name.sizes[0].width));
+    const cut = name.sizes.findIndex((s) => s.width <= width);
+    cutTo(element, cut === -1 ? 3 : cut);
+    return { x: o.x, y: o.y - TITLE, width };
+  } };
+  names.push(name);
+  return name;
 }
 const farLetter = (a) => Math.min(18, a.width * cam.z, a.height * cam.z);
-const FOCUS = ["select", "pin", "mark", "approve", "uses", "use", "audit", "request", "choose", "talk", "more"];
+const FOCUS = ["select", "pin", "mark", "approve", "uses", "use", "audit", "request", "choose", "talk", "more", "head"];
 function labels() {
-  const had = marks.contains(document.activeElement) || areas.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const had = marks.contains(document.activeElement) ? document.activeElement.dataset : null;
   const key = had && FOCUS.find((k) => k in had);
   const value = key && had[key];
   marks.replaceChildren();
@@ -638,19 +660,22 @@ function labels() {
       continue;
     }
     const groups = groupsOf(board);
-    const area = add(a.group === undefined ? `<div class="area"><b>${T.areaOf(a.others, esc(frames.get(a.id).info.name))}</b></div>` : optionHead(groups[a.group], a.group - (groups[0].current ? 1 : 0)), () => {
-      const at = areaAt(a, cam, layout.room);
-      area.style.padding = `${at.side}px`;
-      area.dataset.level = at.level;
-      return at;
-    }, areas);
-    const { letter } = groups[a.group] || {};
+    const about = a.group === undefined ? null : optionOf(groups[a.group], a.group - (groups[0].current ? 1 : 0));
+    add(`<div class="area ${about?.kind || ""}"></div>`, () => areaAt(a, cam, layout.room), areas);
+    const label = add(`<div class="label head ${about?.kind || ""}">${about ? about.label : `<b>${T.areaOf(a.others, esc(frames.get(a.id).info.name))}</b>`}</div>`, () => name.spot);
+    const name = areaName(a, label);
+    if (!about) continue;
+    const beside = Object.fromEntries(layout.areas.map((x) => [x.group, x]));
+    const bar = { holds: groups[a.group].frames, option: about.option, always: true, name, edge: () => ({ o: areaAt(a, cam, layout.room), level: areaAt(a, cam, layout.room).level === "none" ? "bare" : "full" }), room: roomOf(beside, a.group), sizes: null, spot: null };
+    bar.element = add(`<div class="acts" role="group" aria-label="${esc(about.name)}"><b>${esc(about.name)}</b>${about.what}</div>`, () => bar.spot && { x: bar.spot.x, y: bar.spot.y });
+    bars.push(bar);
+    const { letter } = groups[a.group];
     if (!letter) continue;
     // Too far for the head: the letter alone, over its own area.
-    const far = add(`<i class="letter far${area.classList.contains("chosen") ? " ours" : ""}" aria-hidden="true">${letter}</i>`, () => {
+    const far = add(`<i class="letter far${about.kind.includes("chosen") ? " ours" : ""}" aria-hidden="true">${letter}</i>`, () => {
       const at = areaAt(a, cam, layout.room);
       const side = farLetter(a);
-      if (at.level !== "letter" || side < 6) return null;
+      if (at.level !== "none" || side < 6) return null;
       far.style.fontSize = `${side * 0.66}px`;
       return { x: at.x + at.side, y: at.y + at.side, width: side, height: side };
     });
@@ -685,14 +710,14 @@ function labels() {
     const m = mark(i.situation, { problems: bads.length, differences: i.audit?.differences.length }, T);
     const bad = m.shape === "failed" || (!board.rounds && m.shape === "differs");
     const drafts = !board.rounds && !i.affects ? usesLabel(i) : "";
-    const label = add(`<div class="label${bad ? "" : " calm"}${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${board.rounds && m.shape !== "failed" ? "" : dot(m)}${icon(i.kind === "screen" ? "screen" : "system")}<b>${esc(i.replaces || i.name)}</b>${isNew(board, i) ? unread() : ""}${board.rounds ? "" : `<span class="state">${T.states[i.situation]}</span>`}${i.region ? "" : `<span class="px">${i.width} × ${heightOf(i)}</span>`}</button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}${about}<span class="end">${i.only.length ? `<span class="only">${esc(T.only(i.only))}</span>` : ""}${drafts ? `<button class="uses" data-uses="${esc(id)}" aria-expanded="${opened?.kind === "uses" && opened.frame === id}">${drafts}</button>` : ""}${board.rounds && bads.length ? `<button class="bad" data-request="${esc(T.askFix(i.target, bads.join(" ")))}" title="${esc(`${T.copyProblem}: ${bads.join(" ")}`)}">${icon("copy")}${T.badOne}</button>` : ""}</span></div>`, () => name.spot);
+    const label = add(`<div class="label${bad ? "" : " calm"}${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${board.rounds && m.shape !== "failed" ? "" : dot(m)}${icon(i.kind === "screen" ? "screen" : "system")}<b>${esc(i.replaces || i.name)}</b>${isNew(board, i) ? unread() : ""}${board.rounds ? "" : `<span class="state">${T.states[i.situation]}</span>`}${i.region ? "" : `<span class="px">${i.width} × ${heightOf(i)}</span>`}</button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.n}</button>`).join("")}${about}<span class="end">${i.same ? `<span class="only" title="${T.sameCssHow}">${T.sameCss}</span>` : ""}${i.only.length ? `<span class="only">${esc(T.only(i.only))}</span>` : ""}${drafts ? `<button class="uses" data-uses="${esc(id)}" aria-expanded="${opened?.kind === "uses" && opened.frame === id}">${drafts}</button>` : ""}${board.rounds && bads.length ? `<button class="bad" data-request="${esc(T.askFix(i.target, bads.join(" ")))}" title="${esc(`${T.copyProblem}: ${bads.join(" ")}`)}">${icon("copy")}${T.badOne}</button>` : ""}</span></div>`, () => name.spot);
     const name = { element: label, sizes: null, spot: null, at: () => {
       const { o, level } = edge();
       if (!inView({ ...o, height: Math.max(o.height, 1) })) return null;
       // With no room for its name between two areas, a screen only shows what asks for attention, over itself.
       label.classList.toggle("bare", level !== "full");
       const first = onScreen(layout.boxes[id]);
-      if (level !== "full") return bad || loose.length || about ? { x: first.x + 2, y: first.y + 2 + (home.group !== undefined && areaAt(home, cam, layout.room).level === "letter" ? farLetter(home) : 0), width: 26 * (loose.length + (about ? about.split("<button").length - 1 : 0) + (bad ? 1 : 0)) } : null;
+      if (level !== "full") return bad || loose.length || about ? { x: first.x + 2, y: first.y + 2 + (home.group !== undefined && areaAt(home, cam, layout.room).level === "none" ? farLetter(home) : 0), width: 26 * (loose.length + (about ? about.split("<button").length - 1 : 0) + (bad ? 1 : 0)) } : null;
       const width = Math.max(26, o.width, Math.min(nameWidth(o), name.sizes[0].width)); // It only goes out of a small screen when it has to.
       const cut = name.sizes.findIndex((s) => s.width <= width);
       cutTo(label, cut === -1 ? 3 : cut);
@@ -717,7 +742,7 @@ function labels() {
     if (id === selected) add(`<div class="outline${home?.region ? " round" : ""}"></div>`, () => (home?.region ? edge().o : around(onScreen(layout.sets[id]), 2)));
     const what = board.rounds ? "" : actions(i);
     if (what) {
-      const bar = { id, name, edge, room: roomOf(layout.sets, id), sizes: null, spot: null };
+      const bar = { holds: set.map((f) => f.id), name, edge, room: roomOf(layout.sets, id), sizes: null, spot: null };
       bar.element = add(`<div class="acts" role="group" aria-label="${esc(i.name)}"><b>${esc(i.name)}</b>${what}</div>`, () => bar.spot && { x: bar.spot.x, y: bar.spot.y });
       bars.push(bar);
     }
@@ -747,7 +772,7 @@ function labels() {
   }
   points = shown.flatMap((d, n) => d.frames.map((frame) => ({ n, frame, anchor: d.anchor, spot: null })));
   for (const p of points) add(`<button class="mark ${side.kind}${side.item === p.n ? " on" : ""}" data-mark="${p.n}" aria-label="${side.kind === "audit" ? T.point : T.note} ${p.n + 1}">${p.n + 1}</button>`, () => p.spot);
-  if (key) stage.querySelector(`#over [data-${key}="${CSS.escape(value)}"],#areas [data-${key}="${CSS.escape(value)}"]`)?.focus();
+  if (key) stage.querySelector(`#over [data-${key}="${CSS.escape(value)}"]`)?.focus();
 }
 
 /* ---------- what changed since the user opened each screen ---------- */
@@ -869,7 +894,7 @@ function putBox() {
   let point = null;
   const about = opened.kind === "thread" && data.comments.find((x) => x.id === opened.id);
   const more = (place) => stage.parentElement.querySelector(`[data-more="${CSS.escape(place)}"]`);
-  const home = opened.kind === "more" ? more(opened.place) : opened.kind === "file" ? more(":board") : opened.kind === "stuck" ? more([...frames.values()].find((f) => f.info.target === opened.target)?.info.set || "top")
+  const home = opened.kind === "more" ? more(opened.place) : opened.kind === "file" ? more(":board") : opened.kind === "stuck" ? more([...frames.values()].find((f) => f.info.target === opened.target)?.info.set || ":board")
     : opened.whole ? stage.parentElement.querySelector(`[data-talk="${CSS.escape(opened.place)}"]`) || stage.querySelector(`[data-select="${CSS.escape(opened.frame)}"]`) : about?.whole ? stage.parentElement.querySelector(`.pin[data-pin="${CSS.escape(opened.id)}"]`) : null;
   if (home || opened.whole || about?.whole || ["more", "file", "stuck"].includes(opened.kind)) {
     // Under the name, or under the button that opened it.
@@ -889,7 +914,7 @@ function putBox() {
     }
   } else {
     // It opens under its button, or above it when there is no room below.
-    const place = (opened.kind === "confirm" ? areas.querySelector(`[data-choose="${opened.option}"]`) : marks.querySelector(`[data-uses="${CSS.escape(opened.frame)}"]`) || more(opened.frame))?.getBoundingClientRect();
+    const place = (opened.kind === "confirm" ? marks.querySelector(`[data-choose="${opened.option}"]`) : marks.querySelector(`[data-uses="${CSS.escape(opened.frame)}"]`) || more(opened.frame))?.getBoundingClientRect();
     const button = place?.width ? place : null; // With the zoom far away the head has no buttons.
     const x = !button ? view.width : opened.kind === "confirm" ? button.right - bounds.left - own.width : button.left - bounds.left;
     const below = button ? button.bottom - bounds.top + 8 : 8;
@@ -1767,7 +1792,7 @@ stage.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 && e.button !== 1) return;
   e.preventDefault();
   document.activeElement?.blur();
-  drag = { x: e.clientX, y: e.clientY, cam, moved: false, id: e.target.closest(".frame")?.dataset.id || "", head: e.target.closest("[data-head]")?.dataset.head || "", pick: e.button === 0 && !space };
+  drag = { x: e.clientX, y: e.clientY, cam, moved: false, id: e.target.closest(".frame")?.dataset.id || "", pick: e.button === 0 && !space };
   hover();
   stage.setPointerCapture(e.pointerId);
 });
@@ -1789,11 +1814,10 @@ stage.addEventListener("pointerleave", () => {
 });
 const drop = (e) => {
   if (!drag) return;
-  const { moved, pick, id, head } = drag;
+  const { moved, pick, id } = drag;
   drag = null;
   stage.classList.remove("drag");
   if (moved || !pick || e.type !== "pointerup") return hover();
-  if (mode === "comment" && head) return talkAbout(head);
   // What was already typed goes along to the new point.
   if (mode === "comment" && frames.get(frameAt(toWorld(cam, ...spot(e))))?.info.current) return toast(T.commentOption);
   if (mode === "comment" && under(spot(e))) return pointed(spot(e)).then((place) => place && mode === "comment" && openBox({ kind: "new", ...place, steps: proto ? [...proto.steps] : [] }));
@@ -1904,6 +1928,7 @@ document.addEventListener("click", (e) => {
   if (d.undo) return takeBack(d.undo, d.name || data.boards.flatMap((b) => b.frames).find((f) => f.target === d.undo)?.name, d.decision);
   if (d.talk) return opened?.place === d.talk ? openBox(null) : talkAbout(d.talk);
   if ("file" in d) return fileBoard();
+  if (d.head) return mode === "comment" ? talkAbout(d.head) : select(board.rounds[roundOf(board)].options[d.head.split(" ")[2]].frames[0]);
   if (d.select) return mode === "comment" ? talkAbout(`screen ${d.select}`) : select(d.select);
   if (d.screen) return visitScreen(d.screen);
   if (d.port) return visitWidth(d.port);

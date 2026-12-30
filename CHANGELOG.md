@@ -3,12 +3,13 @@
 ## 0.13.0 - 2026-12-30
 
 - **Every screen in every width.** A project has its widths in `config.json` (`"widths"`, desktop 1440 and mobile 390 when nothing is said), and `muza init --widths` writes them. A screen is one responsive page: the canvas shows it in all of them, side by side in one area, with one approval. `widths` in `board.json` is for what exists only in some.
-- Components that change with the width appear in all of them too. Muza finds it in their CSS, and `widths` in `item.json` corrects it.
+- The Design System appears in all of them too. Muza reads the CSS of each component, and says when nothing in it changes with the width. `widths` in `item.json` corrects it.
 - A comment stays in the width where it was made, and `muza status` says which. A difference of an audit can be of one width.
 - In the prototype, a menu changes the width, and the links keep it.
 - `muza shot` gives a picture for each width, and `--width` only one.
 - Nothing changes for screens with `width` in `board.json`: they stay in that size, with their approvals. `muza check` points out the ones that are still drafts.
 - **Clearer bars.** The bar of each screen is always above its name, with the same order: open and comment, warnings (the differences of an audit among them) and `⋯`, approve. Undoing an approval, asking for an audit and where a component is used are in the `⋯`.
+- The options of a proposal follow the screens: the letter, an icon and the name over the line, and the same bar to open, comment and approve or choose.
 - In the top bar, Notes and Comments are always in the same place, for the whole board. What is archived has its date, its reason and "Bring back" in the `⋯`, and the band under the bar is gone.
 - In the prototype, `V` goes back to using the screen after commenting, as in the canvas, and the button shows it.
 

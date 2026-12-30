@@ -146,11 +146,11 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 
 /* == label */
 .label{width:max-content;height:24px;display:flex;align-items:center;gap:8px;min-width:26px;overflow:hidden;font-size:12px}
-.label button[data-select]{display:flex;align-items:center;gap:8px;min-width:0;height:22px;padding:0 4px;color:var(--ink2)}
+.label button:is([data-select],[data-head]){display:flex;align-items:center;gap:8px;min-width:0;height:22px;padding:0 4px;color:var(--ink2)}
 .label button:focus-visible{outline-offset:-2px}
 .label b{font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .label b{font-weight:600}
-.label button[data-select]>svg{width:14px;height:14px;margin-right:-4px}
+.label button:is([data-select],[data-head])>svg{width:14px;height:14px;margin-right:-4px}
 .label :is(.state,.px,.only){color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .label .px{color:var(--ink3)}
 .label .end{display:flex;gap:8px;align-items:center;margin-left:auto;padding-right:4px}
@@ -167,7 +167,6 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 .label.selected b{color:var(--focus)}
 #marks .outline{border:2px solid var(--focus);pointer-events:none}
 .area{position:absolute;left:0;top:0;border:1.5px dashed color-mix(in srgb,var(--area) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--area) 5%,transparent)}
-.area>b{display:block;margin-top:-2px;font-size:12px;line-height:18px;font-weight:500;color:var(--area);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* No room for the names between two areas: only what asks for attention stays, over the screen. */
 .label.bare{gap:0}
 .label.bare :is([data-select]>:not(.dot),.tag,.end),.label.bare.calm [data-select]{display:none}
@@ -186,31 +185,19 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 .broken b{font-weight:600}
 
 /* == proposal */
-/* An option of a proposal: the same area, with its head. */
-.area:is(.option,.now){container-type:inline-size}
+/* An option of a proposal: the same area, with its name over the line as the one of a screen. */
 .area.now{border-style:solid;border-color:var(--line2);background:none}
-.area header{display:flex;align-items:center;gap:4px;height:28px;font-size:13px}
-.area header b{flex:0 1 auto;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.area header :is(.btn,.icon,.pin){pointer-events:auto}
-.area header .quiet{margin-left:auto}
-.m-comment .area header [data-head]{pointer-events:auto;cursor:crosshair;text-decoration:underline;text-decoration-color:var(--pin);text-underline-offset:4px}
-.letter{flex:none;min-width:20px;height:20px;margin-right:4px;padding:0 4px;border-radius:4px;background:var(--area);color:var(--bg);font-size:12px;font-weight:600;font-style:normal;display:grid;place-items:center}
-.area[data-level=name] header{height:18px;font-size:12px}
-.area[data-level=name] .letter{min-width:16px;height:16px;font-size:11px}
-.area[data-level=name] :is(.btn,.icon,.won),.area[data-level=letter] header,.area[data-level=letter]>b{display:none}
+.label.head{font-size:13px}
+.label.head>b{padding:0 4px;color:var(--area)}
+.label.head .won{white-space:nowrap}
+.m-comment .label.head [data-head] b{text-decoration:underline;text-decoration-color:var(--pin);text-underline-offset:4px}
+.letter{flex:none;min-width:20px;height:20px;padding:0 4px;border-radius:4px;background:var(--area);color:var(--bg);font-size:12px;font-weight:600;font-style:normal;display:grid;place-items:center}
 .letter.far{min-width:0;margin:0;padding:0;line-height:1;pointer-events:none}
 .letter.far.ours{background:var(--ok)}
-.btn.quiet{border-color:transparent;background:none;padding:0 4px}
-.btn.quiet:hover{background:var(--bg)}
 .won{display:inline-flex;align-items:center;gap:4px;color:var(--ok);font-weight:600;font-size:12px}
 .won svg{width:14px;height:14px;stroke-width:2}
 .area.chosen{border:1.5px solid var(--ok);background:color-mix(in srgb,var(--ok) 6%,transparent);box-shadow:0 0 0 1px var(--ok)}
 .chosen .letter{background:var(--ok)}
-@container (max-width:290px){.area .quiet span{display:none}}
-/* The name of the option comes before the balloon: in the Comment mode, the name does the same. */
-@container (max-width:300px){.area .icon{display:none}}
-@container (max-width:200px){.area .quiet{display:none}}
-@container (max-width:140px){.area .btn,.area .won{display:none}}
 /* The round, beside the name of the proposal. */
 .rounds{position:relative;flex:none}
 .rounds>.text svg{width:12px;height:12px}
@@ -280,7 +267,6 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 /* On the whole: next to the name of what it is about. */
 .pin.whole{flex:none;margin:0;width:20px;height:20px;font-size:11px}
 .pin.whole:not(.done,.on){box-shadow:none}
-.area[data-level=name] .pin.whole{width:16px;height:16px}
 #marks .pin.new{pointer-events:none}
 .mark{width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:4px;background:var(--warn);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;box-shadow:0 0 0 1.5px #fff,0 2px 6px rgba(0,0,0,.3)}
 :root[data-theme=dark] .mark{color:#1d1d20}

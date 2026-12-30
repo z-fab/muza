@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Worker } from "node:worker_threads";
-import { GAP, HEAD, LINE, actionsAt, apart, areaAt, MOST_STEPS, beside, center, destination, elementAt, fit, fromCenter, inWidth, isMissing, near, partOf, place, pointOf, prototypeSize, regionAt, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "../../app/geometry.mjs";
+import { ACTS, GAP, LINE, TITLE, actionsAt, apart, areaAt, MOST_STEPS, beside, center, destination, elementAt, fit, fromCenter, inWidth, isMissing, near, partOf, place, pointOf, prototypeSize, regionAt, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "../../app/geometry.mjs";
 
 const frame = (id, width, height, alternativeOf = "") => ({ id, width, height, alternativeOf });
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -126,7 +126,7 @@ test("the edge of an area is at the same distance on the four sides, counting it
     assert.ok(side >= 8 && side <= 24);
     assert.ok(Math.abs(x + width - (cam.x + 2000 * z) - side) < 1e-9);
     assert.ok(Math.abs(y + height - (cam.y + 1000 * z) - side) < 1e-9);
-    assert.equal(cam.y - HEAD - y, side);
+    assert.ok(Math.abs(cam.y - TITLE - y - side) < 1e-9);
   }
 });
 
@@ -135,7 +135,7 @@ test("a board with an area opens with the whole area in the window", () => {
     const { size, areas, room, over } = place([frame("a", 1440, height), frame("a-b", 1440, height, "a")]);
     const cam = fit(size, { width: 1200, height: 800 }, over);
     const area = areaAt(areas[0], cam, room);
-    assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1200 && area.y + area.height <= 800 - 54, `${height}`);
+    assert.ok(area.x >= 0 && area.y - TITLE >= 0 && area.x + area.width <= 1200 && area.y + area.height <= 800 - 54, `${height}`);
   }
 });
 
@@ -253,18 +253,23 @@ test("the areas of a board never cover each other, at any zoom", () => {
   for (const { areas, room } of boards) {
     assert.ok(areas.length > 1);
     for (let z = 0.02; z <= 4; z *= 1.07) {
-      const shown = areas.map((a) => areaAt(a, { x: 13, y: -40, z }, room));
+      const shown = areas.map((a) => areaAt(a, { x: 13, y: -40, z }, room)).map((r) => (r.level === "none" ? r : { ...r, y: r.y - TITLE, height: r.height + TITLE }));
       shown.forEach((a, n) => shown.slice(n + 1).forEach((b) => assert.ok(!overlap(a, b), `zoom ${z}`)));
     }
   }
 });
 
-test("the head of an area gives up the buttons first, and then the name", () => {
+test("a proposal opens with the name and the actions of each option over its line, inside the window", () => {
+  for (const region of [false, true]) {
+    const { size, areas, room, over } = place([frame("a", 390, 844), frame("b", 390, 844)].map((f) => ({ ...f, region })), [["a"], ["b"]]);
+    for (const height of [600, 900]) for (const a of areas) assert.ok(areaAt(a, fit(size, { width: 1200, height }, over), room).y - TITLE - ACTS >= 0);
+  }
+});
+test("an area gives up the names of its screens first, and then its own", () => {
   const { room } = place([frame("a", 1440, 900), frame("b", 1440, 900)], [["a"], ["b"]]);
   const at = (z) => areaAt({ x: 0, y: 0, width: 1440, height: 900 }, { x: 0, y: 0, z }, room);
-  assert.deepEqual([1, 0.2, 0.12, 0.08, 0.04, 0.02].map((z) => at(z).level), ["full", "full", "name", "name", "letter", "letter"]);
-  assert.equal(at(0.2).head, HEAD);
-  assert.ok(at(0.08).head >= 18 && at(0.08).head < HEAD);
+  assert.deepEqual([1, 0.2, 0.12, 0.08, 0.04, 0.02].map((z) => at(z).level), ["full", "full", "full", "name", "none", "none"]);
+  assert.deepEqual([at(0.2).head, at(0.08).head], [TITLE, 0]);
 });
 
 test("the screens load from the middle of the window to the outside", () => {

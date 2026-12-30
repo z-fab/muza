@@ -77,5 +77,6 @@ h2{margin:56px 0 20px;font-size:20px;font-weight:600;letter-spacing:-.01em}h2:fi
 .bar{height:12px;background:#1a1a1e;max-width:100%}.box{width:120px;height:64px;margin:12px;background:#fff}.edge{margin:0;background:#e6e6ea}
 .dot{width:16px;height:16px;border-radius:50%;background:#1a1a1e;transition:transform 400ms}.token:hover .dot{transform:translateX(260px)}
 .changed .sample{outline:2px solid #a34800;outline-offset:3px;border-radius:6px}.old{color:#a34800!important}.old code{text-decoration:line-through}
+@media (max-width:600px){body{padding:32px 20px 48px}.palette{grid-template-columns:repeat(2,minmax(0,1fr))}.scale .token{grid-template-columns:minmax(0,1fr);gap:6px}.scale .sample{grid-row:2}}
 </style><script src="${script}" defer></script></head><body data-sample="${T.sample}">${groups(css, T.other).map((g) => `<h2>${esc(g.title)}</h2><section class="${g.names.every(colors) ? "palette" : "scale"}">${g.names.map(row).join("")}</section>`).join("")}${gone.length ? `<h2>${T.gone}</h2><section class="palette">${gone.map((n) => `<div class="token"><b>${esc(n)}</b><p class="old">${shown(before.get(n), T)}</p></div>`).join("")}</section>` : ""}</body></html>`;
 }

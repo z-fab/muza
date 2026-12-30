@@ -74,7 +74,7 @@ Then ask your agent, in your language:
 
 **The project already has an interface?** The agent proposes the main screens, rebuilds them and the Design System as the app is today, and compares the pictures of both before it shows you. What is inconsistent comes as a list, and each improvement you want becomes a proposal.
 
-The widths are in `.muza/config.json`: desktop and mobile, unless you tell the agent others. Components that change on a phone appear in both sizes too, and each comment stays in the size where you made it.
+The widths are in `.muza/config.json`: desktop and mobile, unless you tell the agent others. The Design System appears in every width too, and says when the CSS of a component has no rule for width. Each comment stays in the size where you made it.
 
 What you do less often is in the `⋯` of each screen and of the top bar: undo an approval, see where a component is used, archive, bring back.
 

@@ -143,7 +143,7 @@ test("the data has the boards, the components and what is wrong with each one", 
   const data = await state();
   assert.equal(data.name, path.basename(repo));
   assert.equal(data.lang, "en");
-  assert.deepEqual(data.boards.map((b) => [b.id, b.name, b.group, b.frames.length]), [["bad", "bad", "screens", 0], ["empty", "Empty", "screens", 0], ["home", "Home", "screens", 2], ["system/tokens", "Tokens", "foundations", 1], ["system/button", "Button", "components", 1], ["~home/desktop", "Home, Desktop", "proposals", 2]]);
+  assert.deepEqual(data.boards.map((b) => [b.id, b.name, b.group, b.frames.length]), [["bad", "bad", "screens", 0], ["empty", "Empty", "screens", 0], ["home", "Home", "screens", 2], ["system/tokens", "Tokens", "foundations", 2], ["system/button", "Button", "components", 2], ["~home/desktop", "Home, Desktop", "proposals", 2]]);
   assert.equal(data.boards[0].problems.length, 1);
   const [desktop, mobile] = data.boards[2].frames;
   const b = frameOf(data, "~home/desktop", "home/desktop-b");
