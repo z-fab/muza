@@ -1,5 +1,12 @@
 # muza plugin changelog
 
+## 0.11.0 - unreleased
+
+- `muza shot` measures the screens where something moves, and tells the agent when one is slow. `design.md` says how to keep movement light.
+- `muza shot` does more of what needed another browser: `--width` also for a screen, `--scroll`, `--at` for the instants of an animation, `--dark` and `--reduced-motion`. With `--element` it says the position, the size, the font, the colors and the spaces.
+- Without `--dark`, a picture is always in the light theme, and no longer in the one of the computer.
+- `muza shot` ends with a reminder to go through "Before you show it", and the skill asks to read `design.md` again after the conversation is summarized.
+
 ## 0.10.0 - 2026-12-30
 
 - The canvas stays quick with hundreds of screens. A comment or an approval is written in a fraction of a second, where a project with 264 screens took more than two.

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 import { findBrowser } from "../lib/browser.mjs";
 import { sweep } from "../lib/shot.mjs";
 import { json, page, project, put, run } from "./helpers.mjs";
@@ -117,4 +118,89 @@ test("modules and WebGL are drawn, and nothing is left behind", { skip }, async 
   const alive = () => execFileSync("ps", ["-Ao", "command"], { encoding: "utf8", maxBuffer: 1e8 }).includes(path.join(temporary, "muza-browser-"));
   for (let i = 0; i < 40 && alive(); i += 1) await new Promise((r) => { setTimeout(r, 50); });
   assert.equal(alive(), false, "no helper of the browser stays");
+});
+
+// The left edge of what is red in a row of a PNG of the browser.
+function redAt(file, row) {
+  const b = fs.readFileSync(file);
+  const [width, bpp] = [b.readUInt32BE(16), b[25] === 6 ? 4 : 3];
+  const parts = [];
+  for (let i = 8; i < b.length; i += 12 + b.readUInt32BE(i)) if (b.toString("latin1", i + 4, i + 8) === "IDAT") parts.push(b.subarray(i + 8, i + 8 + b.readUInt32BE(i)));
+  const raw = zlib.inflateSync(Buffer.concat(parts));
+  const size = width * bpp;
+  let before = Buffer.alloc(size);
+  for (let y = 0; ; y += 1) {
+    const [type, line] = [raw[y * (size + 1)], Buffer.from(raw.subarray(y * (size + 1) + 1, (y + 1) * (size + 1)))];
+    for (let x = 0; x < size; x += 1) {
+      const [left, up, corner] = [x >= bpp ? line[x - bpp] : 0, before[x], x >= bpp ? before[x - bpp] : 0];
+      const [a, c, d] = [Math.abs(up - corner), Math.abs(left - corner), Math.abs(left + up - 2 * corner)];
+      line[x] += [0, left, up, (left + up) >> 1, a <= c && a <= d ? left : c <= d ? up : corner][type];
+    }
+    if (y === row) return Array.from({ length: width }, (_, x) => x).find((x) => line[x * bpp] > 200 && line[x * bpp + 1] < 60) ?? -1;
+    before = line;
+  }
+}
+const MOVING = `<style>body{margin:0}#c,#r{width:20px;height:20px;background:red}@keyframes a{to{transform:translateX(400px)}}.go #c{animation:a 1s linear both}@media(prefers-reduced-motion:reduce){#c{display:none}}</style>
+  <div id="c"></div><div id="r"></div><button data-mk="b" onclick="go()">Go</button><script>function go(){document.body.className="go";const s=performance.now();const f=()=>{const p=Math.min(1,(performance.now()-s)/1000);r.style.transform="translateX("+400*p+"px)";if(p<1)requestAnimationFrame(f)};f()}`;
+
+test("the instants of an animation, from the opening and from a click", { skip }, async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/desktop.html", page(`${MOVING}</script>`));
+  put(repo, "boards/home/mobile.html", page(`${MOVING};go()</script>`));
+  for (const [target, ...more] of [["home/mobile"], ["home/desktop", "--click", "b"]]) {
+    const { data } = await json(repo, "shot", target, ...more, "--at", "100,600", "--out", folder(t));
+    assert.equal(data.shots.length, 2);
+    for (const [i, wanted] of [100, 600].entries()) {
+      const s = data.shots[i];
+      assert.ok(s.at >= wanted && s.at < wanted + 150, `${s.at}`);
+      // Four pixels in ten milliseconds.
+      for (const row of [10, 30]) assert.ok(Math.abs(redAt(s.file, row) - s.at * 0.4) < 45, `${target} at ${s.at}, row ${row}: ${redAt(s.file, row)}`);
+    }
+  }
+  for (const bad of ["a", "1,,2", "20000", "1,2,3,4,5,6,7,8,9", "-5"]) assert.match((await run(repo, "shot", "home", `--at=${bad}`)).err, /--at is up to 8 instants/);
+});
+
+test("another width, the scroll, the preferences of the system and the looks of an element", { skip }, async (t) => {
+  const repo = await project(t);
+  put(repo, "boards/home/desktop.html", page(`<style>body{margin:0;height:3000px;background:#fff}header{position:sticky;top:0;height:40px;background:red}#k{position:absolute;top:1500px;left:20px;width:80px;height:50px;padding:4px;font:600 16px/24px Inter,sans-serif;color:#123456}#late{height:20px}
+    @media(max-width:700px){#k{width:60px}}@media(prefers-color-scheme:dark){#k{color:#fff}}@media(prefers-reduced-motion:reduce){#k{height:10px}}</style><header></header><div id="k" data-mk="k">Hi</div>
+    <script>new IntersectionObserver((e)=>{if(e[0].isIntersecting)k.style.paddingLeft="30px"},{threshold:1}).observe(k)</script>`));
+  const out = folder(t);
+  const take = async (...argv) => (await json(repo, "shot", "home/desktop", "--out", out, ...argv)).data.shots[0];
+  const [narrow, down, far, dark, still] = await Promise.all([take("--width", "500", "--element", "k"), take("--scroll", "k"), take("--scroll", "700"), take("--dark", "--element", "k"), take("--reduced-motion", "--element", "k")]);
+  assert.deepEqual([narrow.measures.x, narrow.measures.y, narrow.measures.height], [20, 1500, 58]);
+  assert.equal(narrow.width, 94);
+  assert.equal(narrow.measures.font, "16px/24px 600 Inter");
+  assert.equal(narrow.measures.color, "rgb(18, 52, 86)");
+  assert.equal(dark.measures.color, "rgb(255, 255, 255)");
+  assert.equal(still.measures.height, 18);
+  for (const s of [down, far]) {
+    assert.deepEqual(sizeOf(s), [1280, 800]);
+    assert.equal(redAt(s.file, 20) >= 0, true, "what is fixed is at the top");
+  }
+  assert.notDeepEqual(bytes(down), bytes(far));
+  assert.equal(new Set([narrow, down, far, dark, still].map((s) => s.file)).size, 5);
+  assert.match((await json(repo, "shot", "home/desktop", "--scroll", "nothing", "--out", out)).data.shots[0].problems[0], /"nothing" is not visible/);
+});
+
+test("says when a screen moves slowly, and does not measure one that is still", { skip }, async (t) => {
+  const repo = await project(t);
+  const scene = (move) => page(`<div id="s" style="height:600px"></div><script>let o="";for(let i=0;i<30;i++)o+="<i></i>";s.innerHTML=o;const f=(t)=>{${move};requestAnimationFrame(f)};requestAnimationFrame(f)</script>`);
+  put(repo, "boards/home/desktop.html", scene("const e=performance.now()+45;while(performance.now()<e);"));
+  put(repo, "boards/home/mobile.html", scene('s.style.transform="translateX("+Math.sin(t/300)*9+"px)"'));
+  const { out, data } = await json(repo, "shot", "home", "--out", folder(t));
+  const [slow, light] = data.shots;
+  assert.equal(slow.motion.slow, true, out);
+  assert.match(slow.problems.join(), /It moves slowly: .*Movement that stays light/);
+  assert.ok(light.motion.busy < slow.motion.busy, out);
+  put(repo, "boards/home/mobile.html", page("<h1>Still</h1>"));
+  assert.equal((await json(repo, "shot", "home/mobile", "--out", folder(t))).data.shots[0].motion, undefined);
+});
+
+test("ends with the way to the last look, and the way exists", { skip }, async (t) => {
+  const repo = await project(t);
+  const { out } = await run(repo, "shot", "home/mobile", "--out", folder(t));
+  const file = out.match(/"Before you show it" in (.*design\.md)/)[1];
+  assert.match(fs.readFileSync(file, "utf8"), /^## Before you show it$/m);
+  assert.match(fs.readFileSync(file, "utf8"), /^## Movement that stays light$/m);
 });

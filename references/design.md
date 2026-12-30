@@ -68,6 +68,19 @@ For a new screen, think of three structures that differ in what comes first and 
 - Targets of 44 px on a phone, 28 px or more in a dense tool. Everything works with the keyboard, with a visible focus.
 - Movement shows where something came from or went. 120 to 200 ms for a control, 200 to 350 ms for something that enters, fast at the start and soft at the end. One memorable moment is worth more than ten small ones. With reduced motion, the change is direct.
 
+## Movement that stays light
+
+On the canvas and in the prototype the screen is a living page, at its full height, and every size of the board moves at the same time. A picture does not show stutter: `muza shot` measures what moves and says when it is slow.
+
+- On every frame change only `transform`, `opacity` or `clip-path`, on the element that moves. A CSS variable that many children inherit makes the browser calculate all of them again: set the property on the element. Width, height, position and margins move everything around them.
+- Prefer CSS transitions, CSS animations or the Web Animations API to a loop in a script. They stay smooth when the page is busy.
+- What follows the pointer keeps the last position and draws once in each frame, not once in each event.
+- Stop what nobody sees: out of view (`IntersectionObserver`), hidden, or with nothing left to move. A loop ends when the movement ends.
+- Large blurs, shadows and filters over something that moves are drawn again on every frame. Use a picture, or a layer that only changes its `opacity`.
+- Thousands of elements in an SVG can be there, but not all moving: move the group, or draw it on a `canvas`.
+- The whole page is on the canvas, so nothing scrolls there. A scene that depends on scrolling has to read well without it; the real one is seen in Open, and in `muza shot --scroll`.
+- Slow? Take the movements away one at a time until it is smooth. The last one you took is the cause.
+
 ## What gives away a screen made without thinking
 
 One of these can be a choice. Two are a habit: redraw.

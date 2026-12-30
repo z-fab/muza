@@ -17,7 +17,7 @@ Run `muza <command>`. Without that shortcut, use `node <plugin>/scripts/muza.mjs
 4. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
 5. **Nothing is audited unless the user asks.**
 
-Before you write a file, read [references/format.md](../../references/format.md): the folders, the fields and what `check` refuses. Before you draw or change a screen or a component, read [references/design.md](../../references/design.md): how to decide what a screen is about, what to write, what to leave out and how to look at it before the user does.
+Before you write a file, read [references/format.md](../../references/format.md): the folders, the fields and what `check` refuses. Before you draw or change a screen or a component, read [references/design.md](../../references/design.md): how to decide what a screen is about, what to write, what to leave out and how to look at it before the user does. **Read it again when the conversation was summarized**: a summary does not keep it. **Someone else draws** (a subagent, another model)? Put the full path of `design.md` and of `format.md` in the request, and ask them to read both first.
 
 ## Starting
 
@@ -36,8 +36,8 @@ Before you write a file, read [references/format.md](../../references/format.md)
 6. Link the screens: `data-go="<id>"` on what leads to another screen of the board. The user opens a screen as a prototype and goes through the flow by them.
 7. Give a `data-mk` name to each element someone may comment on, by its role: `hero.title`, `form.send`. Keep the name when you redraw the element, or the comments lose their place.
 8. Write a note in `board.json` for each behavior: trigger, effect and, when it moves, duration and curve. A behavior of a component is noted in its `item.json`; the board notes what belongs to the screen, once, on the main size.
-9. Run `muza check` and then `muza shot`, and **look at the pictures** (see "Looking at what you drew"): overflow, cut text, contrast, the narrow size, and the states. Go through "Before you show it" of `design.md`, and fix what you see before you tell the user. What moves, and the way from one screen to the other, is seen in the prototype on the canvas (`I`).
-10. Say in a few lines what you drew, what you decided on your own and what is new in the Design System.
+9. Run `muza check` and then `muza shot`, and **look at the pictures** (see "Looking at what you drew"): overflow, cut text, contrast, the narrow size, and the states. Go through "Before you show it" of `design.md`, and fix what you see before you tell the user. What moves is seen with `--at`, instant by instant. If `muza shot` says that a screen moves slowly, find the cause and fix it before you show it ("Movement that stays light" in `design.md`); if you cannot, tell the user the cause.
+10. Say in a few lines what you drew, what you decided on your own, what is new in the Design System and, in one line, what you fixed when you went through "Before you show it".
 
 ## Proposals
 
@@ -57,13 +57,17 @@ With more than a few boards, arrange them in groups by theme: the parts of the p
 
 ## Looking at what you drew
 
-`muza shot` gives a picture in real size, with no window and without the canvas open. Use it on what you drew or changed, before you show it, in screens and in the Design System:
+`muza shot` gives a picture in real size, with no window and without the canvas open. **Use it before any other browser**, which may open a window in front of what the user is doing. Another one is only for what it does not do: typing, dragging, or a flow of many steps. Use it on what you drew or changed, before you show it, in screens and in the Design System:
 
 - `muza shot home/mobile` is one screen, `muza shot home` all of the board, `muza shot system/button` one item, `muza shot system` the tokens and all the components.
-- `--element <name>` is only that part: use it for details, because a tall picture loses them when you read it.
+- `--element <name>` is only that part: use it for details, because a tall picture loses them when you read it. It also says the position, the size, the font, the colors and the spaces of that part.
 - `--hover <name>`, `--focus <name>` and `--click <name>` (more than one, in order) show a state: an open menu, a pointer over a row. The names are `data-mk`.
+- `--width 820` is the same screen in a window of another width: see that nothing breaks between the sizes you drew.
+- `--scroll <name>` or `--scroll 1200` is the real window, scrolled to there: what stays fixed, what appears on the way.
+- `--at 0,150,300` is one picture for each instant, in milliseconds, with the screen stopped there. It counts from the last of the actions you asked for or, with none, from the opening.
+- `--dark` and `--reduced-motion` are the preferences of the system of who uses it. Without them, the picture is in the light theme. A theme that the screen changes by itself is a `--click`.
 - `muza shot http://localhost:3000/orders --width 390` is a page of the app, in the same window that a screen of that width has. It is for comparing the app with the design. It has no names nor states, and does not log in.
-- Under each picture come the errors of scripts, the files that did not load and what goes past the width. Fix them.
+- Under each picture come the errors of scripts, the files that did not load, what goes past the width and what moves slowly. Fix them.
 - **Delete each picture as soon as you have looked at it.** Only when the user wants to keep one, give a folder of theirs in `--out`.
 - **No browser in the computer?** Ask the user if you can install one. With their yes, install it and go on; without it, say that you did not look at the screens.
 - It uses Chrome or one of its family. What only happens in Safari does not show.

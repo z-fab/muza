@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { MuzaError, fail, findRoot } from "./store.mjs";
 import { affects, load } from "./project.mjs";
@@ -12,10 +13,11 @@ import { shot } from "./shot.mjs";
 const text = { type: "string" };
 const flag = { type: "boolean" };
 const many = { type: "string", multiple: true };
+const looks = (m) => `at ${m.x},${m.y}, ${m.width}×${m.height}; ${m.font}; color ${m.color}; background ${m.background}; margin ${m.margin}; padding ${m.padding}; gap ${m.gap}; radius ${m.radius}`;
 export const COMMANDS = {
   init: { usage: "[--lang en|pt]", about: "create .muza/ in this folder; what exists stays", options: { lang: text } },
   open: { usage: "[--no-browser]", about: "show the canvas in the browser; keeps running, so start it in the background", options: { "no-browser": flag } },
-  shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--element <name>] [--out <folder>] | <address of the app> [--width <pixels>] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { width: text, click: many, hover: text, focus: text, element: text, out: text } },
+  shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--scroll <name>|<pixels>] [--at <ms>,<ms>…] [--element <name>] [--width <pixels>] [--dark] [--reduced-motion] [--out <folder>] | <address of the app> [--width <pixels>] [--scroll <pixels>] [--dark] [--reduced-motion] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { width: text, click: many, hover: text, focus: text, element: text, scroll: text, at: text, dark: flag, "reduced-motion": flag, out: text } },
   status: { usage: "[<board>|system]", about: "what waits for the user and for the agent; with a board, its open comments", args: "?", options: {} },
   comment: { usage: '<id> [--reply "…"] [--resolve | --reopen] | <board>/<screen> --ask "…" [--on <name>]', about: "answer a comment, or ask the user something on a screen; the name is a data-mk", args: 1, options: { ask: text, on: text, reply: text, resolve: flag, reopen: flag } },
   approve: { usage: '<board>/<screen> | system/<item> | <proposal>/<letter> --user-said "…"', about: "record the approval of the user, or the option they chose in a proposal: trip/A is of the last round, trip/1A of the first", args: 1, options: { "user-said": text } },
@@ -80,8 +82,10 @@ const RUN = {
   },
   shot: async (root, [target], v) => {
     const r = await shot(root, target, v);
-    const lines = r.shots.flatMap((s) => [`${s.target}${s.file ? ` ${s.width}×${s.height}: ${s.file}` : ": no picture"}`, ...s.problems.map((p) => `  - ${p}`)]);
-    return { data: r, text: [...lines, ...(!r.kept && r.shots.some((s) => s.file) ? ["", "Delete each picture after you look at it."] : [])].join("\n"), code: r.shots.every((s) => s.file) ? 0 : 1 };
+    const lines = r.shots.flatMap((s) => [`${s.target}${s.at === undefined ? "" : ` at ${s.at} ms`}${s.file ? ` ${s.width}×${s.height}: ${s.file}` : ": no picture"}`, ...(s.measures ? [`  ${looks(s.measures)}`] : []), ...s.problems.map((p) => `  - ${p}`)]);
+    // It arrives when the agent is about to show the work, also when what it read at the start is no longer with it.
+    const guide = `Before you show it to the user: go through "Before you show it" in ${fileURLToPath(new URL("../../references/design.md", import.meta.url))}, fix what you find, and say in one line what you fixed.`;
+    return { data: r, text: [...lines, ...(!r.kept && r.shots.some((s) => s.file) ? ["", "Delete each picture after you look at it."] : []), ...(r.design ? [...(r.kept ? [""] : []), guide] : [])].join("\n"), code: r.shots.every((s) => s.file) ? 0 : 1 };
   },
   status: async (root, [board]) => {
     const { data, text: said } = status(root, board);

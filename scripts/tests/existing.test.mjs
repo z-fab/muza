@@ -79,9 +79,10 @@ test("an address that does not answer has no picture, and says why", { skip }, a
   assert.equal(r.code, 1);
   assert.deepEqual([r.data.shots[0].file, /did not answer.*Is the app open/.test(r.data.shots[0].problems.join())], [null, true]);
 });
-test("refuses names of a screen in the app, a wrong width, and a width for a screen", async (t) => {
+test("refuses names of a screen in the app, and a wrong width", async (t) => {
   const repo = await project(t);
   assert.match((await run(repo, "shot", "http://localhost/", "--click", "menu")).err, /use a browser/);
   assert.match((await run(repo, "shot", "http://localhost/", "--width", "wide")).err, /number of pixels/);
-  assert.match((await run(repo, "shot", "home", "--width", "390")).err, /its own width/);
+  assert.match((await run(repo, "shot", "home", "--width", "5")).err, /number of pixels/);
+  assert.match((await run(repo, "shot", "http://localhost/", "--scroll", "menu")).err, /use a browser/);
 });

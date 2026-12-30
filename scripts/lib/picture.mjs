@@ -18,7 +18,8 @@ const SETTLED = `(async () => {
 // A page that was behind another one, or that has just grown, may still have nothing painted, and its last pictures to load.
 const PAINTED = `(async () => {
   const late = new Promise((r) => setTimeout(r, 3000));
-  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const next = window.__muzaShot?.next || requestAnimationFrame;
+  const frame = () => new Promise((r) => next(() => next(r)));
   await Promise.race([frame().then(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {})))).then(frame), late]);
 })()`;
 const boxOf = (name) => `(() => {
@@ -40,6 +41,91 @@ const focusOn = (name) => `(() => {
 })()`;
 // On the canvas frame.js tells the page where the elements are. Here the screen is the page, and hears itself.
 const PLACES = `addEventListener("message", (e) => { if (e.source === window && e.data?.muza === "places") window.__muza = e.data.list; });`;
+// Only in "muza shot": it knows if something moves, and stops the screen in an instant.
+const CLOCK = `(() => {
+  const next = window.requestAnimationFrame.bind(window);
+  const later = window.setTimeout.bind(window);
+  const listen = EventTarget.prototype.addEventListener;
+  const clock = window.__muzaShot = { next, loops: 0, follows: false };
+  let held = null; // What waits while the screen is stopped.
+  const wrap = (run, count) => typeof run !== "function" ? run : function (...given) {
+    if (held) return void held.push(() => run.apply(this, given));
+    if (count) clock.loops += 1;
+    return run.apply(this, given);
+  };
+  window.requestAnimationFrame = (run) => next(wrap(run, true));
+  window.setTimeout = (run, ...rest) => later(wrap(run), ...rest);
+  EventTarget.prototype.addEventListener = function (type, ...rest) {
+    if (/^(pointer|mouse)(move|rawupdate)$/.test(type) && !document.currentScript?.src.includes("frame.js")) clock.follows = true;
+    return listen.call(this, type, ...rest);
+  };
+  let paused = [];
+  clock.hold = () => {
+    held ||= [];
+    for (const a of document.getAnimations()) {
+      if (a.playState !== "running") continue;
+      const at = a.currentTime;
+      a.pause();
+      if (typeof at === "number") a.currentTime = at;
+      paused.push(a);
+    }
+  };
+  clock.go = () => {
+    const run = held || [];
+    held = null;
+    for (const a of paused) a.play();
+    paused = [];
+    for (const f of run) next(f);
+  };
+  // Stops the screen some time after an event.
+  clock.stop = (type, ms) => new Promise((done) => {
+    listen.call(window, type, () => {
+      const from = performance.now();
+      later(() => {
+        clock.hold();
+        done(Math.round(performance.now() - from));
+      }, ms);
+    }, { once: true, capture: true });
+  });
+  clock.moves = async () => {
+    const before = clock.loops;
+    await new Promise((r) => next(() => next(() => next(r))));
+    return clock.follows || clock.loops > before + 1 || document.getAnimations().some((a) => a.playState === "running");
+  };
+  clock.frames = (ms) => new Promise((done) => {
+    const from = performance.now();
+    let n = 0;
+    const one = () => {
+      const spent = performance.now() - from;
+      if (spent >= ms) return done(Math.round(n * 1000 / spent));
+      n += 1;
+      next(one);
+    };
+    next(one);
+  });
+})()`;
+const scrollTo = (to, steps) => `(async () => {
+  const e = ${/^\d+$/.test(to)} ? null : [...document.querySelectorAll("[data-mk]")].find((x) => x.dataset.mk === ${JSON.stringify(to)} && x.getClientRects().length);
+  if (!e && ${!/^\d+$/.test(to)}) return false;
+  const [from, end] = [scrollY, e ? e.getBoundingClientRect().top + scrollY : ${Number(to) || 0}];
+  const next = window.__muzaShot?.next || requestAnimationFrame;
+  // In steps, as a person does: what appears on the way has its turn.
+  for (let i = 1; i <= ${steps}; i += 1) {
+    window.scrollTo({ top: from + (end - from) * i / ${steps}, behavior: "instant" });
+    await new Promise((r) => next(r));
+  }
+  e?.scrollIntoView({ block: "start", behavior: "instant" });
+  return true;
+})()`;
+// What a person would look for in the inspector.
+const looksOf = (name) => `(() => {
+  const e = [...document.querySelectorAll("[data-mk]")].find((x) => x.dataset.mk === ${JSON.stringify(name)} && x.getClientRects().length && getComputedStyle(x).visibility !== "hidden");
+  const [r, s] = [e.getBoundingClientRect(), getComputedStyle(e)];
+  const n = (x) => Math.round(x * 10) / 10;
+  return { x: n(r.x + scrollX), y: n(r.y + scrollY), width: n(r.width), height: n(r.height), font: [s.fontSize + "/" + s.lineHeight, s.fontWeight, s.fontFamily.split(",")[0].replaceAll('"', "")].join(" "), color: s.color, background: s.backgroundColor, margin: s.margin, padding: s.padding, gap: s.gap, radius: s.borderRadius };
+})()`;
+// A screen can be busy most of the time and still move well: it is slow when nothing is left, or when frames are lost.
+const [LOOK, BUSY_MOST, FRAMES_LEAST] = [700, 0.9, 50];
 // What goes past the width, without counting what is inside something that scrolls or cuts.
 const WIDE = `(() => {
   const wide = document.documentElement.scrollWidth - innerWidth;
@@ -55,15 +141,18 @@ const WIDE = `(() => {
 })()`;
 
 // "keep" gets the picture. "half" makes it half the size, and with it comes where the elements are.
-export async function take(browser, frame, { url, files, asks = { click: [] }, keep, half = false }) {
+// "after" gets what is left to do when no other screen is running: seeing if this one moves well.
+export async function take(browser, frame, { url, files, asks = { click: [] }, keep, half = false, after = null }) {
   const problems = [];
   const add = (text) => { if (!problems.includes(text)) problems.push(text); };
   const clean = (text) => String(text).replaceAll(`${new URL(url).origin}${files}`, "").replaceAll(/[?&](?:of|h|v)=[\w-]*/g, "").split("\n")[0].slice(0, 300);
   if (!frame.src) return { target: frame.target, file: null, problems: [frame.problems[0] || "Its file does not exist."] };
   const own = `${new URL(url).origin}${files}`;
+  const stopped = asks.at !== undefined;
+  let kept = false;
   let opened;
   let main = null;
-  const loaded = new Promise((resolve) => { opened = resolve; });
+  let loaded = new Promise((resolve) => { opened = resolve; });
   // What an app asks for after it opens, and what its address answered.
   const asked = new Set();
   let last = Date.now();
@@ -93,7 +182,7 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
   const size = (h) => page.send("Emulation.setDeviceMetricsOverride", { width: frame.width, height: h, deviceScaleFactor: 1, mobile: false });
   // As on the canvas: the window grows until the whole screen is in it.
   const grow = async () => {
-    for (let i = 0; i < 3 && !frame.fixed; i += 1) {
+    for (let i = 0; i < 3 && !frame.fixed && asks.scroll === undefined; i += 1) {
       const h = Math.min(TALLEST, Math.max(frame.kind === "screen" ? frame.view : 1, await run(HEIGHT)));
       if (h === height) return;
       height = h;
@@ -111,6 +200,9 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     for (const domain of ["Page", "Runtime", "Log"]) await page.send(`${domain}.enable`);
     await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await size(height);
+    if (after || stopped) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
+    const features = [...(!half ? [{ name: "prefers-color-scheme", value: asks.dark ? "dark" : "light" }] : []), ...(asks.still ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [])];
+    if (features.length) await page.send("Emulation.setEmulatedMedia", { features });
     if (half) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PLACES });
     if (frame.app) await page.send("Network.enable");
     // The policy of a screen keeps what it loads in .muza/, and on the canvas its frame cannot leave. Here it is the page, so it is stopped.
@@ -128,27 +220,60 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     }
     await run(SETTLED);
     await grow();
-    for (const mk of asks.click) {
+    // The instant is counted from the last thing asked for. With none, from the opening, which happens again at the right height.
+    const latest = asks.focus ? "focusin" : asks.hover ? "pointermove" : asks.click.length ? "click" : asks.scroll === undefined ? "DOMContentLoaded" : "scroll";
+    let instant;
+    const arm = async (type) => {
+      if (stopped && type === latest) await run(`void (window.__muzaShot.at = window.__muzaShot.stop("${type}", ${asks.at}))`);
+    };
+    const settle = async (type) => {
+      if (stopped && type === latest) instant = await run("window.__muzaShot.at");
+      else await run(SETTLED);
+      await grow();
+    };
+    if (stopped && latest === "DOMContentLoaded") {
+      await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__muzaShot.at = window.__muzaShot.stop("DOMContentLoaded", ${asks.at})` });
+      loaded = new Promise((resolve) => { opened = resolve; });
+      await page.send("Page.reload");
+      await loaded;
+      await settle(latest);
+    }
+    if (asks.scroll !== undefined) {
+      await arm("scroll");
+      if (!await run(scrollTo(asks.scroll, stopped && latest === "scroll" ? 1 : 12))) throw Object.assign(new Error(`"${asks.scroll}" is not visible in this screen.`), { known: true });
+      await settle("scroll");
+    }
+    for (const [i, mk] of asks.click.entries()) {
       const { at } = await find(mk, true);
+      const type = i === asks.click.length - 1 ? "click" : "";
+      if (stopped && type === latest) await pointer("mouseMoved", at);
+      await arm(type);
       await pointer("mouseMoved", at);
       await pointer("mousePressed", at, { button: "left", clickCount: 1 });
       await pointer("mouseReleased", at, { button: "left", clickCount: 1 });
-      await run(SETTLED);
-      await grow();
+      await settle(type);
     }
     // The pointer that clicked does not stay over the button.
-    if (asks.click.length) await pointer("mouseMoved", { x: -1, y: -1 });
-    if (asks.hover) await pointer("mouseMoved", (await find(asks.hover, true)).at);
+    if (asks.click.length && !(stopped && latest === "click")) await pointer("mouseMoved", { x: -1, y: -1 });
+    if (asks.hover) {
+      const { at } = await find(asks.hover, true);
+      await arm("pointermove");
+      await pointer("mouseMoved", at);
+      await settle("pointermove");
+    }
     if (asks.focus) {
       await find(asks.focus);
+      await arm("focusin");
       if (!await run(focusOn(asks.focus))) add(`"${asks.focus}" cannot have the focus.`);
+      else await settle("focusin");
     }
-    await run(SETTLED);
+    if (!stopped) await run(SETTLED);
     await grow();
     if (height === TALLEST) add(`The screen is taller than ${TALLEST} pixels: the picture stops there.`);
     const wide = await run(WIDE);
     if (wide) add(`The content goes ${wide.wide} px past the width of ${frame.width}${wide.where ? `, in ${wide.where}` : ""}.`);
-    const box = asks.element ? await find(asks.element) : { x: 0, y: 0, width: frame.width, height };
+    const box = asks.element ? await find(asks.element) : asks.scroll === undefined ? { x: 0, y: 0, width: frame.width, height } : { ...await run("({ x: scrollX, y: scrollY })"), width: frame.width, height };
+    const measures = asks.element ? await run(looksOf(asks.element)) : null;
     const clip = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.x + box.width) - Math.floor(box.x), height: Math.ceil(box.y + box.height) - Math.floor(box.y), scale: 1 };
     if (!clip.width || !clip.height) throw Object.assign(new Error(`"${asks.element}" has no size.`), { known: true });
     // One at a time: with two together the browser may repeat a corner of the screen over the whole picture.
@@ -156,10 +281,43 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     const { data } = await taken;
     if (!frame.app && !(await run("location.href")).startsWith(own)) throw Object.assign(new Error("The screen left its own page."), { known: true });
     const file = keep(Buffer.from(data, "base64"));
-    return { target: frame.target, file, width: clip.width, height: clip.height, problems, ...(half ? { places: await run("window.__muza") || [], whole: height < TALLEST } : {}) };
+    const shot = { target: frame.target, file, width: clip.width, height: clip.height, ...(stopped ? { at: instant } : {}), ...(measures ? { measures } : {}), problems };
+    // Stopped, it does not take the time of the others while it waits for its turn.
+    if (after && !stopped && !asks.element && await run("window.__muzaShot.moves()")) {
+      await run("window.__muzaShot.hold()");
+      kept = true;
+      after.push(async () => {
+        try {
+          await page.send("Page.bringToFront");
+          await page.send("Performance.enable");
+          await run("window.__muzaShot.go()");
+          const spent = async () => Object.fromEntries((await page.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+          let best = null;
+          for (let i = 0; i < 2 && (!best || best.busy > BUSY_MOST || best.frames < FRAMES_LEAST); i += 1) {
+            const a = await spent();
+            let going = true;
+            const seen = run(`window.__muzaShot.frames(${LOOK})`).finally(() => { going = false; });
+            for (let k = 0; going; k += 1) {
+              await pointer("mouseMoved", { x: frame.width * (0.5 + 0.4 * Math.sin(k / 20)), y: Math.min(height, 2 * frame.view) * (0.5 + 0.4 * Math.sin(k / 33)) });
+              await new Promise((r) => setTimeout(r, 16));
+            }
+            const frames = await seen;
+            const b = await spent();
+            const busy = (b.TaskDuration - a.TaskDuration) / (b.Timestamp - a.Timestamp);
+            best = best ? { busy: Math.min(best.busy, busy), frames: Math.max(best.frames, frames) } : { busy, frames };
+          }
+          shot.motion = { busy: Math.min(100, Math.round(best.busy * 100)), frames: best.frames, slow: best.busy > BUSY_MOST || best.frames < FRAMES_LEAST };
+          if (shot.motion.slow) add(`It moves slowly: the browser was busy ${shot.motion.busy}% of the time, at ${best.frames} frames per second. See "Movement that stays light" in design.md.`);
+        } finally {
+          await page.close();
+        }
+      });
+    }
+    if (!half) return shot;
+    return { ...shot, ...(half ? { places: await run("window.__muza") || [], whole: height < TALLEST } : {}) };
   } catch (error) {
     return { target: frame.target, file: null, problems: [...problems, error.known ? error.message : `No picture: ${clean(error.message)}`] };
   } finally {
-    await page.close();
+    if (!kept) await page.close();
   }
 }

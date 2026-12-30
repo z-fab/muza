@@ -10,6 +10,7 @@ import { fail, inside } from "./store.mjs";
 
 const AT_ONCE = 3;
 const PATIENCE = 30000;
+const LOOKING = 10000;
 const HOUR = 3600000;
 
 export const shotsFolder = () => path.join(os.tmpdir(), `muza-shots${process.getuid ? `-${process.getuid()}` : ""}`);
@@ -41,38 +42,49 @@ function wanted(data, target) {
 
 // The page of the app, in the window that a screen of the same width has on the canvas.
 function appFrame(target, width = "1280", states) {
-  if (states) fail("--click, --hover, --focus and --element use the names of a screen (data-mk), which the app does not have. To see a state of the app, use a browser.");
+  if (states) fail("--click, --hover, --focus, --element and --scroll with a name use the names of a screen (data-mk), which the app does not have. To see a state of the app, use a browser.");
   if (!URL.canParse(target)) fail(`${target} is not an address.`);
-  if (!/^[1-9]\d{1,3}$/.test(width)) fail("--width is a number of pixels, from 10 to 9999.");
   return { target, src: new URL(target).href, kind: "screen", app: true, width: Number(width), view: firstHeight(Number(width)) };
 }
 
-export async function shot(root, target, { click = [], hover, focus, element, out, width } = {}) {
+// A screen in another width: its first height is the one of a window of that width.
+const atWidth = (frame, width) => {
+  const view = frame.view === firstHeight(frame.width) ? firstHeight(width) : frame.view;
+  return { ...frame, width, view, src: frame.src?.replace(/([?&]h=)\d+/, `$1${view}`) };
+};
+
+export async function shot(root, target, { click = [], hover, focus, element, out, width, scroll, at, dark = false, "reduced-motion": still = false } = {}) {
   sweep();
-  const app = /^https?:\/\//i.test(target) ? appFrame(target, width, click.length || hover || focus || element) : null;
-  if (!app && width !== undefined) fail("--width is for the address of an app: a screen has its own width.");
+  if (width !== undefined && !/^[1-9]\d{1,3}$/.test(width)) fail("--width is a number of pixels, from 10 to 9999.");
+  const instants = at === undefined ? [undefined] : [...new Set(at.split(",").map((n) => n.trim()))];
+  if (at !== undefined && (instants.length > 8 || instants.some((n) => !/^\d{1,5}$/.test(n) || Number(n) > 10000))) fail("--at is up to 8 instants in milliseconds, from 0 to 10000, as in --at 0,150,300.");
+  const app = /^https?:\/\//i.test(target) ? appFrame(target, width, click.length || hover || focus || element || (scroll !== undefined && !/^\d+$/.test(scroll))) : null;
   const folder = out ? path.resolve(out) : path.join(shotsFolder(), crypto.createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 12));
   if (out && inside(root, folder)) fail("Keep the pictures out of .muza/: choose another folder.");
   const server = app ? null : await serve(root);
   let browser;
   try {
     const data = app ? { files: "" } : await (await fetch(`${server.url}project`)).json();
-    const frames = app ? [app] : wanted(data, target);
+    const found = app ? [app] : wanted(data, target).map((f) => (width ? atWidth(f, Number(width)) : f));
+    const frames = found.flatMap((frame) => instants.map((ms) => ({ frame, ms: ms === undefined ? undefined : Number(ms) })));
     browser = await launch(findBrowser());
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    const state = [...click.map((n) => `click-${n}`), hover && `hover-${hover}`, focus && `focus-${focus}`, element].filter(Boolean);
+    const state = [...click.map((n) => `click-${n}`), hover && `hover-${hover}`, focus && `focus-${focus}`, scroll !== undefined && `scroll-${scroll}`, dark && "dark", still && "reduced-motion", element].filter(Boolean);
     const slug = (text) => text.replace(/[^\w.-]+/g, "-").slice(0, 120);
     const shots = [];
+    const after = [];
     const queue = frames.entries();
     const work = async () => {
-      for (const [i, frame] of queue) {
-        const name = path.join(folder, `${slug([frame.target, ...(app ? [frame.width] : []), ...state].join("--"))}.png`);
+      for (const [i, { frame, ms }] of queue) {
+        const name = path.join(folder, `${slug([frame.target, ...(width || app ? [frame.width] : []), ...state, ...(ms === undefined ? [] : [`at-${ms}`])].join("--"))}.png`);
         const late = new Promise((resolve) => { setTimeout(resolve, PATIENCE, { target: frame.target, file: null, problems: [`No picture: it took more than ${PATIENCE / 1000} seconds.`] }).unref(); });
-        shots[i] = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element }, keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
+        shots[i] = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element, scroll, at: ms, dark, still }, after: app ? null : after, keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
       }
     };
-    await Promise.all(Array.from({ length: Math.min(AT_ONCE, frames.length) }, work));
-    return { folder, kept: Boolean(out), shots };
+    await Promise.all(Array.from({ length: at === undefined ? Math.min(AT_ONCE, frames.length) : 1 }, work));
+    // Alone, each one: the others would take its time.
+    for (const see of after) await Promise.race([see().catch(() => {}), new Promise((resolve) => { setTimeout(resolve, LOOKING).unref(); })]);
+    return { folder, kept: Boolean(out), design: !app && shots.some((s) => s.file), shots };
   } finally {
     await browser?.close();
     await server?.close();
