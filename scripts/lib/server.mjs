@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { together } from "./memo.mjs";
+import { statOf, together } from "./memo.mjs";
 import { MuzaError } from "./store.mjs";
 import { letter } from "./proposals.mjs";
 import { affects, contentOf, load, notesOf, seen, uses } from "./project.mjs";
@@ -53,6 +53,7 @@ const WRITES = new Map(Object.entries({
   decide: (root, { target, at, index, decision }) => ({ difference: decide(root, { target, at, index, decision }) }),
 }));
 const LIMIT = 100000;
+const QUIET = 3000; // The agent writes a screen in several steps: its photo waits for the last one.
 const read = (req) => new Promise((resolve, reject) => {
   const parts = [];
   let size = 0;
@@ -92,7 +93,9 @@ function version(files) {
   return hash.digest("hex").slice(0, 12);
 }
 // What the photo of a screen depends on. The page of the alternative tokens also shows the ones there are now.
-const photoOf = (i, address, shape) => nameOf([i.target, address, shape, version([...i.scan.files, ...(i.kind === "tokens" && i.official ? i.official.scan.files : [])])]);
+const filesOf = (i) => [...i.scan.files, ...(i.kind === "tokens" && i.official ? i.official.scan.files : [])];
+const photoOf = (i, address, shape) => nameOf([i.target, address, shape, version(filesOf(i))]);
+const stampOf = (i) => filesOf(i).map(statOf).map((s) => (s ? `${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}` : "")).join("\n");
 // What the page needs to draw: boards and components in the same shape. "photos" is the album of an open canvas.
 export function forPage(project, base, photos = null) {
   const { root, config, items, problems, comments, proposals, archived } = project;
@@ -112,7 +115,7 @@ export function forPage(project, base, photos = null) {
     const src = !there ? null : i.kind === "tokens" ? address("system/.tokens.html", `of=${i.id}&`) : address(path.relative(root, i.file));
     const again = () => photoOf(i, src.slice(base.length).replace(/&v=.*/, ""), [width, fixed, config.lang]);
     const photo = photos && src ? again() : "";
-    if (photo) screens.set(photo, { frame: { target: i.target, kind: i.kind, src, width, view, fixed }, again });
+    if (photo) screens.set(photo, { frame: { target: i.target, kind: i.kind, src, width, view, fixed }, again, stamp: () => stampOf(i), archived: archived.has(i.board) });
     return {
       id: i.id, target: i.target, screen: i.id, kind: i.kind, name: i.name, width, view, fixed, situation: i.situation, alternativeOf: i.alternativeOf, version: v, stamp: i.hash, proposals: asked(i),
       src, photo, tall: photo ? photos.tall(photo) : 0,
@@ -150,7 +153,8 @@ export function forPage(project, base, photos = null) {
   }) };
 }
 
-export async function serve(root, { port = 0, onLeave } = {}) {
+// "ahead" takes the photos before somebody asks: when the canvas opens, and after the agent makes or changes a screen.
+export async function serve(root, { port = 0, onLeave, ahead = false } = {}) {
   const filesKey = newKey();
   const files = `/v/${filesKey}/`;
   const listeners = new Set();
@@ -270,8 +274,22 @@ export async function serve(root, { port = 0, onLeave } = {}) {
   // Many changes together are one notice, which comes at most a second after the first of them.
   let soon;
   let first = 0;
+  let calm;
+  const fill = () => {
+    clearTimeout(calm);
+    if (!ahead) return;
+    calm = setTimeout(() => {
+      try {
+        together(() => forPage(load(root), files, photos));
+        photos.fill();
+      } catch { /* half written: the next change tries again */ }
+    }, QUIET);
+    calm.unref();
+  };
+  fill();
   const watcher = fs.watch(root, { recursive: true }, (_, name) => {
     if (name && (name.split(path.sep)[0] === ".cache" || name.endsWith(".tmp"))) return;
+    fill();
     clearTimeout(soon);
     first ||= Date.now();
     soon = setTimeout(() => {
@@ -283,6 +301,7 @@ export async function serve(root, { port = 0, onLeave } = {}) {
 
   const close = () => {
     clearTimeout(soon);
+    clearTimeout(calm);
     watcher.close();
     return Promise.all([photos.close(), new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); })]);
   };

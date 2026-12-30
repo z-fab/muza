@@ -47,7 +47,7 @@ const TAKEN = ["EADDRINUSE", "EACCES"];
 async function start(root, onLeave, patience) {
   for (let i = 0; ; i += 1) {
     try {
-      return await serve(root, { port: portOf(root), onLeave });
+      return await serve(root, { port: portOf(root), onLeave, ahead: true });
     } catch (error) {
       if (!TAKEN.includes(error.code)) throw error;
       if (i >= patience) return null;
@@ -92,7 +92,7 @@ export async function open(root, { browser = true } = {}) {
     const other = await running(root);
     if (other?.edition === edition()) return done({ url: other.url, reused: true });
     busy = portOf(root);
-    server = await serve(root, { onLeave: close });
+    server = await serve(root, { onLeave: close, ahead: true });
   }
   writeFile(root, note, JSON.stringify({ url: server.url, pid: process.pid }), { mode: 0o600 });
   for (const signal of SIGNALS) process.once(signal, stop);

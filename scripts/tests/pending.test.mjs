@@ -60,3 +60,8 @@ test("the page only asks before it closes while something is not written", () =>
   assert.equal(unwritten([{ ...comment, saved: true }]), false);
   assert.equal(unwritten([{ ...comment, saved: true }, reply("c1", "Yes")]), true);
 });
+
+test("what the server wrote is no longer being saved, also before the page reads it again", () => {
+  const { comments } = withPending(truth(), [{ ...comment, saved: true }, { ...reply("c1", "Yes"), saved: true }]);
+  assert.deepEqual([comments[0].replies[0].saving, comments[1].saving], [false, false]);
+});

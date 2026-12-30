@@ -19,9 +19,10 @@ export function album(root, { edition, address, files, tell }) {
   const dir = path.join(all, edition); // Another edition may draw the screens in another way.
   const ready = new Map(); // By name: how tall the screen is.
   const failed = new Set();
-  let known = new Map(); // The screens as they are now: { frame, again }.
-  let queue = [];
-  let busy = 0;
+  let known = new Map(); // The screens as they are now: { frame, again, stamp }.
+  let queue = []; // What a page is waiting for, and then
+  let rest = []; // what nobody is looking at.
+  const taking = new Set();
   let browser = null; // A promise, while there is one.
   let resting;
   let closed = false;
@@ -42,14 +43,17 @@ export function album(root, { edition, address, files, tell }) {
     await last?.then((b) => b.close(), () => {});
   };
   async function develop(name) {
-    const { frame, again } = known.get(name);
+    const { frame, again, stamp } = known.get(name);
     let late;
     try {
+      // Written and put back while the photo was taken, the files would be the same: the stamp tells that they were touched.
+      const before = stamp();
+      if (again() !== name) return;
       const b = await (browser ||= launch(findBrowser()));
       let image;
       const shot = await Promise.race([
         take(b, frame, { url: address(), files, half: true, keep: (data) => { image = data; } }),
-        new Promise((resolve) => { late = setTimeout(resolve, PATIENCE, null); }),
+        new Promise((resolve) => { (late = setTimeout(resolve, PATIENCE, null)).unref(); }),
       ]);
       if (closed) return;
       if (!image || !shot?.whole) {
@@ -58,7 +62,7 @@ export function album(root, { edition, address, files, tell }) {
         return;
       }
       // The files changed while it was taken: this is the photo of something else.
-      if (again() !== name) return;
+      if (again() !== name || stamp() !== before) return;
       const error = shot.problems.find((p) => p.startsWith("Error in a script: "))?.slice(19) || "";
       writeFile(root, path.join(dir, `${name}.webp`), image);
       writeFile(root, path.join(dir, `${name}.json`), JSON.stringify({ target: frame.target, tall: shot.height, places: shot.places, error }));
@@ -66,7 +70,7 @@ export function album(root, { edition, address, files, tell }) {
       tell({ name, tall: shot.height });
     } catch {
       failed.add(name);
-      if (!browser || await browser.then(() => false, () => true)) [off, browser, queue] = [true, null, []];
+      if (!browser || await browser.then(() => false, () => true)) [off, browser, queue, rest] = [true, null, [], []];
     } finally {
       clearTimeout(late);
     }
@@ -81,18 +85,20 @@ export function album(root, { edition, address, files, tell }) {
       fs.rmSync(path.join(dir, file), { force: true });
     }
   }
+  const missing = (name) => known.has(name) && !ready.has(name) && !failed.has(name) && !taking.has(name);
   function work() {
     clearTimeout(resting);
-    while (busy < AT_ONCE && queue.length && !closed) {
-      const name = queue.shift();
-      if (!known.has(name) || ready.has(name)) continue;
-      busy += 1;
+    // Nobody waits for the rest: it goes one at a time, to leave the computer to who is using it.
+    while (!closed && (queue.length ? taking.size < AT_ONCE : rest.length && !taking.size)) {
+      const name = (queue.length ? queue : rest).shift();
+      if (!missing(name)) continue;
+      taking.add(name);
       develop(name).catch(() => {}).then(() => {
-        busy -= 1;
+        taking.delete(name);
         work();
       });
     }
-    if (busy || queue.length || closed || !browser) return;
+    if (taking.size || closed || !browser) return;
     sweep();
     resting = setTimeout(stop, REST);
     resting.unref();
@@ -100,11 +106,16 @@ export function album(root, { edition, address, files, tell }) {
   return {
     tall: (name) => ready.get(name) || 0,
     now(screens) { known = screens; },
-    // The last list is what the user is looking at: it takes the place of the one before.
+    // The last list is what the user is looking at: it goes first. Another page may still wait for the ones before.
     want(names) {
-      queue = off ? [] : [...new Set(names)].filter((n) => known.has(n) && !ready.has(n) && !failed.has(n));
+      queue = off ? [] : [...new Set([...names, ...queue])].filter(missing);
       work();
       return { off };
+    },
+    // Every screen that has no photo, out of the archive.
+    fill() {
+      rest = off ? [] : [...known].filter(([name, s]) => !s.archived && missing(name)).map(([name]) => name);
+      work();
     },
     file(name, ext) {
       const file = path.join(dir, `${name}.${ext}`);
@@ -112,7 +123,7 @@ export function album(root, { edition, address, files, tell }) {
     },
     async close() {
       closed = true;
-      queue = [];
+      [queue, rest] = [[], []];
       clearTimeout(resting);
       await stop();
     },

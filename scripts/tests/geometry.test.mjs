@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Worker } from "node:worker_threads";
-import { GAP, HEAD, LINE, actionsAt, apart, areaAt, MOST_STEPS, beside, center, destination, elementAt, fit, isMissing, near, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "../../app/geometry.mjs";
+import { GAP, HEAD, LINE, actionsAt, apart, areaAt, MOST_STEPS, beside, center, destination, elementAt, fit, fromCenter, isMissing, near, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "../../app/geometry.mjs";
 
 const frame = (id, width, height, alternativeOf = "") => ({ id, width, height, alternativeOf });
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -267,4 +267,10 @@ test("the head of an area gives up the buttons first, and then the name", () => 
   assert.deepEqual([1, 0.2, 0.12, 0.08, 0.04, 0.02].map((z) => at(z).level), ["full", "full", "name", "name", "letter", "letter"]);
   assert.equal(at(0.2).head, HEAD);
   assert.ok(at(0.08).head >= 18 && at(0.08).head < HEAD);
+});
+
+test("the screens load from the middle of the window to the outside", () => {
+  const box = (x) => ({ x, y: 0, width: 100, height: 100 });
+  const boxes = { left: box(0), middle: box(450), right: box(700), far: box(2000) };
+  assert.deepEqual(fromCenter(boxes, { x: 0, y: 0, z: 1 }, { width: 1000, height: 100 }, ["far", "left", "right", "middle"]), ["middle", "right", "left", "far"]);
 });

@@ -60,7 +60,9 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
   const add = (text) => { if (!problems.includes(text)) problems.push(text); };
   const clean = (text) => String(text).replaceAll(`${new URL(url).origin}${files}`, "").replaceAll(/[?&](?:of|h|v)=[\w-]*/g, "").split("\n")[0].slice(0, 300);
   if (!frame.src) return { target: frame.target, file: null, problems: [frame.problems[0] || "Its file does not exist."] };
+  const own = `${new URL(url).origin}${files}`;
   let opened;
+  let main = null;
   const loaded = new Promise((resolve) => { opened = resolve; });
   // What an app asks for after it opens, and what its address answered.
   const asked = new Set();
@@ -71,7 +73,13 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     else if (["Network.loadingFinished", "Network.loadingFailed"].includes(method)) asked.delete(p.requestId);
     if (method.startsWith("Network.")) last = Date.now();
     if (method === "Network.responseReceived" && p.type === "Document" && !answer) answer = p.response.status;
-    if (method === "Page.loadEventFired") opened();
+    if (method === "Fetch.requestPaused") {
+      const known = p.request.url.startsWith(own);
+      if (!known) add(`It tried to open ${p.request.url.split("?")[0].slice(0, 200)}: a screen has no network.`);
+      page.send(known ? "Fetch.continueRequest" : "Fetch.failRequest", { requestId: p.requestId, ...(known ? {} : { errorReason: "Aborted" }) }).catch(() => {});
+    } else if (method === "Page.loadEventFired") opened();
+    // A screen that tried to leave while it was being read never says that it loaded, only that it stopped.
+    else if (method === "Page.frameStoppedLoading" && !frame.app && p.frameId === main) setTimeout(opened, 1000);
     else if (method === "Runtime.exceptionThrown") add(`Error in a script: ${clean(p.exceptionDetails.exception?.description || p.exceptionDetails.text)}`);
     else if (method === "Runtime.consoleAPICalled" && p.type === "error") add(`Error in the console: ${clean(p.args.map((a) => a.value ?? a.description ?? "").join(" "))}`);
     else if (method === "Log.entryAdded" && p.entry.level === "error" && !/favicon\.ico/.test(p.entry.url || "")) add(p.entry.source === "network" ? `Did not load: ${clean(p.entry.url)}` : clean(p.entry.text));
@@ -105,7 +113,10 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     await size(height);
     if (half) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PLACES });
     if (frame.app) await page.send("Network.enable");
-    const { errorText } = await page.send("Page.navigate", { url: new URL(frame.src, url).href });
+    // The policy of a screen keeps what it loads in .muza/, and on the canvas its frame cannot leave. Here it is the page, so it is stopped.
+    else await page.send("Fetch.enable", { patterns: [{ urlPattern: "*", resourceType: "Document" }] });
+    const { errorText, frameId } = await page.send("Page.navigate", { url: new URL(frame.src, url).href });
+    main = frameId;
     if (frame.app && errorText) throw Object.assign(new Error(`The address did not answer (${errorText}). Is the app open?`), { known: true });
     await loaded;
     if (frame.app) {
@@ -143,6 +154,7 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     // One at a time: with two together the browser may repeat a corner of the screen over the whole picture.
     const taken = browser.taking = (browser.taking || Promise.resolve()).catch(() => {}).then(() => page.send("Page.bringToFront")).then(() => run(PAINTED)).then(() => page.send("Page.captureScreenshot", half ? { format: "webp", quality: 80, clip: { ...clip, scale: 0.5 } } : { format: "png", clip }));
     const { data } = await taken;
+    if (!frame.app && !(await run("location.href")).startsWith(own)) throw Object.assign(new Error("The screen left its own page."), { known: true });
     const file = keep(Buffer.from(data, "base64"));
     return { target: frame.target, file, width: clip.width, height: clip.height, problems, ...(half ? { places: await run("window.__muza") || [], whole: height < TALLEST } : {}) };
   } catch (error) {

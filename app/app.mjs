@@ -123,7 +123,17 @@ function mount() {
   let living = 0;
   let coming = 0;
   let most = COMING[0];
-  for (const f of frames.values()) {
+  let freed = false;
+  for (const [id, f] of frames) {
+    if (!f.info.src) { // Its file is gone: nothing of before stays there.
+      unmount(f);
+      f.photo?.remove();
+      f.photo = f.next = null;
+    } else if (f.iframe && f.src !== f.info.src) {
+      if (shown.has(id)) retire(f);
+      else unmount(f);
+    }
+    if (isShown(f)) f.saw = f.info.seen;
     living += Boolean(f.iframe);
     coming += isComing(f);
     if (isShown(f)) [, most] = COMING;
@@ -131,12 +141,6 @@ function mount() {
   for (const id of [...wanted, ...[...frames.keys()].filter((k) => !shown.has(k))]) {
     const f = frames.get(id);
     const { info } = f;
-    if (f.iframe && f.src !== info.src) {
-      coming -= isComing(f);
-      if (shown.has(id) && info.src) retire(f);
-      else unmount(f);
-      living -= 1;
-    }
     if (id !== live && info.src && photoOf(info)) develop(f); // Of the whole board: they are light, and a jump far away finds them there.
     if (!f.iframe && real.has(id) && info.src && (coming < most || id === live || id === selected)) {
       const iframe = document.createElement("iframe");
@@ -157,7 +161,10 @@ function mount() {
       living += 1;
       coming += 1;
     } else if (f.iframe && (shown.has(id) ? !real.has(id) && hasPhoto(f) : !keep.has(id) && living > KEEP)) {
-      coming -= isComing(f);
+      if (isComing(f)) {
+        coming -= 1;
+        freed = true;
+      }
       unmount(f);
       living -= 1;
     }
@@ -166,6 +173,7 @@ function mount() {
     f.element.classList.toggle("loading", !f.old && !(f.photo && id !== live) && (isComing(f) || (!f.iframe && real.has(id) && Boolean(info.src))));
     f.element.classList.toggle("off", !f.iframe && !f.photo && !f.old);
   }
+  if (freed) mountSoon(); // Another one can load in its place.
   askPhotos(wanted);
 }
 let mounting = 0;
@@ -219,6 +227,7 @@ function develop(f) {
     if (!f.iframe) {
       f.old?.remove();
       f.old = null;
+      measured(f);
       tellPhoto(f);
     }
     mountSoon();
@@ -1009,7 +1018,12 @@ async function approve(id, seen) {
 // What was on the screen when the user clicked is what they decide about.
 function askOption(n) {
   const g = groupsOf(board).filter((x) => !x.current)[n];
-  if (g.frames.map((id) => frames.get(id)).some((f) => (f.iframe || f.photo || f.old) && !isShown(f))) return toast(T.notShown);
+  // Each screen of the option has to have been on the canvas as it is now. The first one that was not comes to the front.
+  const unseen = g.frames.find((id) => !isShown(frames.get(id)) && frames.get(id).saw !== frames.get(id).info.seen);
+  if (unseen) {
+    if (!inView(onScreen(layout.boxes[unseen]))) goTo(unseen);
+    return toast(T.notShown);
+  }
   const infos = g.frames.map((id) => frames.get(id).info);
   const wish = { proposal: board.id, round: roundOf(board), option: n, seen: Object.fromEntries(infos.map((i) => [i.target, i.seen])) };
   // A change in the Design System says first which screens it reaches.
@@ -1408,8 +1422,7 @@ async function pull() {
     if (res.status === 304) return null;
     if (!res.ok) throw new Error(await res.text());
     const answer = await res.json();
-    version = res.headers.get("etag");
-    return answer;
+    return Object.assign(answer, { version: res.headers.get("etag") });
   });
   if (!fresh) { // Nothing changed since the last time.
     const left = pending.filter((p) => !written.includes(p.key));
@@ -1441,6 +1454,7 @@ async function pull() {
     c.frameName = b?.frames.find((f) => f.id === c.frame)?.name || c.frame;
   }
   truth = fresh;
+  version = fresh.version; // Only of what the page took in.
   pending = pending.filter((p) => !written.includes(p.key));
   if (first) {
     data = withPending(truth, pending);

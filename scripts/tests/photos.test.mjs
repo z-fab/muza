@@ -15,9 +15,9 @@ const skip = (() => {
     return "there is no browser in this computer";
   }
 })();
-async function start(t) {
+async function start(t, options) {
   const repo = await project(t);
-  const server = await serve(findRoot(repo));
+  const server = await serve(findRoot(repo), options);
   t.after(() => server.close());
   const { origin } = new URL(server.url);
   const heard = [];
@@ -85,6 +85,49 @@ test("a file that changes while its photo is taken gives no photo", { skip }, as
   await until(1);
   await new Promise((resolve) => { setTimeout(resolve, 1500); });
   assert.ok(!heard.some((p) => p.name === mobile.photo));
+});
+test("a file that changes and goes back while its photo is taken gives no photo", { skip }, async (t) => {
+  const { repo, frames, want, heard, until } = await start(t);
+  const slow = page('<h1 data-mk="title">One</h1><p id="p"></p><script>document.getElementById("p").animate([{ opacity: 0 }, { opacity: 1 }], 1500)</script>');
+  put(repo, "boards/home/mobile.html", slow);
+  const [desktop, mobile] = await frames();
+  await want([mobile.photo]);
+  await new Promise((resolve) => { setTimeout(resolve, 600); });
+  put(repo, "boards/home/mobile.html", page("Two"));
+  put(repo, "boards/home/mobile.html", slow);
+  await want([desktop.photo]);
+  await until(1);
+  await new Promise((resolve) => { setTimeout(resolve, 1500); });
+  assert.deepEqual(heard.map((p) => p.name), [desktop.photo]);
+});
+test("an open canvas takes the photos of what the agent makes, with no page asking for them", { skip }, async (t) => {
+  const { repo, heard, until, frames } = await start(t, { ahead: true });
+  await until(4); // The two screens, the button and the tokens.
+  put(repo, "boards/home/mobile.html", page('<h1 data-mk="title">New</h1>'));
+  await until(5);
+  assert.equal(heard[4].name, (await frames())[1].photo);
+  await new Promise((resolve) => { setTimeout(resolve, 500); });
+  assert.equal(heard.length, 5, "only what changed");
+});
+test("two pages that ask for different screens get all of them", { skip }, async (t) => {
+  const { frames, want, until } = await start(t);
+  const [desktop, mobile] = await frames();
+  await Promise.all([want([desktop.photo]), want([mobile.photo]), want([desktop.photo])]);
+  await until(2);
+});
+test("a screen cannot take the browser to another address", { skip }, async (t) => {
+  const { repo, frames, want, until, server } = await start(t);
+  const visits = [];
+  const other = http.createServer((req, res) => { visits.push(req.url); res.end("Hi"); });
+  await new Promise((resolve) => { other.listen(0, "127.0.0.1", resolve); });
+  t.after(() => other.close());
+  const out = `http://127.0.0.1:${other.address().port}/`;
+  put(repo, "boards/home/mobile.html", page(`<h1 data-mk="title">Hi</h1><script>location.href = "${out}now?secret"; setTimeout(() => { location.href = "${out}later"; }, 50);</script>`));
+  put(repo, "boards/home/desktop.html", page(`<h1 data-mk="title">Hi</h1><meta http-equiv="refresh" content="0;url=${out}meta"><iframe src="${out}frame"></iframe><form action="${out}form" id="f"></form><script>document.getElementById("f").submit()</script>`));
+  await want((await frames()).map((f) => f.photo));
+  await until(2);
+  assert.deepEqual(visits, []);
+  assert.equal((await fetch(`${server.url}project`)).status, 200);
 });
 test("with no browser the page is told, and nothing breaks", async (t) => {
   const { MUZA_BROWSER } = process.env;

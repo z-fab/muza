@@ -68,7 +68,13 @@ export async function launch(file) {
       process.kill(-child.pid, "SIGKILL");
     } catch { /* all of them ended */ }
   };
-  process.once("exit", kill);
+  const end = () => {
+    kill();
+    try {
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+    } catch { /* "muza shot" takes it away later */ }
+  };
+  process.once("exit", end);
   return {
     // A page of its own: what it says goes to "hear".
     async page(hear) {
@@ -80,7 +86,7 @@ export async function launch(file) {
     async close() {
       kill(); // The profile is thrown away: nothing is lost.
       await gone;
-      process.off("exit", kill);
+      process.off("exit", end);
       try {
         fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       } catch { /* a file still in use stays in the temporary folder of the system */ }
