@@ -1,5 +1,9 @@
 # muza plugin changelog
 
+## 0.12.1 - 2026-12-30
+
+- In the prototype, the list of screens of the bar scrolls. Before, the wheel went to the screen behind it.
+
 ## 0.12.0 - 2026-12-30
 
 - Archive a proposal without choosing any option, or a board of screens, on the canvas, with an optional reason that the agent reads. The board in the archive has a button to bring it back.

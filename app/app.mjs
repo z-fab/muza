@@ -1678,7 +1678,7 @@ function wheel(e, x, y) {
 }
 stage.addEventListener("wheel", (e) => {
   const zoom = e.ctrlKey || e.metaKey;
-  const inside = e.target.closest("#panel,#pop");
+  const inside = e.target.closest("#panel,#pop,#menu");
   if (inside && !zoom) return;
   e.preventDefault();
   if (!inside) wheel({ deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, shiftKey: e.shiftKey, zoom }, ...spot(e));
