@@ -1,6 +1,6 @@
 # muza plugin changelog
 
-## 0.10.0 - unreleased
+## 0.10.0 - 2026-12-30
 
 - The canvas stays quick with hundreds of screens. A comment or an approval is written in a fraction of a second, where a project with 264 screens took more than two.
 - From far, each screen is a photo of its exact version. From 40% of zoom on, and when it is selected, it is the living page. With the canvas open, a photo is taken some seconds after the agent makes or changes a screen, and the ones that are missing come in the background. They are taken by the Chrome, Edge, Brave or Chromium of the computer, and stay in `.muza/.cache/photos`. With no browser there are only living pages.

@@ -86,8 +86,8 @@ test("a file that changes while its photo is taken gives no photo", { skip }, as
   await new Promise((resolve) => { setTimeout(resolve, 1500); });
   assert.ok(!heard.some((p) => p.name === mobile.photo));
 });
-test("a file that changes and goes back while its photo is taken gives no photo", { skip }, async (t) => {
-  const { repo, frames, want, heard, until } = await start(t);
+test("a file that changes and goes back while its photo is taken is photographed once more", { skip }, async (t) => {
+  const { repo, frames, want, heard, until, server } = await start(t);
   const slow = page('<h1 data-mk="title">One</h1><p id="p"></p><script>document.getElementById("p").animate([{ opacity: 0 }, { opacity: 1 }], 1500)</script>');
   put(repo, "boards/home/mobile.html", slow);
   const [desktop, mobile] = await frames();
@@ -96,9 +96,9 @@ test("a file that changes and goes back while its photo is taken gives no photo"
   put(repo, "boards/home/mobile.html", page("Two"));
   put(repo, "boards/home/mobile.html", slow);
   await want([desktop.photo]);
-  await until(1);
-  await new Promise((resolve) => { setTimeout(resolve, 1500); });
-  assert.deepEqual(heard.map((p) => p.name), [desktop.photo]);
+  await until(2);
+  assert.deepEqual(heard.map((p) => p.name), [desktop.photo, mobile.photo]);
+  assert.deepEqual((await (await fetch(`${server.url}photo/${mobile.photo}.json`)).json()).places.map((p) => p[0]), ["title"], "of the file as it is, not of the one in the middle");
 });
 test("an open canvas takes the photos of what the agent makes, with no page asking for them", { skip }, async (t) => {
   const { repo, heard, until, frames } = await start(t, { ahead: true });
@@ -114,6 +114,18 @@ test("two pages that ask for different screens get all of them", { skip }, async
   const [desktop, mobile] = await frames();
   await Promise.all([want([desktop.photo]), want([mobile.photo]), want([desktop.photo])]);
   await until(2);
+});
+test("a file that is gone for a moment does not end the photos", { skip }, async (t) => {
+  const { repo, frames, want, until } = await start(t);
+  const file = path.join(repo, ".muza/boards/home/mobile.html");
+  const [, mobile] = await frames();
+  const html = fs.readFileSync(file);
+  fs.rmSync(file);
+  await want([mobile.photo]);
+  fs.writeFileSync(file, html);
+  assert.equal((await frames())[1].photo, mobile.photo);
+  await want([mobile.photo]);
+  await until(1);
 });
 test("a screen cannot take the browser to another address", { skip }, async (t) => {
   const { repo, frames, want, until, server } = await start(t);

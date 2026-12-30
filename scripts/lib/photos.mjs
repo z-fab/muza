@@ -45,11 +45,19 @@ export function album(root, { edition, address, files, tell }) {
   async function develop(name) {
     const { frame, again, stamp } = known.get(name);
     let late;
+    let mine = null;
     try {
       // Written and put back while the photo was taken, the files would be the same: the stamp tells that they were touched.
       const before = stamp();
       if (again() !== name) return;
-      const b = await (browser ||= launch(findBrowser()));
+      let b;
+      try {
+        mine = browser ||= launch(findBrowser());
+        b = await mine;
+      } catch {
+        [off, browser, queue, rest] = [true, null, [], []];
+        return;
+      }
       let image;
       const shot = await Promise.race([
         take(b, frame, { url: address(), files, half: true, keep: (data) => { image = data; } }),
@@ -62,15 +70,18 @@ export function album(root, { edition, address, files, tell }) {
         return;
       }
       // The files changed while it was taken: this is the photo of something else.
-      if (again() !== name || stamp() !== before) return;
+      if (again() !== name) return;
+      if (stamp() !== before) return void rest.push(name); // Of this one, but touched in the middle: once more.
       const error = shot.problems.find((p) => p.startsWith("Error in a script: "))?.slice(19) || "";
       writeFile(root, path.join(dir, `${name}.webp`), image);
       writeFile(root, path.join(dir, `${name}.json`), JSON.stringify({ target: frame.target, tall: shot.height, places: shot.places, error }));
       ready.set(name, shot.height);
       tell({ name, tall: shot.height });
     } catch {
+      if (!mine) return; // A file is not there: the change that brings it back asks again.
+      if (browser !== mine) return void rest.push(name); // Another photo closed the browser of this one.
       failed.add(name);
-      if (!browser || await browser.then(() => false, () => true)) [off, browser, queue, rest] = [true, null, [], []];
+      await stop(); // It may be gone: the next one has a new browser.
     } finally {
       clearTimeout(late);
     }
@@ -87,12 +98,13 @@ export function album(root, { edition, address, files, tell }) {
   }
   const missing = (name) => known.has(name) && !ready.has(name) && !failed.has(name) && !taking.has(name);
   function work() {
-    clearTimeout(resting);
     // Nobody waits for the rest: it goes one at a time, to leave the computer to who is using it.
     while (!closed && (queue.length ? taking.size < AT_ONCE : rest.length && !taking.size)) {
       const name = (queue.length ? queue : rest).shift();
       if (!missing(name)) continue;
       taking.add(name);
+      clearTimeout(resting);
+      resting = null;
       develop(name).catch(() => {}).then(() => {
         taking.delete(name);
         work();
@@ -100,8 +112,10 @@ export function album(root, { edition, address, files, tell }) {
     }
     if (taking.size || closed || !browser) return;
     sweep();
-    resting = setTimeout(stop, REST);
-    resting.unref();
+    resting ||= setTimeout(() => {
+      resting = null;
+      stop();
+    }, REST).unref();
   }
   return {
     tall: (name) => ready.get(name) || 0,

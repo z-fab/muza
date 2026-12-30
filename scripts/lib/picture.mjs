@@ -79,7 +79,7 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
       page.send(known ? "Fetch.continueRequest" : "Fetch.failRequest", { requestId: p.requestId, ...(known ? {} : { errorReason: "Aborted" }) }).catch(() => {});
     } else if (method === "Page.loadEventFired") opened();
     // A screen that tried to leave while it was being read never says that it loaded, only that it stopped.
-    else if (method === "Page.frameStoppedLoading" && !frame.app && p.frameId === main) setTimeout(opened, 1000);
+    else if (method === "Page.frameStoppedLoading" && !frame.app && p.frameId === main) setTimeout(opened, 1000).unref();
     else if (method === "Runtime.exceptionThrown") add(`Error in a script: ${clean(p.exceptionDetails.exception?.description || p.exceptionDetails.text)}`);
     else if (method === "Runtime.consoleAPICalled" && p.type === "error") add(`Error in the console: ${clean(p.args.map((a) => a.value ?? a.description ?? "").join(" "))}`);
     else if (method === "Log.entryAdded" && p.entry.level === "error" && !/favicon\.ico/.test(p.entry.url || "")) add(p.entry.source === "network" ? `Did not load: ${clean(p.entry.url)}` : clean(p.entry.text));
