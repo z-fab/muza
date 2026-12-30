@@ -49,7 +49,7 @@ function appFrame(target, width = "1280", states) {
 
 // A screen in another width: its first height is the one of a window of that width.
 const atWidth = (frame, width) => {
-  const view = frame.view === firstHeight(frame.width) ? firstHeight(width) : frame.view;
+  const view = !frame.fixed && frame.view === firstHeight(frame.width) ? firstHeight(width) : frame.view;
   return { ...frame, width, view, src: frame.src?.replace(/([?&]h=)\d+/, `$1${view}`) };
 };
 
@@ -76,7 +76,7 @@ export async function shot(root, target, { click = [], hover, focus, element, ou
     const queue = frames.entries();
     const work = async () => {
       for (const [i, { frame, ms }] of queue) {
-        const name = path.join(folder, `${slug([frame.target, ...(width || app ? [frame.width] : []), ...state, ...(ms === undefined ? [] : [`at-${ms}`])].join("--"))}.png`);
+        const name = path.join(folder, `${slug([frame.target, ...(width || app ? [frame.width] : []), ...state].join("--"))}${ms === undefined ? "" : `--at-${ms}`}.png`);
         const late = new Promise((resolve) => { setTimeout(resolve, PATIENCE, { target: frame.target, file: null, problems: [`No picture: it took more than ${PATIENCE / 1000} seconds.`] }).unref(); });
         shots[i] = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element, scroll, at: ms, dark, still }, after: app ? null : after, keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
       }

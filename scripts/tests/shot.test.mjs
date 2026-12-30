@@ -157,6 +157,15 @@ test("the instants of an animation, from the opening and from a click", { skip }
       for (const row of [10, 30]) assert.ok(Math.abs(redAt(s.file, row) - s.at * 0.4) < 45, `${target} at ${s.at}, row ${row}: ${redAt(s.file, row)}`);
     }
   }
+  // Nothing changes with these: the time counts all the same. What a timer draws stops too.
+  put(repo, "boards/home/desktop.html", page(`<style>body{margin:0;height:2000px}#r{width:20px;height:20px;background:red}</style><button data-mk="${"b".repeat(120)}" autofocus style="position:absolute;top:60px">Go</button><div id="r"></div>
+    <script>addEventListener("focusin",()=>{});let n=0;setInterval(()=>{n+=10;r.style.marginLeft=n+"px"},100)</script>`));
+  for (const ask of [["--scroll", "0"], ["--focus", "b".repeat(120)]]) {
+    const { data } = await json(repo, "shot", "home/desktop", ...ask, "--at", "50,350", "--out", folder(t));
+    assert.deepEqual(data.shots.map((s) => s.problems), [[], []]);
+    assert.equal(new Set(data.shots.map((s) => s.file)).size, 2);
+    assert.ok(data.shots.every((s) => s.at < 600), JSON.stringify(data.shots.map((s) => s.at)));
+  }
   for (const bad of ["a", "1,,2", "20000", "1,2,3,4,5,6,7,8,9", "-5"]) assert.match((await run(repo, "shot", "home", `--at=${bad}`)).err, /--at is up to 8 instants/);
 });
 
@@ -180,6 +189,8 @@ test("another width, the scroll, the preferences of the system and the looks of 
   }
   assert.notDeepEqual(bytes(down), bytes(far));
   assert.equal(new Set([narrow, down, far, dark, still].map((s) => s.file)).size, 5);
+  put(repo, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "Desktop", width: 390, height: 844 }] });
+  assert.deepEqual(sizeOf(await take("--width", "1280")), [1280, 844], "a height that the screen asks for stays");
   assert.match((await json(repo, "shot", "home/desktop", "--scroll", "nothing", "--out", out)).data.shots[0].problems[0], /"nothing" is not visible/);
 });
 
@@ -193,6 +204,12 @@ test("says when a screen moves slowly, and does not measure one that is still", 
   assert.equal(slow.motion.slow, true, out);
   assert.match(slow.problems.join(), /It moves slowly: .*Movement that stays light/);
   assert.ok(light.motion.busy < slow.motion.busy, out);
+  // A loop of timers counts, a script of an SVG that follows the pointer works, and a page that goes away does not break the command.
+  put(repo, "boards/home/desktop.html", page('<script>const f=()=>{const e=performance.now()+45;while(performance.now()<e);setTimeout(f,1)};f()</script>'));
+  put(repo, "boards/home/mobile.html", page('<svg><script>addEventListener("pointermove",()=>location.reload())</script></svg>'));
+  const again = await json(repo, "shot", "home", "--out", folder(t));
+  assert.equal(again.data.shots[0].motion.slow, true, again.out);
+  assert.deepEqual([Boolean(again.data.shots[1].file), again.data.shots[1].problems], [true, []]);
   put(repo, "boards/home/mobile.html", page("<h1>Still</h1>"));
   assert.equal((await json(repo, "shot", "home/mobile", "--out", folder(t))).data.shots[0].motion, undefined);
 });
