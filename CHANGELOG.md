@@ -1,6 +1,6 @@
 # muza plugin changelog
 
-## 0.11.0 - unreleased
+## 0.11.0 - 2026-12-30
 
 - `muza shot` measures the screens where something moves, and tells the agent when one is slow. `design.md` says how to keep movement light.
 - `muza shot` does more of what needed another browser: `--width` also for a screen, `--scroll`, `--at` for the instants of an animation, `--dark` and `--reduced-motion`. With `--element` it says the position, the size, the font, the colors and the spaces.

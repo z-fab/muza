@@ -66,7 +66,7 @@ For a new screen, think of three structures that differ in what comes first and 
 - A long list shows the first ones and how to see the rest.
 - Prefer undo to a question. When there must be a question, it is small, next to the button, and never a window over another window.
 - Targets of 44 px on a phone, 28 px or more in a dense tool. Everything works with the keyboard, with a visible focus.
-- Movement shows where something came from or went. 120 to 200 ms for a control, 200 to 350 ms for something that enters, fast at the start and soft at the end. One memorable moment is worth more than ten small ones. With reduced motion, the change is direct.
+- Movement shows where something came from or went. 120 to 200 ms for a control, 200 to 350 ms for something that enters, fast at the start and soft at the end. One memorable moment is worth more than ten small ones, and only that one may take longer, up to a second, if nobody has to wait for it to act. With reduced motion, the change is direct.
 
 ## Movement that stays light
 

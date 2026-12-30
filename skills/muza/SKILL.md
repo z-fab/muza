@@ -65,6 +65,8 @@ With more than a few boards, arrange them in groups by theme: the parts of the p
 - `--width 820` is the same screen in a window of another width: see that nothing breaks between the sizes you drew.
 - `--scroll <name>` or `--scroll 1200` is the real window, scrolled to there: what stays fixed, what appears on the way.
 - `--at 0,150,300` is one picture for each instant, in milliseconds, with the screen stopped there. It counts from the last of the actions you asked for or, with none, from the opening.
+- Together, they happen in this order: `--scroll`, `--click`, `--hover`, `--focus`. A link that scrolls the page is `--scroll 0 --click <name>`: without `--scroll` the picture is of the whole page, and the scrolling does not show.
+- The pointer goes to the middle of the element, and the focus to the first thing in it that can have it. Give a `data-mk` to the link or the button itself, not only to the group.
 - `--dark` and `--reduced-motion` are the preferences of the system of who uses it. Without them, the picture is in the light theme. A theme that the screen changes by itself is a `--click`.
 - `muza shot http://localhost:3000/orders --width 390` is a page of the app, in the same window that a screen of that width has. It is for comparing the app with the design. It has no names nor states, and does not log in.
 - Under each picture come the errors of scripts, the files that did not load, what goes past the width and what moves slowly. Fix them.
