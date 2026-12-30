@@ -1,5 +1,9 @@
 # muza plugin changelog
 
+## 0.12.2 - unreleased
+
+- In the prototype, `V` goes back to using the screen after commenting, as in the canvas, and the button shows it.
+
 ## 0.12.1 - 2026-12-30
 
 - In the prototype, the list of screens of the bar scrolls. Before, the wheel went to the screen behind it.

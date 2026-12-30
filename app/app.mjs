@@ -1849,6 +1849,7 @@ function pressProto(key) {
     else if (side.kind) openPanel("");
     else leave();
   } else if (k === "c") setMode(mode === "comment" ? "use" : "comment");
+  else if (k === "v") setMode("use"); // As in the canvas: V leaves the comments.
   else if (PROTO_KEYS[k]) $(`#${PROTO_KEYS[k]}`).disabled || ACTIONS[PROTO_KEYS[k]]();
   else return false;
   return true;
@@ -1926,7 +1927,7 @@ function start() {
   for (const b of document.querySelectorAll(".bar [data-mode]")) {
     const m = b.dataset.mode;
     const name = m === "use" ? T.use : T.modes[m];
-    b.innerHTML = `${icon(m)}<span>${name}</span>${m === "use" ? "" : `<kbd>${{ move: "V", comment: "C" }[m]}</kbd>`}`;
+    b.innerHTML = `${icon(m)}<span>${name}</span><kbd>${m === "comment" ? "C" : "V"}</kbd>`;
     b.setAttribute("aria-label", name);
   }
   $("#toggle-list").title = `${T.list}  L`;
@@ -1944,7 +1945,7 @@ function start() {
     <section><h3>${T.canvas}</h3>${key(T.move, T.moveHow)}${key(T.moveKeys, "←", "↑", "↓", "→")}${key(T.anyMode, T.space, T.spaceDrag)}${key(T.zoomCursor, COMMAND, T.zoomHow)}${key(T.zoomKeys, "+", "−")}${key(T.zoomTo, "0")}${key(T.fit, "1")}${key(T.selected, "2")}
     <h3>${T.comments}</h3>${key(T.list, "L")}${key(T.next, "N")}${key(T.sendKeys, COMMAND, "↵")}</section>
     <section><h3>${T.modeKeys}</h3>${key(T.modes.move, "V")}${key(T.modes.comment, "C")}${key(T.openHow, "I")}${key(T.notesTitle, "B")}
-    <h3>${T.prototype}</h3>${key(`${T.use}, ${T.modes.comment.toLowerCase()}`, "C")}${key(T.repeat, "R")}${key(T.slow, "S")}${key(T.full, "F")}${key(T.exit, "Esc")}
+    <h3>${T.prototype}</h3>${key(T.use, "V")}${key(T.modes.comment, "C")}${key(T.repeat, "R")}${key(T.slow, "S")}${key(T.full, "F")}${key(T.exit, "Esc")}
     <h3>${T.view}</h3>${key(T.sidebar, "\\")}${key(T.theme, "T")}${key(T.dismiss, "Esc")}${key(T.keys, "?")}</section></div>`;
   setMode("move");
 }
