@@ -9,6 +9,7 @@ import { hasAnchor, namesByScript, tokenValues } from "./scan.mjs";
 import { check, unused } from "./check.mjs";
 import { findInterface } from "./interface.mjs";
 import { listedIn, nameOf, optionNamed, placeOf } from "./proposals.mjs";
+import { isPrinciple, replacedBy, seenOf } from "./principles.mjs";
 import { examine, forget, keep, restore, seal } from "./undo.mjs";
 
 const TOKENS = new URL("../../assets/tokens.css", import.meta.url);
@@ -56,11 +57,15 @@ const refuseClosed = (project, board, item) => {
 };
 const refuseArchived = ({ archived }, board) => archived.has(board) && fail(`"${board}" is in the archive, so it is only for reading. The user can bring it back on the canvas; in the chat, with their words: muza approve "${board}" --undo --user-said "…"`);
 
+const principleOf = (project, target) => project.principles.find((p) => p.target === target) || fail(`There is no principle "${target}". What there is: ${project.principles.map((p) => p.target).join(", ") || "none"}.`);
+const refuseDiscarded = (project, target) => isPrinciple(target) && project.filed[target] && fail(`"${target}" was discarded, so it is only for reading. The user can bring it back on the canvas; in the chat, with their words: muza approve ${target} --undo --user-said "…"`);
+
 const known = (steps) => steps.map(({ kind, name, label, times }) => ({ kind, name, label, times })); // Only the known fields: what was typed in the screen has no place here.
 // Where a comment on the whole is kept: with its screen, its option, or the board or proposal itself.
 function wholePlace(project, target, round, option) {
   const item = project.items.find((i) => i.target === target);
   if (item) return { board: item.board, item, place: { screen: item.id } };
+  if (isPrinciple(target)) return { board: "system", place: { screen: `principles/${principleOf(project, target).id}` } };
   const p = project.proposals.find((x) => x.id === target);
   const named = option === undefined ? optionNamed(project, target) : p && { p, round, option };
   if (named) {
@@ -89,6 +94,7 @@ export function addComment(root, { target, anchor = "", at, text, steps = [], wh
     if (!whole && !item) fail(`There is no "${target}".`);
     const on = whole ? wholePlace(project, target, round, option) : { board: item.board, item, place: { screen: item.id, anchor, at } };
     refuseClosed(project, on.board, on.item);
+    refuseDiscarded(project, target);
     if (on.shown) refuseArchived(project, on.shown);
     if (who === "agent" && anchor && !(item.kind === "tokens" ? tokenValues(item.scan.css).has(anchor) : hasAnchor(item.scan, anchor) || namesByScript(item.scan))) fail(`${target} has no data-mk="${anchor}".`);
     if (width !== undefined && !item?.widths.some((w) => w.width === width)) fail(`${target} is not shown in ${width} pixels any more.`, { code: "stale" });
@@ -113,6 +119,7 @@ export function changeComment(root, id, { reply, resolve, reopen, by: who = "age
     if (!(found.pending && who === "agent" && !resolve && !reopen)) {
       refuseClosed(project, found.board, project.items.find((i) => i.target === found.target));
       refuseArchived(project, found.place);
+      refuseDiscarded(project, found.target);
     }
     const file = commentsFile(root, found.board);
     const data = readJson(file);
@@ -150,8 +157,8 @@ function aboutItems(project, items) {
   return (c) => covered.has(c.target) && !stays(c);
 }
 const closeComments = (root, project, ids, how, id) => (ids.size ? eachTalk(root, project, (c, board) => c.status === "open" && ids.has(nameIn(board, c)) && Object.assign(c, { status: "resolved", closed: { by: how, id } })) : 0);
-const reopenComments = (root, project, id) => (id ? eachTalk(root, project, (c) => {
-  if (c.closed?.id !== id || c.status !== "resolved") return false;
+const reopenComments = (root, project, id, screen) => (id ? eachTalk(root, project, (c) => {
+  if (c.closed?.id !== id || c.status !== "resolved" || (screen && c.screen !== screen)) return false;
   c.status = "open";
   return delete c.closed;
 }) : 0);
@@ -212,6 +219,7 @@ export function approve(root, target, { said, seen, page = false }) {
   needWords({ said, page });
   return locked(root, () => {
     const project = load(root);
+    if (isPrinciple(target)) return approvePrinciple(root, project, principleOf(project, target), { said, seen, page });
     const named = optionNamed(project, target);
     if (named) return decideOn(root, project, { ...named, said });
     const item = project.items.find((i) => i.target === target) || fail(`There is no "${target}". What there is: ${project.items.map((i) => i.target).join(", ")}.`);
@@ -302,12 +310,13 @@ function decideOn(root, project, { p, round, option, said, seen, page = false })
 // Takes back what the user archived, chose or approved: what it replaced, its record and the comments it closed.
 // "decision" is the one that the page showed: another one is never undone in its place. The ones of 0.11.0 have only a date.
 export const decisionOf = (record) => record?.id || record?.at || "";
-export function undo(root, target, { said, page = false, decision }) {
+export function undo(root, target, { said, page = false, decision, exact = false }) {
   needWords({ said, page });
   return locked(root, () => {
     const project = load(root);
     const { archived, approvals, items, choices } = project;
     const expect = (record) => { if (decision !== undefined && decision !== decisionOf(record)) fail(`What was decided about ${target} changed after the page showed it. Look at it again.`, { code: "stale" }); };
+    if (isPrinciple(target)) return undoPrinciple(root, project, principleOf(project, target), { expect, exact });
     const item = items.find((i) => i.target === target);
     const home = item && placeOf(project, item);
     const place = archived.has(target) ? target : home?.startsWith("~") && archived.has(home) ? home : "";
@@ -395,9 +404,10 @@ export function archive(root, target, { why = "", said, page = false }) {
   if (typeof why !== "string" || why.trim().length > LONGEST) fail(`The reason of the archive is a text of up to ${LONGEST} characters.`);
   return locked(root, () => {
     const project = load(root);
+    if (isPrinciple(target)) return discard(root, project, principleOf(project, target), { why, said, page });
     const item = project.items.find((i) => i.target === target);
     const p = project.proposals.find((x) => x.id === target || (x.implicit && item?.official && placeOf(project, item) === x.id));
-    const id = p?.id || project.boards.find((b) => b.id === target)?.id || fail(`Only a proposal or a board of screens goes to the archive, and "${target}" is none of them.`);
+    const id = p?.id || project.boards.find((b) => b.id === target)?.id || fail(`Only a proposal, a board of screens or a principle goes to the archive, and "${target}" is none of them.`);
     if (project.archived.has(id)) fail(`"${id}" is already in the archive.`);
     const record = { id: newId(), at: now(), ...(why.trim() ? { why: why.trim() } : {}), ...by({ said, page }), ...(p?.implicit ? { options: p.rounds[0].options.flatMap((o) => o.items.map((i) => i.target)) } : {}) };
     const open = openOf(project, (c) => c.place === id || (!p?.implicit && c.board === id));
@@ -406,6 +416,63 @@ export function archive(root, target, { why = "", said, page = false }) {
     return { id: record.id, archived: id, why: record.why || "", closed: closeComments(root, project, open, "archive", record.id) };
   });
 }
+// A principle has no files: approving it writes who said so, and puts the ones it replaces among the discarded.
+const talkOf = (p) => `principles/${p.id}`;
+const setIn = (root, name, change) => {
+  const file = path.join(root, name);
+  const data = readJson(file, {});
+  change(data);
+  writeJson(root, file, data);
+};
+function approvePrinciple(root, project, p, { said, seen, page }) {
+  refuseDiscarded(project, p.target);
+  if (page && seen !== seenOf(project, p)) fail(`${p.target} changed after the page showed it. Look at it again.`, { code: "stale" });
+  const blocking = project.problems.filter((x) => x.target === p.target);
+  if (blocking.length) fail(`${p.target} cannot be approved yet:\n${blocking.map((e) => `  - ${e.message}`).join("\n")}`);
+  if (p.situation === "approved") fail(`${p.target} is already approved.`);
+  const id = newId();
+  const old = replacedBy(project, p);
+  const open = openOf(project, (c) => [p, ...old].some((o) => o.target === c.target));
+  const at = now();
+  if (old.length) setIn(root, "archive.json", (data) => { for (const o of old) data[o.target] = { id, at, ...by({ said, page }), instead: p.target, ...(project.approvals[o.target] ? { approval: project.approvals[o.target] } : {}) }; });
+  setIn(root, "approvals.json", (data) => {
+    const last = data[p.target];
+    for (const o of old) delete data[o.target];
+    data[p.target] = { id, hash: p.hash, at, ...by({ said, page }), ...(last ? { previous: chain(last) } : {}) };
+  });
+  return { id, target: p.target, principle: p.name, discarded: old.map((o) => o.target), closed: closeComments(root, project, open, "approve", id) };
+}
+function discard(root, project, p, { why, said, page }) {
+  if (p.filed) fail(`"${p.target}" is already discarded.`);
+  const id = newId();
+  const open = openOf(project, (c) => c.target === p.target);
+  const approval = project.approvals[p.target];
+  setIn(root, "archive.json", (data) => { data[p.target] = { id, at: now(), ...(why.trim() ? { why: why.trim() } : {}), ...by({ said, page }), ...(approval ? { approval } : {}) }; });
+  if (approval) setIn(root, "approvals.json", (data) => { delete data[p.target]; });
+  return { id, archived: p.target, principle: p.name, why: why.trim(), closed: closeComments(root, project, open, "archive", id) };
+}
+// One that was discarded comes back as a draft. "exact" is for who takes back the discard itself: it comes back as it was.
+function undoPrinciple(root, project, p, { expect, exact }) {
+  if (p.filed) {
+    expect(p.filed);
+    const { id, approval } = p.filed;
+    setIn(root, "archive.json", (data) => { delete data[p.target]; });
+    if (exact && approval) setIn(root, "approvals.json", (data) => { data[p.target] = approval; });
+    return { undone: "archive", target: p.target, principle: p.name, restored: Boolean(exact && approval), reopened: reopenComments(root, project, id, talkOf(p)) };
+  }
+  const record = project.approvals[p.target] || fail(`${p.target} is not approved, so there is nothing to undo.`);
+  expect(record);
+  // The ones it replaced come back with the approval they had.
+  const old = project.principles.filter((o) => o.filed?.instead === p.target && o.filed.id === record.id);
+  setIn(root, "approvals.json", (data) => {
+    if (record.previous) data[p.target] = record.previous;
+    else delete data[p.target];
+    for (const o of old) if (o.filed.approval) data[o.target] = o.filed.approval;
+  });
+  if (old.length) setIn(root, "archive.json", (data) => { for (const o of old) delete data[o.target]; });
+  return { undone: "approve", target: p.target, targets: [p.target, ...old.map((o) => o.target)], principle: p.name, restored: old.length > 0, reopened: reopenComments(root, project, record.id) };
+}
+
 // The proposal keeps showing what there was. Its folder is beside the one of the board, so the links hold.
 function copyBefore(root, p, official, made) {
   if (official.kind !== "screen" || !official.scan.files.includes(official.file)) return null;
@@ -463,7 +530,8 @@ function replace(root, project, item, official) {
     const kept = keepAside(root, official.target, official.dir);
     const { alternativeOf, ...meta } = item.meta;
     const implemented = meta.implemented ?? official.meta.implemented;
-    writeJson(root, path.join(item.dir, "item.json"), { ...meta, name: official.name, ...(shapeOf(item).widths === undefined ? {} : { widths: shapeOf(item).widths }), ...(implemented === undefined ? {} : { implemented }) });
+    const purpose = meta.purpose ?? official.meta.purpose;
+    writeJson(root, path.join(item.dir, "item.json"), { ...meta, name: official.name, ...(shapeOf(item).widths === undefined ? {} : { widths: shapeOf(item).widths }), ...(implemented === undefined ? {} : { implemented }), ...(purpose === undefined ? {} : { purpose }) });
     const old = path.join(root, ".cache", `old-${crypto.randomBytes(4).toString("hex")}`);
     if (!inside(root, old)) fail("Refusing to write outside .muza/: .muza/.cache is a link to another place.");
     move(root, official.dir, old);

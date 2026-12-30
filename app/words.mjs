@@ -43,6 +43,8 @@ const en = {
   replaces: (a, b) => `<b>${a}</b> takes the place of <b>${b}</b>.`, replace: "Approve and replace", changesToo: "It also changes",
   usedIn: (n) => (n === 1 ? "Used in 1 screen" : `Used in ${n} screens`), usesDrafts: (n) => (n === 1 ? "Uses 1 item in draft" : `Uses ${n} items in draft`),
   askAudit: "Copy audit request", copyDecisions: "Copy decisions",
+  principles: "Principles", ruleStates: { draft: "Draft", approved: "Approved", changed: "Changed after the approval" }, rulesInDraft: (n) => `${n} in draft`, rulesApproved: "Approved", everywhere: "Whole project", fromComments: (n) => (n === 1 ? "1 comment" : `${n} comments`), fromChat: "Said in the chat", takesPlace: (names) => `Takes the place of ${names.map((n) => `“${n}”`).join(" and ")}`,
+  discard: "Discard", discarded: "Discarded", discardedNow: (n) => `Discarded: ${n}.`, insteadOf: (n) => `Replaced by “${n}”`, backAsDraft: (n) => `${n} is back as a draft.`, backAgain: (n) => `${n} is back.`,
 };
 const pt = {
   proposals: "Propostas", decided: "Decididas", decidedOne: "Decidida", openOne: "Em aberto", decidedOnly: "Proposta decidida: só leitura", proposalsOf: (n) => (n === 1 ? "1 proposta" : `${n} propostas`), currentOne: "Atual", previousOne: "Anterior", chooseOne: "Escolher", chosenOne: "escolhida", approvedOne: "aprovada", chosenNow: (n) => `Escolhida: ${n}.`, commentOption: "Comente em uma opção. A versão atual se comenta no board dela.",
@@ -88,5 +90,7 @@ const pt = {
   replaces: (a, b) => `<b>${a}</b> toma o lugar de <b>${b}</b>.`, replace: "Aprovar e substituir", changesToo: "Também muda",
   usedIn: (n) => (n === 1 ? "Usado em 1 tela" : `Usado em ${n} telas`), usesDrafts: (n) => (n === 1 ? "Usa 1 item em rascunho" : `Usa ${n} itens em rascunho`),
   askAudit: "Copiar pedido de auditoria", copyDecisions: "Copiar decisões",
+  principles: "Princípios", ruleStates: { draft: "Rascunho", approved: "Aprovado", changed: "Mudou depois da aprovação" }, rulesInDraft: (n) => `${n} em rascunho`, rulesApproved: "Aprovados", everywhere: "Todo o projeto", fromComments: (n) => (n === 1 ? "1 comentário" : `${n} comentários`), fromChat: "Dito no chat", takesPlace: (names) => `Toma o lugar de ${names.map((n) => `“${n}”`).join(" e ")}`,
+  discard: "Descartar", discarded: "Descartados", discardedNow: (n) => `Descartado: ${n}.`, insteadOf: (n) => `Substituído por “${n}”`, backAsDraft: (n) => `${n} voltou como rascunho.`, backAgain: (n) => `${n} voltou.`,
 };
 export const WORDS = { en, pt };

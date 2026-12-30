@@ -1,5 +1,6 @@
 {
   "name": "Botões",
+  "purpose": "Botões de ícone, de texto e com borda, links e escolhas lado a lado",
   "implemented": {
     "path": "app/app.css",
     "class": "icon, text, btn, link, seg"

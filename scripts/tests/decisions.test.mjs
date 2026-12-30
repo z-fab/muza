@@ -240,7 +240,7 @@ test("what the agent archived by hand comes back too, and the Design System does
   put(repo, "config.json", { format: 1, lang: "pt", archive: ["home"] });
   undo(root(repo), "home", PAGE);
   assert.deepEqual(readJson(repo, "config.json"), { format: 1, lang: "pt", archive: [] });
-  assert.throws(() => archive(root(repo), "system/tokens", PAGE), /Only a proposal or a board/);
+  assert.throws(() => archive(root(repo), "system/tokens", PAGE), /Only a proposal, a board/);
   assert.throws(() => archive(root(repo), "home", { ...PAGE, why: "x".repeat(501) }), /500/);
   assert.throws(() => archive(root(repo), "home", {}), /user-said/);
   assert.equal((await run(repo, "approve", "home", "--undo")).code, 1);

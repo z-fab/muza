@@ -1,5 +1,6 @@
 {
   "name": "Caixa do comentário",
+  "purpose": "Escrever, ler e responder um comentário, ao lado do pino",
   "implemented": {
     "path": "app/app.css",
     "class": "msg, turn, act"

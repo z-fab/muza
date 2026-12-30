@@ -1,5 +1,6 @@
 {
   "name": "Ações da tela",
+  "purpose": "O que dá para fazer com uma tela ou uma opção, numa barra acima do nome",
   "implemented": {
     "path": "app/app.css",
     "class": "acts, area"

@@ -1,5 +1,6 @@
 {
   "name": "Button",
+  "purpose": "The action of a screen; one main button in each",
   "implemented": {
     "path": "src/ui/button.css",
     "class": "hd-button"

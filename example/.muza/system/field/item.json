@@ -1,5 +1,6 @@
 {
   "name": "Text field",
+  "purpose": "One line of text in a form, with its error under it",
   "notes": [
     {
       "anchor": "field.wrong",

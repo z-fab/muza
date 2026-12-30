@@ -13,7 +13,7 @@ const ICONS = {
   desktop: '<rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M8 11v2.2M5.5 13.2h5"/>', tablet: '<rect x="3" y="2" width="10" height="12" rx="1.4"/><path d="M7.4 11.8h1.2"/>', phone: '<rect x="4.8" y="2" width="6.4" height="12" rx="1.4"/><path d="M7.4 11.8h1.2"/>',
   list: '<path d="M3 4h10M3 8h10M3 12h6"/>', ok: '<path d="M3.5 8.5l3 3 6-7"/>', repeat: '<path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.2M12.6 2.6v2.6H10"/>', search: '<circle cx="7" cy="7" r="3.5"/><path d="M10 10l3 3"/>',
   talk: '<path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/><path d="M8 5.3v3.4M6.3 7h3.4"/>',
-  back: '<path d="M9.5 3.5L5 8l4.5 4.5"/>', down: '<path d="M4 6l4 4 4-4"/>',
+  drop: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>', back: '<path d="M9.5 3.5L5 8l4.5 4.5"/>', down: '<path d="M4 6l4 4 4-4"/>',
   notes: '<path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/>', alert: '<path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/>', slow: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
 };
 export const icon = (n) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -69,6 +69,29 @@ export function list(comments, T, search, open) {
     const state = c.pending ? T.toConsider : c.status === "resolved" ? T.resolvedOne : c.placed ? "" : c.steps?.length ? T.inUse : T.noPlace;
     return `<button class="entry${c.status === "resolved" ? " done" : ""}${c.id === open ? " on" : ""}" data-go="${esc(c.id)}"><span class="num">${c.n}</span><span class="words">${esc(c.text)}</span><span class="meta"><span>${esc(c.frameName)}</span>${state ? `<span${c.placed || c.steps?.length ? "" : ' class="lost"'}>${state}</span>` : ""}<span>${end?.by === "agent" ? `${T.agentReplied} ` : !end && c.by === "agent" ? `${T.agentAsked} ` : ""}${moment(end?.at || c.created, T)}</span></span></button>`;
   }).join("")}`).join("");
+}
+
+/* the principles: a page to read, with what waits for the user first */
+const ORDER = ["draft", "changed", "approved"];
+// "origins" are the ones with their comments open. "ways" gives the pins and the buttons of each one.
+export function principles(board, comments, T, { origins, unfolded, ways }) {
+  const all = board.principles;
+  const nameOf = (find) => all.find(find)?.name;
+  const live = ORDER.flatMap((s) => all.filter((p) => p.situation === s));
+  const gone = all.filter((p) => p.situation === "discarded").toSorted((a, b) => ((a.at || "") < (b.at || "") ? 1 : -1));
+  const row = (p) => {
+    const from = p.from.map((id) => comments.find((c) => c.id === id)).filter(Boolean);
+    const on = origins.has(p.id);
+    const old = p.situation === "approved" ? [] : p.replaces.map((id) => nameOf((o) => o.id === id && o.situation !== "discarded")).filter(Boolean);
+    const { pins, does } = ways(p);
+    return `<li class="rule" data-rule="${esc(p.id)}">${dot({ shape: p.situation, title: T.ruleStates[p.situation] })}<div><h2>${esc(p.name)}${pins}</h2><p>${esc(p.text)}</p><div class="facts"><span>${T.ruleStates[p.situation]}</span><span>${p.where ? esc(p.where) : T.everywhere}</span>${from.length ? `<button class="link" data-origin="${esc(p.id)}" aria-expanded="${on}">${T.fromComments(from.length)}</button>` : p.from.length ? "" : `<span>${T.fromChat}</span>`}${old.length ? `<span>${esc(T.takesPlace(old))}</span>` : ""}</div>${on && from.length ? `<ul class="said">${from.map((c) => `<li><button class="link" data-go="${esc(c.id)}">${esc(c.boardName)}</button><span>${esc(c.text)}</span></li>`).join("")}</ul>` : ""}</div><div class="does">${does}</div></li>`;
+  };
+  const past = (p) => {
+    const { pins, does } = ways(p);
+    const why = p.instead ? T.insteadOf(nameOf((o) => o.target === p.instead) || p.instead) : p.why;
+    return `<li class="rule" data-rule="${esc(p.id)}"><div><h2>${esc(p.name)}${pins}</h2>${why ? `<p>${esc(why)}</p>` : ""}</div><div class="does">${does}</div></li>`;
+  };
+  return `${board.problems.length ? `<div class="wrong"><button class="bad" data-request="${esc(T.askFix(board.name, board.problems.join(" ")))}" title="${T.copyProblem}">${icon("copy")}${count(board.problems.length, T)}</button><span>${board.problems.map(esc).join(" ")}</span></div>` : ""}<ol>${live.map(row).join("")}</ol>${gone.length ? `<section class="gone"><button class="fold" data-fold="discarded" aria-expanded="${unfolded}" aria-controls="in-discarded">${icon("fold")}${T.discarded}<span class="many">${gone.length}</span></button><ul id="in-discarded"${unfolded ? "" : " hidden"}>${gone.map(past).join("")}</ul></section>` : ""}`;
 }
 
 /* the audit and the notes */

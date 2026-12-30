@@ -6,6 +6,8 @@ import { MuzaError, fail, findRoot } from "./store.mjs";
 import { affects, load } from "./project.mjs";
 import { check } from "./check.mjs";
 import { addComment, approve, archive, changeComment, init, undo } from "./actions.mjs";
+import { brief, sizes } from "./brief.mjs";
+import { isPrinciple, PRINCIPLES } from "./principles.mjs";
 import { letter, nameOf } from "./proposals.mjs";
 import { open, running } from "./open.mjs";
 import { shot } from "./shot.mjs";
@@ -16,19 +18,19 @@ const many = { type: "string", multiple: true };
 const looks = (m) => `at ${m.x},${m.y}, ${m.width}×${m.height}; ${m.font}; color ${m.color}; background ${m.background}; margin ${m.margin}; padding ${m.padding}; gap ${m.gap}; radius ${m.radius}`;
 export const COMMANDS = {
   init: { usage: "[--lang en|pt] [--widths \"Desktop 1440, Mobile 390\"]", about: "create .muza/ in this folder, with the widths where every screen is shown; what exists stays", options: { lang: text, widths: text } },
+  brief: { usage: "[<board> | <proposal> | system]", about: "before you draw or change anything: principles, foundations, components, and what there is in that place", args: "?", options: {} },
   open: { usage: "[--no-browser]", about: "show the canvas in the browser; keeps running, so start it in the background", options: { "no-browser": flag } },
   shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--scroll <name>|<pixels>] [--at <ms>,<ms>…] [--element <name>] [--width <pixels>] [--dark] [--reduced-motion] [--out <folder>] | <address of the app> [--width <pixels>] [--scroll <pixels>] [--dark] [--reduced-motion] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { width: text, click: many, hover: text, focus: text, element: text, scroll: text, at: text, dark: flag, "reduced-motion": flag, out: text } },
   status: { usage: "[<board>|system]", about: "what waits for the user and for the agent; with a board, its open comments", args: "?", options: {} },
   comment: { usage: '<id> [--reply "…"] [--resolve | --reopen] | <board>/<screen> --ask "…" [--on <name>] | <board> | <proposal>[/<letter>] --ask "…"', about: "answer a comment, or ask the user something on a screen, or on a whole board, proposal or option; the name is a data-mk", args: 1, options: { ask: text, on: text, reply: text, resolve: flag, reopen: flag } },
-  approve: { usage: '<board>/<screen> | system/<item> | <proposal>/<letter> --user-said "…" | <board> | <proposal> --archive [--why "…"] --user-said "…" | <any of them> --undo --user-said "…"', about: "record the approval of the user, or the option they chose in a proposal: trip/A is of the last round, trip/1A of the first; or what they archived, with the reason; or take back the last of these", args: 1, options: { "user-said": text, archive: flag, why: text, undo: flag } },
+  approve: { usage: '<board>/<screen> | system/<item> | <proposal>/<letter> --user-said "…" | <board> | <proposal> --archive [--why "…"] --user-said "…" | <any of them> --undo --user-said "…"', about: "record the approval of the user, or the option they chose in a proposal: trip/A is of the last round, trip/1A of the first; or what they archived, with the reason; or take back the last of these. A principle is system/principles/<id>, and --archive discards it", args: 1, options: { "user-said": text, archive: flag, why: text, undo: flag } },
   check: { usage: "", about: "everything that is wrong in .muza/", options: {} },
 };
 const usage = (name) => `Usage: muza ${name} ${COMMANDS[name].usage}\n${COMMANDS[name].about}`;
 const help = () => ["muza <command> [--repo <folder>] [--json]", "", ...Object.entries(COMMANDS).map(([n, c]) => `${n.padEnd(8)} ${c.usage}\n         ${c.about}`)].join("\n");
 
-const sizes = (widths) => widths.map((w) => `${w.name} ${w.width}`.trim()).join(", ");
 const DECISION = { app: "fix the app", design: "change the design" };
-const MARK = { draft: "draft", approved: "approved", changed: "changed after the approval" };
+const MARK = { draft: "draft", approved: "approved", changed: "changed after the approval", discarded: "discarded" };
 function status(root, board) {
   const project = load(root);
   const told = ({ id, by = "user", target, place, proposal, anchor, at, width, text: said, steps = [], replies = [], placed, byScript, waitsFor, whole }) => ({ id, by, target: proposal && place.startsWith("~") ? place : target, ...(whole ? { whole } : { anchor, at, ...(width ? { width } : {}) }), text: said, steps, replies, placed, byScript, waitsFor });
@@ -47,6 +49,7 @@ function status(root, board) {
   // What a decision closed before the agent answered comes also from the archive and from what was decided.
   const pending = project.comments.filter((c) => c.pending && (!board || c.board === board || c.place === board)).map((c) => ({ ...told(c), closed: c.closed.by }));
   const { errors, warnings } = check(root, project);
+  const principles = board && board !== "system" ? [] : project.principles.filter((p) => board || ["draft", "changed"].includes(p.situation)).map((p) => ({ target: p.target, name: p.name, text: p.text, where: p.where || null, situation: p.situation, replaces: p.replaces }));
 
   const line = (i) => [`  ${i.target}: ${MARK[i.situation]}`, i.alternativeOf && `alternative of ${i.alternativeOf}`, i.only?.length && `only ${i.only.join(", ")}`, i.audit && (i.audit.conforms ? "conforms" : `does not conform (${i.audit.differences.length})`),
     i.situation !== "approved" && i.affects?.length && `affects ${i.affects.join(", ")}`].filter(Boolean).join(" · ");
@@ -64,6 +67,7 @@ function status(root, board) {
   const out = [];
   if (board) out.push(archived.has(board) ? `${board} (archived)${why(board)}` : board, ...items.flatMap((i) => [line(i), ...(i.audit?.differences || []).filter((d) => !d.repeats).map((d) => `    ${d.title ? `${d.title}: ` : ""}${d.expected} → ${d.found}${d.anchor ? ` (${d.anchor})` : ""}${d.width ? ` at ${d.width}` : ""}${d.also.length ? `, also in ${d.also.join(", ")}` : ""}: ${DECISION[d.decision] || "not decided by the user"}`)]));
   else out.push(`${project.boards.filter((b) => !archived.has(b.id) && !isProposal(b.id)).length} boards, ${items.length} items, ${items.filter((i) => i.situation === "approved").length} approved${archived.size ? `. In the archive: ${[...archived].map((id) => `${id}${why(id)}`).join(", ")}` : ""}`, `Every screen is shown in ${sizes(project.widths)}`, ...(waiting.length ? ["", "Waits for the user", ...waiting.map(line)] : []));
+  if (principles.length) out.push("", board ? "Principles" : "Principles: the user approves or discards", ...principles.map((p) => `  ${p.target}: ${MARK[p.situation]} · ${p.name}${p.where ? ` (${p.where})` : ""}: ${p.text}`));
   const offers = proposals.filter((p) => board || !p.decided);
   if (offers.length) out.push("", board ? "Proposals" : "Proposals: the user decides", ...offers.map(offer));
   if (comments.length && board) out.push("", "Open comments", ...comments.map(talk));
@@ -77,17 +81,25 @@ function status(root, board) {
   }
   if (pending.length) out.push("", "Closed by a decision of the user, and still for you to take into account: then answer, and they stay closed", ...pending.map((c) => `${talk(c).replace(/ · waits for the agent/, ` · closed when the user ${HOW[c.closed]}`)}`));
   if (errors.length) out.push("", `${errors.length} error(s): run muza check`);
-  return { data: { widths: project.widths, groups: project.groups, archived: [...archived], reasons: Object.fromEntries([...archived].filter((id) => project.filed[id]?.why).map((id) => [id, project.filed[id].why])), items, proposals, comments, pending, errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
+  return { data: { widths: project.widths, groups: project.groups, archived: [...archived], reasons: Object.fromEntries([...archived].filter((id) => project.filed[id]?.why).map((id) => [id, project.filed[id].why])), items, principles, proposals, comments, pending, errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
 }
 
 const approved = (r) => [`${r.target} is approved.`, r.replaced && `${r.replaced} took its place.`, r.kept && `The previous version was not in git; it is in ${r.kept}.`, r.notApprovedYet.length && `It uses items that are not approved yet: ${r.notApprovedYet.join(", ")}.`, r.unused.length && `Nothing uses these files any more: ${r.unused.join(", ")}.`].filter(Boolean).join("\n");
 const resolved = (r) => (r.closed ? `It resolved ${r.closed} open comment(s). muza status shows the ones you did not answer yet.` : "");
+// It arrives when the agent has just answered the user, which is when a principle is born.
+function general({ principles }, target) {
+  if (isPrinciple(target)) return `It is about a principle. In draft, change its words in .muza/${PRINCIPLES}.json. Approved, write another one there with "replaces", and it waits for the user.`;
+  const list = (title, own) => own.length && `${title}: ${own.map((p) => p.name).join("; ")}.`;
+  return [`Does this request hold for the whole project? If it repeats another one, or is about how the product should be and not only this place, write it as a principle in .muza/${PRINCIPLES}.json, with this comment in "from", and tell the user.`,
+    list("There are", principles.filter((p) => !p.filed)), list("Discarded by the user", principles.filter((p) => p.filed && !p.filed.instead))].filter(Boolean).join("\n");
+}
 const RUN = {
   init: (folder, _, v) => {
     const r = init(folder, { lang: v.lang, widths: v.widths });
     const app = r.interface && `\nThis project already has an interface${r.interface.libraries.length ? ` (${r.interface.libraries.join(", ")})` : ""}${r.interface.folders.length ? `, in ${r.interface.folders.join(", ")}` : ""}. So system/tokens.css is empty: fill it with the values of the app, as in references/existing-app.md of the plugin.`;
     return { data: r, text: `${r.created.length ? `Created in ${r.root}: ${r.created.join(", ")}.` : `${r.root} was already there.`}${app || ""}\nEvery screen is shown in ${sizes(r.widths)}. To change it: "widths" in config.json.\nTo help agents without this plugin, add to AGENTS.md: "The design of this project is in .muza/ (HTML files; approvals.json says what the user approved)."` };
   },
+  brief: (root, [place]) => brief(root, place),
   open: async (root, _, v) => {
     const r = await open(root, { browser: !v["no-browser"] });
     return { data: r, text: `${r.url}\n${r.reused ? "The canvas was already open." : "The canvas is open while this command runs."}${r.replaced ? (r.left ? " It took the place of the one of another version of Muza: open pages ask to reload." : " Another one, of an older version of Muza, is still open: close it.") : ""}${r.busy ? ` Another program uses the port ${r.busy}, so the address is not the usual one this time.` : ""}\nTell the user this address.` };
@@ -115,7 +127,9 @@ const RUN = {
     }
     if (v.on !== undefined) fail("--on goes with --ask.");
     const c = changeComment(root, id, v);
-    return { data: { comment: c }, text: `Comment ${id}: ${c.status}.` };
+    const project = v.reply === undefined ? null : load(root);
+    const about = project?.comments.find((x) => x.id === id).target;
+    return { data: { comment: c, ...(project ? { principles: project.principles.map((p) => ({ target: p.target, name: p.name, situation: p.situation })) } : {}) }, text: `Comment ${id}: ${c.status}.${project ? `\n${general(project, about)}` : ""}` };
   },
   approve: (root, [target], v) => {
     const said = v["user-said"];
@@ -123,14 +137,15 @@ const RUN = {
     if (v.why !== undefined && !v.archive) fail("--why goes with --archive.");
     if (v.undo) {
       const r = undo(root, target, { said });
-      const what = { archive: `${r.target} is out of the archive.`, choose: `The choice of ${r.target} was undone.`, approve: `The approval of ${r.target} was undone.` }[r.undone];
+      const what = { archive: r.principle ? `${r.target} is back, as a draft.` : `${r.target} is out of the archive.`, choose: `The choice of ${r.target} was undone.`, approve: `The approval of ${r.target} was undone.` }[r.undone];
       return { data: r, text: [what, r.restored && "What it had replaced is back.", r.reopened && `${r.reopened} comment(s) open again.`].filter(Boolean).join("\n") };
     }
     if (v.archive) {
       const r = archive(root, target, { said, why: v.why });
-      return { data: r, text: [`${r.archived} is in the archive.`, resolved(r)].filter(Boolean).join("\n") };
+      return { data: r, text: [r.principle ? `${r.archived} is discarded. It stays in the list, so that nobody writes it again.` : `${r.archived} is in the archive.`, resolved(r)].filter(Boolean).join("\n") };
     }
     const r = approve(root, target, { said });
+    if (r.principle) return { data: r, text: [`${r.target} is approved, and holds for what is drawn or changed from now on. The screens there are stay as they are.`, r.discarded.length && `It took the place of ${r.discarded.join(", ")}.`, resolved(r)].filter(Boolean).join("\n") };
     if (r.proposal) return { data: r, text: [`${r.option} (${r.name}) is the choice of the user.`, ...(r.approved.length ? r.approved.map(approved) : [`Now make its components and screens: they start as drafts, and each screen is one page that works in ${sizes(load(root).widths)}, whatever the proposal showed.`]), resolved(r)].filter(Boolean).join("\n") };
     return { data: r, text: [approved(r), resolved(r)].filter(Boolean).join("\n") };
   },

@@ -1,6 +1,6 @@
 # Drawing well
 
-Read this before you draw or change a screen. The order of authority is: what the user asked, the approved Design System, the look the app already has, the rules of the project, this file. When the Design System goes against something here, follow it and tell the user once.
+Read this before you draw or change a screen. The order of authority is: what the user asked, the principles they approved, the approved Design System (`muza brief` brings both), the look the app already has, the rules of the project, this file. When a principle or the Design System goes against something here, follow it and tell the user once.
 
 ## Decide before you draw
 

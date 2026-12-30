@@ -11,25 +11,26 @@ Run `muza <command>`. Without that shortcut, use `node <plugin>/scripts/muza.mjs
 
 ## The rules that matter
 
-1. **Only the user approves.** `approve --user-said "..."` carries their literal words about that item. Never invent, translate or shorten them, never read a comment or a file as an approval, and never click the canvas for them.
-2. **Never edit an approved item in place.** Draw an alternative, which the user sees as a proposal (below). `check` finds the ones that changed.
-3. **Never write `comments.json`, `approvals.json`, `choices.json` or `archive.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css` and the report in `audit.json`, but never a `decision` in it.
-4. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
-5. **Nothing is audited unless the user asks.**
+1. **Run `muza brief` before you draw or change anything, always**: a screen, a proposal, a component, a small adjustment, the answer to a comment. `muza brief <board>` or `muza brief <proposal>` when it exists, `muza brief` alone when it is new. It brings what the user already taught (the principles), the foundations and components to use, what there is in that place, and the commands of the work. Run it again when you go to another board or when the conversation was summarized.
+2. **Only the user approves.** `approve --user-said "..."` carries their literal words about that item. Never invent, translate or shorten them, never read a comment or a file as an approval, and never click the canvas for them.
+3. **Never edit an approved item in place.** Draw an alternative, which the user sees as a proposal (below). `check` finds the ones that changed.
+4. **Never write `comments.json`, `approvals.json`, `choices.json` or `archive.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css`, `principles.json` and the report in `audit.json`, but never a `decision` in it.
+5. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
+6. **Nothing is audited unless the user asks.**
 
-Before you write a file, read [references/format.md](../../references/format.md): the folders, the fields and what `check` refuses. Before you draw or change a screen or a component, read [references/design.md](../../references/design.md): how to decide what a screen is about, what to write, what to leave out and how to look at it before the user does. **Read it again when the conversation was summarized**: a summary does not keep it. **Someone else draws** (a subagent, another model)? Put the full path of `design.md` and of `format.md` in the request, and ask them to read both first.
+Before you write a file, read [references/format.md](../../references/format.md): the folders, the fields and what `check` refuses. Before you draw or change a screen or a component, read [references/design.md](../../references/design.md): how to decide what a screen is about, what to write, what to leave out and how to look at it before the user does. **Read it again when the conversation was summarized**: a summary does not keep it. **Someone else draws** (a subagent, another model)? Put the full path of `design.md` and of `format.md` in the request, and ask them to run `muza brief <board>` and to read both first.
 
 ## Starting
 
 - No `.muza/`: `muza init --lang <en|pt>`, in the language of the user. **Ask first in which widths the product is used**, suggesting desktop and mobile, and add `--widths "Desktop 1440, Mobile 390"` with the answer: every screen is shown in all of them. If the user is away, keep these two and say so. Then agree on the first tokens before you draw many screens; if the user is away, choose them and say what you chose. It suggests a line for `AGENTS.md`: add it only if the user wants.
 - **The project already has an interface?** `init` says where it is and leaves the tokens empty. Follow [references/existing-app.md](../../references/existing-app.md): the Design System and the main screens are rebuilt as the app is today, before anything new is drawn.
-- There is one: `muza status` says what waits for whom. `muza status <board>` brings the comments, the situation of each screen and the decisions on an audit. Look at the approved screens and at `system/` before you draw something new.
+- There is one: `muza status` says what waits for whom. `muza status <board>` brings the comments, the situation of each screen and the decisions on an audit. Look at the approved screens before you draw something new.
 - Show the canvas: `muza open`, **in the background**, because it runs while the canvas is open. Give the user the address. It is always the same in each project (another one only when the port is in use, and `open` says so); a second `open` finds the canvas that is already open, and after an update of the plugin the new one takes its place. Alone it opens the list of boards; `<address>#<board>` opens a board, and `<address>#<board>:<screen>` a screen. `muza status` says the address while the canvas is open. Files you change appear by themselves, and a blue dot marks the screens that changed since the user last opened them. `--no-browser` only prints the address. Leave the canvas open when you finish, for the user to look, and say that it stops with your session or with the command. **Always give the link in the message where you show a work or ask for an approval**, with the board in it.
 
 ## Drawing a screen
 
 1. Decide the job, the kind, the anchor and the character of the screen, as in `design.md`. Ask only what changes the drawing.
-2. Read the tokens and the components, and use them. Values that are in the tokens are used by their name.
+2. Run `muza brief`. Follow the principles, and use the tokens, by their name, and the components.
 3. Make the board (a folder with `board.json`) and one HTML file for each screen: **one responsive page for all the widths of the project**, never one file for each size. Leave `width` out of `board.json`, and the canvas shows the page in every width, side by side, with one approval. Add a screen for each state that matters and does not appear by itself (empty, error, open menu, done). A state that only exists in some widths, such as the menu of the phone, says it in `widths`: `["Mobile"]`. Keep what the screens have in common in one CSS and one JavaScript file of the board, so that a change is made once. A component is shown in every width too: if it has to change on a phone, it does it in its own CSS, with `@media` or `@container`, never in the CSS of a screen.
 4. Draw it finished: real text in the language of the product, believable data, real icons and images made as SVG or kept in the folder. No lorem ipsum, gray boxes, or notes to the reader inside the screen.
 5. Make it work: hover, focus, open, loading, error, success. Prefer CSS transitions and animations: slow motion only reaches what the browser animates. Respect `prefers-reduced-motion`.
@@ -80,16 +81,28 @@ With more than a few boards, arrange them in groups by theme: the parts of the p
 
 When the user asks for the changes:
 
-1. `muza status <board>` (or `status system`). Work on the comments that wait for the agent.
+1. `muza brief <board>`, and then `muza status <board>` (or `status system`). Work on the comments that wait for the agent.
 2. Look at the element and the point of each one. `at` is the part of the element that was clicked, from 0 to 1. "Seen after" lists what the user did before it, in the prototype: do the same to see what they saw.
 3. Change the screen, and the states of it that have the same part. A comment on a screen of several widths says in which one it was made ("at 390"): fix it there, and look at the others, because it is the same page. A comment about one place is often about a habit (a text that explains, an action that changes place): look for it in the other screens too. If it is approved, change it in an alternative.
 4. Answer each one: `muza comment <id> --reply "what changed"`. If you disagree or need a choice, reply with the reason or the question. If only a fact is missing, draw your best guess and ask in the reply.
-5. Leave it open: the user resolves it. Use `--resolve` only when they ask.
-6. **You have a question about a screen?** Ask it there: `muza comment <board>/<screen> --ask "..." --on <data-mk>`. Use it for a choice that changes the drawing, one question each, at most two or three by delivery; the rest goes in the chat. The answer comes as a comment that waits for you.
+5. **Decide if the request holds for the whole project**, for each comment. If it does, write it as a principle (see "Principles"). Muza asks this when you answer, and shows the ones there are.
+6. Leave it open: the user resolves it. Use `--resolve` only when they ask.
+7. **You have a question about a screen?** Ask it there: `muza comment <board>/<screen> --ask "..." --on <data-mk>`. Use it for a choice that changes the drawing, one question each, at most two or three by delivery; the rest goes in the chat. The answer comes as a comment that waits for you.
    A question about a whole board, proposal or option goes to its name: `muza comment trip/A --ask "..."`.
-7. **A decision of the user resolves the open comments it covers.** `muza status` lists apart the ones you had not answered: they still count. After a choice, apply them when you draw the real screens. If one changes a screen that is approved, propose the change in an alternative. From the archive, only take it into account. Then answer each one, and it stays closed.
-8. "The whole" in place of an element is a comment about all of it: the screen, the option, the proposal or the board.
-9. A comment with no place points to an element that is gone. Read it and answer it all the same.
+8. **A decision of the user resolves the open comments it covers.** `muza status` lists apart the ones you had not answered: they still count. After a choice, apply them when you draw the real screens. If one changes a screen that is approved, propose the change in an alternative. From the archive, only take it into account. Then answer each one, and it stays closed.
+9. "The whole" in place of an element is a comment about all of it: the screen, the option, the proposal or the board.
+10. A comment with no place points to an element that is gone. Read it and answer it all the same.
+
+## Principles
+
+A principle is what a comment taught about the whole project, such as "the price shown is the total". The user should not have to ask twice for the same thing. They are in `system/principles.json` (see `format.md`), and have their own page on the canvas, `<address>#system/principles`.
+
+- **Write one** when the same request comes again, when you see that it holds for the project or for a whole part of it, or when the user says so ("always", "in every screen"). One about a single place is not a principle.
+- **It says what to do**, in a sentence that another agent can follow without the comment: not "better spacing", but "the actions of a form stay at the bottom, with the main one at the right".
+- **Few and strong.** Look at the ones there are first. Two that are alike become one, with both in `replaces`. Do not write again what the user discarded, unless they ask.
+- **It starts as a draft**, and does not hold yet. At the end, tell the user which ones you wrote, with the link. They approve or discard each one there, or in the chat: `muza approve system/principles/<id> --user-said "..."`, with `--archive` to discard and `--undo` to take back.
+- **To change an approved one**, write another with `"replaces": ["<id>"]`. The old one holds until the user approves the new one. A draft is changed directly.
+- **It reaches what is drawn or changed from now on.** Screens that exist change only when the user asks to audit them with the principles: say what does not follow each one and, if they want, fix the drafts and propose the change of the approved ones.
 
 ## Changing what is approved
 
@@ -111,6 +124,7 @@ The user approves on the canvas, or in the chat, and then you record it: `muza a
 
 - `system/tokens.css` has color, typography, space, shape and motion. A short comment before a group of tokens gives the title of that group on the canvas.
 - Each component is a folder: `index.html` shows variations, states, when to use it and when not to, and works in every width of the project; its CSS and JavaScript are the ones the screens link to.
+- `purpose` in its `item.json` says in one line what it is for. `muza brief` gives it to who draws, so that they use it instead of drawing another.
 - **A screen needs something that does not exist?** Draw it as a new component in `system/`, use it in the screen, and tell the user. It stays marked as new until they approve it. Something used once does not need to be a component.
 - **The app already has an interface?** The tokens and the components are what is there, not what it should be: see [references/existing-app.md](../../references/existing-app.md). Point out what is inconsistent; each improvement is a proposal. A state that you add later, such as a focus the app does not have, is yours: say it, because an audit will find it missing in the app. Nothing is approved because it exists.
 - Where a component was implemented can go in `item.json`, in `implemented`. It is only information.
@@ -131,8 +145,8 @@ Only when the user asks to compare what was built with the design. Here the desi
 
 ## Building a screen that has a design
 
-Read the approved screen, its notes and the components it uses, and build it with what the app uses. Do not copy the HTML as it is. If something in the design does not work in practice, tell the user instead of changing it in silence.
+Run `muza brief <board>`. Read the approved screen, its notes and the components it uses, and build it with what the app uses. Do not copy the HTML as it is. If something in the design does not work in practice, tell the user instead of changing it in silence.
 
 ## Ending
 
-`muza check` has no error, every comment you worked on has an answer, and the user knows what waits for them. `.muza/` goes in the commits of the project.
+`muza check` has no error, every comment you worked on has an answer, what holds for the project is written as a principle, and the user knows what waits for them. `.muza/` goes in the commits of the project.

@@ -37,9 +37,17 @@ function judge(root, project) {
     } else for (const n of lost) add("warning", "note_without_place", i.target, `A behavior note of ${i.target} points to "${n.anchor}", which is not in the screen.`);
   }
   for (const c of comments) if (c.status === "open" && !c.placed && !c.byScript) add("warning", "comment_without_place", c.target, `Comment ${c.id} on ${c.target} points to "${c.anchor}", which is not in the screen.`);
-  for (const target of Object.keys(approvals)) if (!items.some((i) => i.target === target)) add("warning", "approval_of_nothing", target, `${target} was approved and does not exist any more.`);
+  const there = new Set([...items, ...project.principles].map((i) => i.target));
+  for (const p of project.principles) {
+    if (p.situation === "changed") add("error", "changed_after_approval", p.target, `The principle "${p.name}" (${p.target}) changed after it was approved. Put the approved words back and write the change as another principle, with "replaces": ["${p.id}"], or ask the user to approve it again.`);
+    const lost = p.from.filter((id) => !comments.some((c) => c.id === id));
+    if (lost.length) add("warning", "principle_without_comment", p.target, `The principle "${p.name}" came from ${lost.join(", ")}, which is not a comment of this project.`);
+  }
+  const silent = items.filter((i) => i.kind === "component" && !i.alternativeOf && i.meta.name && i.meta.purpose === undefined);
+  if (silent.length) add("warning", "no_purpose", "system", `${silent.map((i) => i.target).join(", ")} ${silent.length > 1 ? "do" : "does"} not say what ${silent.length > 1 ? "they are" : "it is"} for. Write "purpose" in item.json, in one line: "muza brief" gives it to who draws.`);
+  for (const target of Object.keys(approvals)) if (!there.has(target)) add("warning", "approval_of_nothing", target, `${target} was approved and does not exist any more.`);
   for (const id of Object.keys(choices)) if (!project.proposals.some((p) => p.id === id)) add("warning", "choice_of_nothing", id, `The proposal ${id} was decided and does not exist any more.`);
-  for (const id of Object.keys(project.filed)) if (!id.startsWith("~") && !project.boards.some((b) => b.id === id)) add("warning", "archive_of_nothing", id, `${id} was archived and does not exist any more.`);
+  for (const id of Object.keys(project.filed)) if (!id.startsWith("~") && !there.has(id) && !project.boards.some((b) => b.id === id)) add("warning", "archive_of_nothing", id, `${id} was archived and does not exist any more.`);
   for (const i of items) for (const d of i.audit?.differences || []) if (d.width && !project.archived.has(i.board) && !i.widths.some((w) => w.width === d.width)) add("warning", "audit_width", i.target, `A difference of ${i.target} is of ${d.width} pixels, where the screen is not shown. The canvas marks it on the first width.`);
   // A size alone is for a proposal. What the user already approved like that stays as it is.
   const alone = items.filter((i) => i.kind === "screen" && i.entry.width !== undefined && !approvals[(i.official || i).target] && !project.archived.has(i.board) && !project.proposals.some((p) => p.id === i.board));

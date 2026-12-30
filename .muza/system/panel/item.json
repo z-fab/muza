@@ -1,5 +1,6 @@
 {
   "name": "Painel lateral",
+  "purpose": "Comentários, notas e auditoria, numa lista à direita",
   "implemented": {
     "path": "app/app.css",
     "class": "entry, fact, num"

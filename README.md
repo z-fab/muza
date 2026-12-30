@@ -61,6 +61,7 @@ Then ask your agent, in your language:
 - **See every size at once.** Each screen is one responsive page, shown side by side in the widths of your project, and approved once.
 - **Try it before it is built.** Each screen is a real page, with its states and its motion.
 - **Keep one Design System.** The screens use its tokens and components. Before you approve a change, you see which screens it reaches.
+- **Say it once.** What your comments teach about the product becomes a principle. You approve it, and the agent reads it before each new screen.
 - **Know what was approved.** If an approved screen changes, Muza says so.
 - **Every version is in Git.** The design is a folder of plain files, `.muza/`, in the same branch and the same commit as the code.
 
@@ -79,6 +80,8 @@ The widths are in `.muza/config.json`: desktop and mobile, unless you tell the a
 What you do less often is in the `⋯` of each screen and of the top bar: undo an approval, see where a component is used, archive, bring back.
 
 A blue dot shows what changed since you last opened each screen. When the agent needs a decision from you, it may ask with a comment on the screen.
+
+When a request holds for the whole product, such as "no text that explains the screen", the agent writes it as a principle, with the comment it came from. The principles are the first page of the Design System: approve the ones you want, and discard the others. They hold for what is drawn from then on, and the agent gets them, with the tokens and the components, from `muza brief`, which it runs before it draws.
 
 As the boards grow in number, the agent arranges them in groups on the sidebar. What is out of use, or a proposal where nothing served, goes to the archive with one click, and a reason if you want: it still opens, only for reading, and comes back with another click. An approval or a choice made by mistake is undone on the canvas too, and what it replaced comes back.
 

@@ -1,0 +1,29 @@
+{
+  "principles": [
+    {
+      "id": "what-is-left",
+      "name": "Money comes with what is left",
+      "text": "Next to an amount that will leave the account, show the balance after it and after the bills.",
+      "where": "Payments",
+      "from": ["a0a703"]
+    },
+    {
+      "id": "needs-you",
+      "name": "What needs the person stands out",
+      "text": "A returned payment, a failed transfer or a late bill has its own color and says what to do next.",
+      "from": ["96fc8f"]
+    },
+    {
+      "id": "who-reads",
+      "name": "A field says who reads it",
+      "text": "When another person will see what is typed, the label says so before they write.",
+      "where": "Forms",
+      "from": ["d2b55e"]
+    },
+    {
+      "id": "icon-titles",
+      "name": "Every title has an icon",
+      "text": "An icon before the title of each section."
+    }
+  ]
+}

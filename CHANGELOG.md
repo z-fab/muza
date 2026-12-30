@@ -1,5 +1,12 @@
 # muza plugin changelog
 
+## 0.14.0 - 2026-12-30
+
+- **Principles.** What the comments of the user teach about the whole project is written in `system/principles.json`, and has a page of its own, the first of the Design System. The agent writes drafts, each with the comments it came from; the user approves or discards. A new version takes the place of the old ones only when it is approved, and what is discarded can come back.
+- **`muza brief`**, for the agent to run before it draws or changes anything: the principles, the widths, the foundations with their values and the components. With the name of a board or of a proposal, it also has the screens, the notes, the comments, the shared files and the rounds. It ends with the commands of the work.
+- Answering a comment asks the agent if the request holds for the whole project, and shows the principles there are.
+- `purpose` in `item.json` says what a component is for. `muza check` warns when it is missing. It touches no approval.
+
 ## 0.13.0 - 2026-12-30
 
 - **Every screen in every width.** A project has its widths in `config.json` (`"widths"`, desktop 1440 and mobile 390 when nothing is said), and `muza init --widths` writes them. A screen is one responsive page: the canvas shows it in all of them, side by side in one area, with one approval. `widths` in `board.json` is for what exists only in some.

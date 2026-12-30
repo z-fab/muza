@@ -1,5 +1,6 @@
 {
   "name": "Nome da tela no canvas",
+  "purpose": "O nome, o estado e a largura de cada tela no canvas",
   "implemented": {
     "path": "app/app.css",
     "class": "label"

@@ -14,6 +14,7 @@
       item.json
       index.html         its page: variations, states, use
       style.css          what the screens link to
+    principles.json      what the comments of the user taught about the whole project
     comments.json        written by the canvas and by "muza comment"
   boards/
     home/                a board
@@ -61,7 +62,7 @@ Changing `groups` or `archive` moves no folder, so comments and approvals are no
 
 ## Names
 
-Names of boards, screens and components have lowercase letters, numbers and hyphens. `system` is not a name for a board. Shared files, such as `system/base.css`, can be anywhere inside `boards/` and `system/`, also in a folder of their own, such as `system/fonts/` or `boards/shared/`. A folder is shared when it has no HTML at any level and no `board.json`, `item.json`, `comments.json` or `audit.json`: it is not a board nor a component, does not appear on the canvas and can have any name.
+Names of boards, screens, components and principles have lowercase letters, numbers and hyphens. `system` is not a name for a board, nor `principles` for a component. Shared files, such as `system/base.css`, can be anywhere inside `boards/` and `system/`, also in a folder of their own, such as `system/fonts/` or `boards/shared/`. A folder is shared when it has no HTML at any level and no `board.json`, `item.json`, `comments.json` or `audit.json`: it is not a board nor a component, does not appear on the canvas and can have any name.
 
 A board or a component whose folder gets another name keeps its approvals while its content is the same. Change the name first and the drawing later, or it goes back to draft. The groups, `archive` and the proposals that say the old name have to be changed by you: `check` points them out. A board that is in `archive.json` leaves the archive before it gets another name.
 
@@ -151,12 +152,35 @@ Proposals are in no group. One can be in the archive.
 ## A component
 
 ```json
-{ "name": "Button", "notes": [], "implemented": { "path": "src/ui/button.css", "class": "btn" } }
+{ "name": "Button", "purpose": "The action of a screen; one main button in each", "notes": [], "implemented": { "path": "src/ui/button.css", "class": "btn" } }
 ```
+
+`purpose` says in one line, up to 200 characters, what the component is for. `muza brief` gives it, and `check` warns when it is missing. Writing or changing it touches no approval.
 
 The canvas shows every component, and the tokens, in all the widths of the project, for the user to check each one. The page is never wider than 1080 pixels: the widths of 1080 or more are one, with the name of the widest of them. Muza reads the own CSS of the component, and says "Same style in every width" by its name when no `@media` of width nor `@container` changes anything between the widths. That may be right, as in a small button, or a version that is missing. `widths` in `item.json` changes this: `true` takes the text away, when being the same is right, `false` shows it once, and a list of names, such as `["Mobile"]`, only in those. It does not touch the approval.
 
 `implemented` is optional and has `path`, `class` or `component`. An alternative is another folder, with `"alternativeOf": "button"`.
+
+## The principles
+
+```json
+{
+  "principles": [
+    { "id": "total-price", "name": "The price shown is the total", "text": "Fees are already in it, and the detail opens from the price itself.", "where": "Payments", "from": ["a0a703"], "replaces": ["price-first"] }
+  ]
+}
+```
+
+`system/principles.json`. The canvas shows them in a page to read, the first of the Design System, from the first one on.
+
+| Field | |
+|---|---|
+| `id`, `name`, `text` | needed. The name has up to 80 characters and the text up to 300, each in one line; the text says what to do |
+| `where` | the part of the product where it holds, up to 40 characters. Without it, the whole project |
+| `from` | the ids of the comments it came from. Without it, the user said it in the chat |
+| `replaces` | the `id` of the principles whose place it takes. They hold until this one is approved, and then go to the discarded ones |
+
+Each one is approved, discarded and commented apart, by the name `system/principles/<id>`, with the same records as the screens. One that was discarded stays in the file and at the end of the page. It comes back as a draft; the Undo of the notice, right after the discard, brings it back as it was. Do not take a principle out of the file.
 
 ## A screen
 
@@ -216,4 +240,4 @@ The approval of a screen covers its own files, the shared files that it uses, in
 
 ## What check refuses
 
-Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals, choices and records of the archive that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. A wrong list of `widths`, and a screen or component that names a width the project does not have. It warns about screens in draft that `width` holds in one size, comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.
+Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals, choices and records of the archive that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, approved items that changed, and principles that are not as described above. A wrong list of `widths`, and a screen or component that names a width the project does not have. It warns about components with no `purpose`, screens in draft that `width` holds in one size, comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.

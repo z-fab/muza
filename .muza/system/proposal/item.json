@@ -1,5 +1,6 @@
 {
   "name": "Proposta",
+  "purpose": "As opções de uma proposta lado a lado, com a letra, e as rodadas",
   "implemented": {
     "path": "app/app.css",
     "class": "option, letter, rounds"

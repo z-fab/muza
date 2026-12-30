@@ -1,6 +1,6 @@
 import { GAP, PORT, TITLE, actionsAt, apart, areaAt, beside, center, destination, elementAt, fit, fromCenter, inWidth, isMissing, near, partOf, place, pointOf, prototypeSize, regionAt, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "./geometry.mjs";
 import { line, quick, renamed, unwritten, withPending, without } from "./pending.mjs";
-import { audit, compose, count, day, deviceOf, dot, esc, filtered, hint, icon, list, mark, notes, ports, screens, thread } from "./views.mjs";
+import { audit, compose, count, day, deviceOf, dot, esc, filtered, hint, icon, list, mark, notes, ports, principles, screens, thread } from "./views.mjs";
 import { WORDS } from "./words.mjs";
 
 const $ = (s) => document.querySelector(s);
@@ -29,6 +29,7 @@ const areas = $("#areas");
 const marks = $("#marks");
 const pop = $("#pop");
 const panel = $("#panel");
+const page = $("#page"); // The principles, that are read and not seen on the canvas.
 const protoBar = $("#proto");
 const menu = $("#menu");
 const COMMAND = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
@@ -552,6 +553,7 @@ const around = (b, d) => ({ x: b.x - d, y: b.y - d, width: b.width + 2 * d, heig
 // A comment on the whole stays next to a name: of the board or proposal, of an option, or of a screen.
 const wholeOf = (c, b = board) => {
   if (!c.whole || !b) return "";
+  if (c.frame?.startsWith("principles/")) return `principle ${c.frame.slice(11)}`;
   if (c.option !== undefined) return `option ${c.round} ${c.option}`;
   if (!c.frame) return "top";
   const n = b.id.startsWith("~") ? b.rounds[0].options.findIndex((o) => o.frames.includes(c.frame)) : -1;
@@ -559,15 +561,19 @@ const wholeOf = (c, b = board) => {
 };
 const nameOfWhole = (c, b) => {
   const [kind, round, n] = wholeOf(c, b).split(" ");
+  if (kind === "principle") return ruleOf(round, b)?.name || round;
   if (kind === "option") return b.rounds?.[round]?.options[n]?.name || "";
   return kind === "top" ? (b.rounds ? T.aboutProposal : T.aboutBoard) : T.aboutScreen(b.frames.find((f) => f.id === c.frame)?.name || c.frame);
 };
+const ruleOf = (id, b = board) => b?.principles?.find((p) => p.id === id);
+const isGone = (c) => ruleOf(wholeOf(c).split(" ")[1])?.situation === "discarded";
 const portName = (f) => (f.ports > 1 ? `${f.name}, ${f.port || f.width}` : f.name);
 const wholePins = (place) => ownComments().filter((c) => wholeOf(c) === place && (c.status === "open" || showDone || opened?.id === c.id))
   .map((c) => `<button class="pin whole${c.status === "resolved" ? " done" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" title="${esc(c.text.slice(0, 90))}" aria-label="${T.commentNumber(c.n)}${c.status === "resolved" ? `, ${T.resolvedOne}` : ""}">${c.n}</button>`).join("");
 const talkButton = (place, name, title = T.talkAbout(name)) => (isClosed(board) ? "" : `<button class="icon" data-talk="${esc(place)}" title="${esc(title)}" aria-label="${esc(T.talkAbout(name))}">${icon("talk")}</button>`);
 function talkAbout(place) {
   const [kind, id, n] = place.split(" ");
+  if (kind === "principle") return openBox({ kind: "new", whole: true, place, frame: "", about: `principles/${id}`, on: { target: ruleOf(id).target }, name: ruleOf(id).name });
   const group = kind === "option" ? board.rounds[id].options[n] : null;
   const frame = kind === "screen" ? id : group && board.id.startsWith("~") ? group.frames[0] : "";
   if (kind === "screen" && frames.get(id).info.current) return toast(T.commentOption); // What there is now is commented on its own board.
@@ -641,7 +647,60 @@ function areaName(a, element) {
 }
 const farLetter = (a) => Math.min(18, a.width * cam.z, a.height * cam.z);
 const FOCUS = ["select", "pin", "mark", "approve", "uses", "use", "audit", "request", "choose", "talk", "more", "head"];
+const origins = new Set(); // The principles with their comments open.
+let written = ""; // What is on the page of the principles.
+const reading = () => board?.group === "principles";
+// The same order as the bar of a screen: to comment, what is rare, and the decision.
+function waysOf(p) {
+  const place = `principle ${p.id}`;
+  const pins = wholePins(place);
+  if (p.situation === "discarded") return { pins, does: `<button class="btn" data-back="${esc(p.id)}"${p.deciding ? ' aria-disabled="true"' : ""} aria-label="${esc(`${T.bring}: ${p.name}`)}">${icon("undo")}${T.bring}</button>` };
+  return { pins, does: `${talkButton(place, p.name, T.comment)}${moreButton(place, `undo ${p.target}`)}${p.situation === "approved" ? "" : `<i class="gap"></i><button class="btn main" data-adopt="${esc(p.id)}" aria-label="${esc(`${approveLabel(p)}: ${p.name}`)}">${icon("ok")}${approveLabel(p)}</button>`}` };
+}
+function moreOfRule(p) {
+  return [!p.deciding && p.situation !== "draft" && entry(`data-undo="${esc(p.target)}" data-name="${esc(p.name)}" data-decision="${esc(p.decision)}"`, "undo", T.undoApproval), entry(`data-discard="${esc(p.id)}"`, "drop", T.discard)].filter(Boolean);
+}
+function drawPage() {
+  page.hidden = !reading();
+  if (page.hidden) {
+    written = "";
+    return page.replaceChildren();
+  }
+  const next = principles(board, data.comments, T, { origins, unfolded: isOpen(DISCARDED), ways: waysOf });
+  if (next === written) return undefined;
+  const had = page.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const key = had && Object.keys(had)[0];
+  const value = key && had[key];
+  written = next;
+  page.setAttribute("aria-label", T.principles);
+  page.innerHTML = next;
+  if (key) page.querySelector(`[data-${key}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
+  return undefined;
+}
+async function adopt(id) {
+  const p = ruleOf(id);
+  const done = await act("approve", { target: p.target, seen: p.seen });
+  if (done) toast([T.approvedNow(p.name), done.closed && T.resolvedNow(done.closed)].filter(Boolean).join(" "), { undo: p.target, name: p.name, decision: done.id });
+}
+async function discard(id) {
+  const p = ruleOf(id);
+  const row = page.querySelector(`[data-rule="${CSS.escape(id)}"]`);
+  if (row && !still.matches) {
+    row.classList.add("out");
+    await new Promise((done) => { setTimeout(done, 180); });
+  }
+  const done = await act("archive", { target: p.target });
+  row?.classList.remove("out");
+  if (done) toast([T.discardedNow(p.name), done.closed && T.resolvedNow(done.closed)].filter(Boolean).join(" "), { undo: p.target, name: p.name, decision: done.id });
+}
+// From the list it comes back as a draft; from the notice it comes back as it was.
+async function backRule(target, name, decision, exact) {
+  $("#toast").hidden = true;
+  const done = await act("undo", { target, decision, exact });
+  if (done) toast([done.undone === "approve" ? T.undoneApproval(name) : exact ? T.backAgain(name) : T.backAsDraft(name), done.reopened && T.openAgain(done.reopened)].filter(Boolean).join(" "));
+}
 function labels() {
+  drawPage();
   const had = marks.contains(document.activeElement) ? document.activeElement.dataset : null;
   const key = had && FOCUS.find((k) => k in had);
   const value = key && had[key];
@@ -827,7 +886,7 @@ function box(focus = false) {
   const asked = opened?.kind === "confirm" && groupsOf(board).filter((g) => !g.current)[opened.option];
   if (opened?.kind === "confirm" && !(asked && opened.wish.proposal === board.id && opened.wish.round === roundOf(board) && [...new Set(asked.frames.map((id) => frames.get(id)?.info.target))].join() === Object.keys(opened.wish.seen).join())) opened = null;
   if (opened?.kind === "file" && opened.board !== board?.id) opened = null;
-  const menu = opened?.kind !== "more" ? [] : opened.frame ? moreOf(frames.get(opened.frame).info) : board ? moreOfBoard() : [];
+  const menu = opened?.kind !== "more" ? [] : opened.frame ? moreOf(frames.get(opened.frame).info) : opened.place.startsWith("principle ") ? moreOfRule(ruleOf(opened.place.slice(10)) || { situation: "draft", deciding: true }) : board ? moreOfBoard() : [];
   if (opened?.kind === "more" && !menu.length) opened = null;
   const field = pop.querySelector("textarea");
   const cursor = field && document.activeElement === field && pop.dataset.key === boxKey() ? [field.selectionStart, field.selectionEnd] : null;
@@ -874,7 +933,7 @@ function box(focus = false) {
     if (focus) pop.querySelector(confirm ? "[data-confirm]" : "button")?.focus();
   } else {
     pop.setAttribute("aria-label", comment ? T.commentNumber(comment.n) : T.comment);
-    pop.innerHTML = comment ? thread(asSeen(comment), T, comment.placed && isLoose(comment), isClosed(board)) : opened.whole ? compose(opened.name, T, [], T.whatWhole) : compose(portName(frames.get(opened.frame).info), T, opened.steps);
+    pop.innerHTML = comment ? thread(asSeen(comment), T, comment.placed && isLoose(comment), isClosed(board) || isGone(comment)) : opened.whole ? compose(opened.name, T, [], opened.about ? T.whatChanges : T.whatWhole) : compose(portName(frames.get(opened.frame).info), T, opened.steps);
     const now = pop.querySelector("textarea");
     if (now) now.value = drafts.get(boxKey()) || "";
     if (!now) pop.classList.remove("writing");
@@ -1096,6 +1155,12 @@ function goComment(id) {
   if (c.whole) {
     const [kind, , n] = home ? wholeOf(c).split(" ") : [];
     const to = kind === "option" ? home.rounds[roundOf(home)].options[n]?.frames[0] : c.frame;
+    if (kind === "principle") {
+      if (isGone(c) && !isOpen(DISCARDED)) fold(DISCARDED, true);
+      drawPage();
+      page.querySelector(`[data-rule="${CSS.escape(c.frame.slice(11))}"]`)?.scrollIntoView({ block: "nearest" });
+      draw();
+    }
     if (kind !== "top" && frames.has(to)) goTo(to, true);
     return;
   }
@@ -1202,7 +1267,7 @@ function sendText() {
   if (from.kind === "new") {
     const id = `new-${acted + 1}`;
     if (from.whole) {
-      act("comment", { ...from.on, whole: true, text }, { id, board: board.id, frame: from.frame, frameName: from.name, again: from });
+      act("comment", { ...from.on, whole: true, text }, { id, board: board.id, frame: from.about || from.frame, frameName: from.name, again: from });
       return openBox({ kind: "thread", id });
     }
     const { info } = frames.get(from.frame); // box() keeps it in the width where the user clicked.
@@ -1254,6 +1319,7 @@ async function decideOption(wish) {
 const lastChoice = () => board?.choice || (board?.last && board.last.round === roundOf(board) ? board.last : null);
 // Takes back an approval, a choice or the archive, from the notice or from the button that stays.
 async function takeBack(target, name = target, decision = "") {
+  if (target.startsWith("system/principles/")) return backRule(target, name, decision, true);
   if (working) return;
   $("#toast").hidden = true;
   const done = await write("undo", { target, decision }, `undo ${target}`);
@@ -1467,6 +1533,10 @@ const placeOf = (i) => {
 const inDraft = (i) => (i.uses || []).filter((u) => data.boards.some((b) => b.id === u && situation(b) !== "approved"));
 const usesLabel = (i) => (i.affects ? (i.affects.length ? T.usedIn(i.affects.length) : whereMade(i) ? T.implementedIn : "") : inDraft(i).length ? T.usesDrafts(inDraft(i).length) : "");
 const situation = (b) => {
+  if (b.principles) {
+    const live = b.principles.filter((p) => p.situation !== "discarded");
+    return !live.length ? "filed" : live.some((p) => p.situation === "changed") ? "changed" : live.every((p) => p.situation === "approved") ? "approved" : "draft";
+  }
   if (b.rounds) return b.choice ? "approved" : "draft";
   const official = b.frames.filter((f) => !f.alternativeOf);
   return official.some((f) => f.situation === "changed") ? "changed" : official.length && official.every((f) => f.situation === "approved") ? "approved" : "draft";
@@ -1474,6 +1544,11 @@ const situation = (b) => {
 // What the user opened and closed in the sidebar, by the name of the group. The archive starts closed.
 const ARCHIVE = "archive";
 const DECIDED = "decided";
+const DISCARDED = "discarded"; // The principles that the user did not want, at the end of their page.
+const rulesState = (b) => {
+  const n = b.principles.filter((p) => p.situation === "draft").length;
+  return situation(b) === "changed" ? T.states.changed : n ? T.rulesInDraft(n) : situation(b) === "filed" ? T.discarded : T.rulesApproved;
+};
 const SECTIONS = ["proposals", "screens", "system"];
 const folds = (() => {
   try {
@@ -1483,7 +1558,7 @@ const folds = (() => {
   }
 })();
 const foldName = (key) => (typeof key === "string" ? key : `group ${data.groups[key].name}`);
-const isOpen = (key) => folds.get(foldName(key)) ?? ![ARCHIVE, DECIDED].includes(key);
+const isOpen = (key) => folds.get(foldName(key)) ?? ![ARCHIVE, DECIDED, DISCARDED].includes(key);
 function fold(key, on) {
   folds.set(foldName(key), on);
   store("muza-folds", JSON.stringify([...folds]));
@@ -1505,7 +1580,7 @@ function sidebar() {
     const differences = list.reduce((n, b) => n + own(b).reduce((m, f) => m + (f.audit?.differences.filter((d) => !d.repeats).length || 0), 0), 0); // One that is in several screens counts once.
     return { bad, open, differences, news: list.some(hasNews) };
   };
-  const markOf = (b, w = waiting([b])) => (b.archived ? { shape: "filed", title: T.filedOn("", Boolean(b.rounds)) } : b.rounds && !w.bad ? { shape: situation(b), title: b.choice ? T.decidedOne : T.openOne } : mark(situation(b), { problems: w.bad, differences: w.differences }, T));
+  const markOf = (b, w = waiting([b])) => (b.principles && !w.bad ? { shape: situation(b), title: rulesState(b) } : b.archived ? { shape: "filed", title: T.filedOn("", Boolean(b.rounds)) } : b.rounds && !w.bad ? { shape: situation(b), title: b.choice ? T.decidedOne : T.openOne } : mark(situation(b), { problems: w.bad, differences: w.differences }, T));
   boardMark = board && markOf(board);
   const signs = ({ bad, open, differences, news }) => `${news ? unread() : ""}${bad ? `<span class="bad">${count(bad, T)}</span>` : ""}${differences ? `<span class="bad" title="${T.differs}: ${T.differences(differences)}">${differences}</span>` : ""}${open ? `<span class="count" title="${T.openOnes(open)}">${open}</span>` : ""}`;
   const item = (b) => {
@@ -1527,7 +1602,7 @@ function sidebar() {
   const had = document.activeElement?.dataset;
   const again = had?.board ? `[data-board="${had.board}"]` : had?.fold ? `[data-fold="${had.fold}"]` : "";
   const asked = data.boards.filter((b) => b.rounds && !b.archived);
-  const system = ["foundations", "components"].flatMap((k) => data.boards.filter((b) => b.group === k));
+  const system = ["principles", "foundations", "components"].flatMap((k) => data.boards.filter((b) => b.group === k));
   $("#boards").innerHTML = section("proposals", T.proposals, asked, asked.filter((b) => !b.choice).map(item).join("") + folder(DECIDED, T.decided, asked.filter((b) => b.choice), icon("done"), "group past"))
     + section("screens", T.screens, drawn, loose.map(item).join("") + data.groups.map((g, n) => folder(n, g.name, drawn.filter((b) => g.boards.includes(b.id)))).join(""))
     + section("system", T.system, system, system.map(item).join(""));
@@ -1543,7 +1618,7 @@ function trail() {
   const gap = '<i class="gap"></i>';
   const talks = board && (board.rounds || board.group === "screens") ? `${wholePins("top")}${talkButton("top", board.name, T.talkAll)}` : "";
   const more = board && moreOfBoard().length ? moreButton(":board", `undo ${board.id}`) : "";
-  const state = !board ? "" : board.archived ? T.filedOn("", Boolean(board.rounds)) : board.rounds ? (board.choice ? T.decidedOne : T.openOne) : T.states[situation(board)];
+  const state = !board ? "" : board.principles ? rulesState(board) : board.archived ? T.filedOn("", Boolean(board.rounds)) : board.rounds ? (board.choice ? T.decidedOne : T.openOne) : T.states[situation(board)];
   $("#trail").innerHTML = board ? `${dot(boardMark)}<b title="${esc(board.name)}">${esc(board.name)}</b><span class="state">${state}</span>${rounds ? gap + rounds : ""}${talks || more ? gap + talks + more : ""}` : "";
   const count = board && !proto ? noteList().length : 0;
   $("#toggle-notes").hidden = !board;
@@ -1558,10 +1633,10 @@ function showRounds(on) {
 }
 function emptyState() {
   const box = $("#empty");
-  box.hidden = frames.size > 0;
+  box.hidden = frames.size > 0 || reading();
   $("#bar").hidden = frames.size === 0;
   $("#stage").classList.toggle("bare", !frames.size);
-  if (frames.size) return;
+  if (frames.size || reading()) return;
   if (!board && data.boards.some((b) => b.group !== "foundations")) {
     box.innerHTML = `<div class="ghost" aria-hidden="true"></div><h2>${T.choose}</h2><p>${T.chooseAsk}</p>`;
     return;
@@ -1598,6 +1673,7 @@ function select(id) {
 }
 function show(next, wanted = "") {
   if (proto) shut();
+  page.scrollTop = 0;
   if (mode === "use") setMode("move");
   for (const f of frames.values()) f.element.remove();
   frames.clear();
@@ -1719,6 +1795,7 @@ async function pull() {
   T = { ...WORDS[fresh.lang], command: COMMAND };
   for (const b of fresh.boards) {
     for (const f of b.frames) f.notes = f.notes.map((n) => fresh.notes[n]);
+    if (b.principles) b.name = T.principles;
     if (b.group === "foundations" || b.id === "~system/tokens") b.name = T.foundations;
     for (const f of b.frames) {
       if (f.kind !== "tokens") continue;
@@ -1788,7 +1865,7 @@ function listen() {
 let space = false;
 let drag = null;
 stage.addEventListener("pointerdown", (e) => {
-  if (e.target.closest("button,.bar,.acts,#empty,#outdated,.broken p,#pop,#panel") && !space && e.button !== 1) return;
+  if (e.target.closest("button,.bar,.acts,#empty,#outdated,.broken p,#pop,#panel,#page") && !space && e.button !== 1) return;
   if (e.button !== 0 && e.button !== 1) return;
   e.preventDefault();
   document.activeElement?.blur();
@@ -1847,7 +1924,7 @@ function wheel(e, x, y) {
 }
 stage.addEventListener("wheel", (e) => {
   const zoom = e.ctrlKey || e.metaKey;
-  const inside = e.target.closest("#panel,#pop,#menu");
+  const inside = e.target.closest("#panel,#pop,#menu,#page");
   if (inside && !zoom) return;
   e.preventDefault();
   if (!inside) wheel({ deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, shiftKey: e.shiftKey, zoom }, ...spot(e));
@@ -1912,6 +1989,7 @@ document.addEventListener("click", (e) => {
   if (listing && !e.target.closest(".rounds")) showRounds(false);
   // The menu closes with any choice in it, and with a click out of it.
   if (opened?.kind === "more" && (t ? !t.dataset.more : !e.target.closest("#pop"))) openBox(null);
+  if (!t && opened && e.target.closest("#page") && !(opened.kind === "new" && drafts.get("new"))) openBox(null);
   if (!t || t.ariaBusy === "true" || t.ariaDisabled === "true") return undefined;
   const d = t.dataset;
   if (e.detail && t.closest(".bar,.top,.side")) t.blur();
@@ -1923,6 +2001,16 @@ document.addEventListener("click", (e) => {
     document.getElementById(`in-${key}`).hidden = !isOpen(key);
     return undefined;
   }
+  if (d.origin) {
+    if (!origins.delete(d.origin)) origins.add(d.origin);
+    return drawPage();
+  }
+  if (d.adopt) return adopt(d.adopt);
+  if (d.discard) return discard(d.discard);
+  if (d.back) {
+    const p = ruleOf(d.back);
+    return backRule(p.target, p.name, p.decision, false);
+  }
   if (d.board) return show(data.boards.find((b) => b.id === d.board));
   if (d.mode) return setMode(d.mode);
   if (d.undo) return takeBack(d.undo, d.name || data.boards.flatMap((b) => b.frames).find((f) => f.target === d.undo)?.name, d.decision);
@@ -1932,7 +2020,7 @@ document.addEventListener("click", (e) => {
   if (d.select) return mode === "comment" ? talkAbout(`screen ${d.select}`) : select(d.select);
   if (d.screen) return visitScreen(d.screen);
   if (d.port) return visitWidth(d.port);
-  if (d.more) return openBox(opened?.kind === "more" && opened.place === d.more ? null : { kind: "more", place: d.more, frame: d.more === ":board" ? "" : d.more });
+  if (d.more) return openBox(opened?.kind === "more" && opened.place === d.more ? null : { kind: "more", place: d.more, frame: d.more === ":board" || d.more.startsWith("principle ") ? "" : d.more });
   if (d.use) return enter(d.use);
   if (d.open) return open(d.open);
   if (d.approve) return approve(d.approve, frames.get(d.approve).info.seen);
@@ -2015,10 +2103,13 @@ const showHint = (e) => {
   tip.style.transform = `translate(${Math.max(8, Math.min(x, size().width - tip.offsetWidth - 8))}px,${above < 8 ? y + r.height + 8 : above}px)`;
 };
 const hideHint = () => { $("#hint").hidden = true; };
-marks.addEventListener("pointerover", showHint);
-marks.addEventListener("focusin", showHint);
-marks.addEventListener("pointerout", hideHint);
-marks.addEventListener("focusout", hideHint);
+for (const place of [marks, page]) {
+  place.addEventListener("pointerover", showHint);
+  place.addEventListener("focusin", showHint);
+  place.addEventListener("pointerout", hideHint);
+  place.addEventListener("focusout", hideHint);
+}
+page.addEventListener("scroll", draw); // The box follows its button.
 const KEYS = {
   "\\": "toggle-side", t: "toggle-theme", "?": "show-keys", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", 0: "zoom", 1: "fit",
 };
@@ -2075,7 +2166,7 @@ addEventListener("keydown", (e) => {
   const field = e.target.matches?.("input,textarea");
   if (field && e.key !== "Escape") return;
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".fact")) e.target.click();
-  else if (e.key === " " && !proto && !e.target.closest?.("button")) hold(true);
+  else if (e.key === " " && !proto && !reading() && !e.target.closest?.("button")) hold(true);
   else if (ARROWS[e.key] && e.target.closest?.(".side,#panel,#pop")) return;
   else if (!press(e.key, e.shiftKey)) return;
   e.preventDefault();

@@ -1,5 +1,6 @@
 {
   "name": "Barra lateral",
+  "purpose": "Ir de uma proposta, tela ou item do Design System a outro",
   "implemented": {
     "path": "app/app.css",
     "class": "side, project, item"

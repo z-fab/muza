@@ -1,5 +1,6 @@
 {
   "name": "Barra de modos",
+  "purpose": "Trocar o modo e o zoom, embaixo do canvas",
   "implemented": {
     "path": "app/app.css",
     "class": "bar"

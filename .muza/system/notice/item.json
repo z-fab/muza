@@ -1,5 +1,6 @@
 {
   "name": "Avisos e vazios",
+  "purpose": "Avisar o que aconteceu, com Desfazer, e dizer o que fazer quando não há nada",
   "implemented": {
     "path": "app/app.css",
     "class": "request"

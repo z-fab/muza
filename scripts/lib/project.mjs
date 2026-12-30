@@ -5,6 +5,7 @@ import path from "node:path";
 import { memo, once, together } from "./memo.mjs";
 import { MuzaError, inside, readJson } from "./store.mjs";
 import { letter, listedNames, placeOf, readProposals } from "./proposals.mjs";
+import { isPrinciple, PRINCIPLES, readPrinciples } from "./principles.mjs";
 import { BIGGEST, changedTokens, changesWithWidth, cssOf, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -153,7 +154,7 @@ function read(root) {
   for (const id of components) {
     const target = `system/${id}`;
     const dir = path.join(system, id);
-    if (!ID.test(id) || ["tokens", "tokens-b"].includes(id)) {
+    if (!ID.test(id) || ["tokens", "tokens-b", "principles"].includes(id)) {
       add("bad_component", target, `"${id}" cannot be the name of a component: use lowercase letters, numbers and hyphens.`);
       continue;
     }
@@ -163,10 +164,13 @@ function read(root) {
     if (alternativeOf && (!components.includes(alternativeOf) || alternativeOf === id)) add("bad_component", target, `${target} is an alternative of "${alternativeOf}", which does not exist.`);
     const place = meta?.implemented;
     if (place !== undefined && !(isObject(place) && Object.keys(place).length && Object.entries(place).every(([k, v]) => ["path", "class", "component"].includes(k) && isText(v)))) add("bad_component", target, `system/${id}/item.json: "implemented" is an object with "path", "class" or "component".`);
+    // What it is for, for "muza brief": a word about the component, and not a part of what was approved.
+    if (meta?.purpose !== undefined && !(isText(meta.purpose) && isLine(meta.purpose, 200))) add("bad_component", target, `system/${id}/item.json: "purpose" says in one line, up to 200 characters, what the component is for.`);
     item({ target, board: "system", id, name: meta?.name || id, kind: "component", file: path.join(dir, "index.html"), dir, alternativeOf, meta: meta || {}, notes: behavior(meta?.notes, target) });
   }
   for (const i of items) if (i.alternativeOf && i.kind === "component" && items.find((o) => o.kind === "component" && o.id === i.alternativeOf)?.alternativeOf !== "") add("bad_component", i.target, `${i.target} is an alternative of "${i.alternativeOf}", which is not an official component.`);
   conversation("system", "system");
+  const principles = readPrinciples({ json, approvals, filed, add });
 
   // Boards
   for (const id of folders(path.join(root, "boards"))) {
@@ -283,19 +287,19 @@ function read(root) {
   const named = new Map(items.map((i) => [i.target, i]));
   for (const c of comments) {
     const own = named.get(c.target);
-    const shown = own && c.proposal && proposals.some((p) => p.id === `~${own.target}`) ? `~${own.target}` : own ? placeOf({ proposals, archived }, own) : c.board === "system" ? `system/${c.screen}` : c.board;
+    const shown = isPrinciple(c.target) ? PRINCIPLES : own && c.proposal && proposals.some((p) => p.id === `~${own.target}`) ? `~${own.target}` : own ? placeOf({ proposals, archived }, own) : c.board === "system" ? `system/${c.screen}` : c.board;
     c.place = shown;
     c.n = counts[shown] = (counts[shown] || 0) + 1;
   }
   for (const c of comments) {
     const i = named.get(c.target);
-    c.placed = c.whole ? Boolean(i) || !c.screen : Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
+    c.placed = c.whole ? Boolean(i) || !c.screen || principles.some((p) => p.target === c.target) : Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
     c.byScript = Boolean(i) && !c.placed && i.kind !== "tokens" && namesByScript(i.scan);
     c.waitsFor = (c.replies.at(-1)?.by ?? c.by) === "agent" ? "user" : "agent";
     // A decision closed it before the agent answered: the agent still has to take it into account.
     c.pending = c.status === "resolved" && Boolean(c.closed) && c.waitsFor === "agent";
   }
-  return { root, config, widths, approvals, choices, filed, boards, proposals, groups, archived, items, comments, problems };
+  return { root, config, widths, approvals, choices, filed, boards, proposals, groups, archived, items, principles, comments, problems };
 }
 
 // The files that an item uses outside its own folder and that are not approved apart, as the tokens and the
@@ -314,7 +318,7 @@ function usesOf(i, items) {
 // A folder with another name and the same drawing is still what the user approved. In doubt it is a draft.
 function followRenamed({ root, items, approvals }) {
   const [top, last] = [(t) => t.split("/")[0], (t) => t.split("/")[1]];
-  const gone = Object.keys(approvals).filter((t) => t.includes("/") && !items.some((i) => i.target === t)
+  const gone = Object.keys(approvals).filter((t) => t.includes("/") && !isPrinciple(t) && !items.some((i) => i.target === t)
     && !fs.existsSync(top(t) === "system" ? path.join(root, "system", last(t)) : path.join(root, "boards", top(t))));
   const fits = (t, i) => approvals[t].hash === i.hash && (i.kind === "screen" ? top(t) !== "system" && last(t) === i.id : top(t) === "system");
   const fresh = items.filter((i) => !approvals[i.target] && !i.alternativeOf && i.kind !== "tokens" && i.scan.files.length);
@@ -331,7 +335,7 @@ function followRenamed({ root, items, approvals }) {
 function fingerprint(i) {
   const files = i.kind === "component" ? fs.readdirSync(i.dir, { recursive: true }).map((f) => path.join(i.dir, f)).filter((f) => !path.relative(i.dir, f).split(path.sep).some((n) => n.startsWith(".")) && inside(i.root, f) && path.basename(f) !== "item.json" && fs.statSync(f, { throwIfNoEntry: false })?.isFile() && fs.statSync(f).size <= BIGGEST)
     : i.scan.files.filter((f) => i.kind === "tokens" ? f === i.file : isOwn(i, f));
-  const { id, name, file, alternativeOf, implemented, ...shown } = i.entry || i.meta || {};
+  const { id, name, file, alternativeOf, implemented, purpose, ...shown } = i.entry || i.meta || {};
   if (i.kind === "component") delete shown.widths; // It corrects what the canvas found out by itself.
   const entry = JSON.stringify(Object.entries(shown).sort(([a], [b]) => (a < b ? -1 : 1)));
   files.sort();

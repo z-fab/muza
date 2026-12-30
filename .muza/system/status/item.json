@@ -1,5 +1,6 @@
 {
   "name": "Marcas de situação",
+  "purpose": "A situação de um item em um sinal pequeno, e as contagens",
   "implemented": {
     "path": "app/app.css",
     "class": "dot, tag, bad, count"

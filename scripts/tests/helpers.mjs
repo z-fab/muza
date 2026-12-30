@@ -47,7 +47,7 @@ export async function project(t) {
   const repo = emptyRepo(t);
   await run(repo, "init");
   put(repo, "system/tokens.css", TOKENS);
-  put(repo, "system/button/item.json", { name: "Button" });
+  put(repo, "system/button/item.json", { name: "Button", purpose: "The action of a screen" });
   put(repo, "system/button/index.html", '<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="style.css"><button data-mk="button" class="b">Go</button>');
   put(repo, "system/button/style.css", ".b { background: var(--action); }");
   put(repo, "boards/home/board.json", { name: "Home", screens: [{ id: "desktop", name: "Desktop", width: 1280 }, { id: "mobile", name: "Mobile", width: 390 }] });

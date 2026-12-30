@@ -8,7 +8,7 @@ const WORDS = {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // A short comment inside a block gives the name of the group of the tokens after it.
-function groups(css, other) {
+export function groups(css, other) {
   const out = [];
   const seen = new Set();
   let depth = 0;
@@ -30,9 +30,9 @@ function groups(css, other) {
 }
 
 // "value" is "where|value".
-const split = (value) => [value.slice(0, value.indexOf("|")), value.slice(value.indexOf("|") + 1)];
+export const split = (value) => [value.slice(0, value.indexOf("|")), value.slice(value.indexOf("|") + 1)];
 // The place of a value in plain words: a theme by its name, the :root alone by nothing.
-const placeName = (where, all, T) => (/dark/i.test(where) ? T.dark : /light/i.test(where) || (where === ":root" && all.some((v) => /dark/i.test(split(v)[0]))) ? T.light : where === ":root" ? "" : where.replace(/^:root\s*/, ""));
+export const placeName = (where, all, T) => (/dark/i.test(where) ? T.dark : /light/i.test(where) || (where === ":root" && all.some((v) => /dark/i.test(split(v)[0]))) ? T.light : where === ":root" ? "" : where.replace(/^:root\s*/, ""));
 const shown = (all, T) => all.map((v) => {
   const [where, what] = split(v);
   const place = placeName(where, all, T);

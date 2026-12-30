@@ -1,3 +1,4 @@
 {
-  "name": "Payment"
+  "name": "Payment",
+  "purpose": "One line of a list of payments: who, when and how much"
 }

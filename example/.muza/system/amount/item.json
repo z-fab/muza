@@ -1,5 +1,6 @@
 {
   "name": "Amount",
+  "purpose": "To type how much, with the balance that is left",
   "notes": [
     {
       "anchor": "amount",

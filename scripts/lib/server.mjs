@@ -7,6 +7,7 @@ import path from "node:path";
 import { statOf, together } from "./memo.mjs";
 import { MuzaError } from "./store.mjs";
 import { letter } from "./proposals.mjs";
+import { PRINCIPLES, seenOf } from "./principles.mjs";
 import { affects, contentOf, load, notesOf, seen, uses } from "./project.mjs";
 import { addComment, approve, archive, changeComment, choose, decide, decisionOf, undo } from "./actions.mjs";
 import { album, nameOf } from "./photos.mjs";
@@ -50,7 +51,7 @@ const WRITES = new Map(Object.entries({
   approve: (root, { target, seen: shown }) => approve(root, target, { seen: shown, page: true }),
   choose: (root, { proposal, round, option, seen: shown }) => choose(root, { proposal, round, option, seen: shown }),
   archive: (root, { target, why }) => archive(root, target, { why, page: true }),
-  undo: (root, { target, decision }) => undo(root, target, { page: true, decision: decision ?? "" }),
+  undo: (root, { target, decision, exact }) => undo(root, target, { page: true, decision: decision ?? "", exact: exact === true }),
   decide: (root, { target, at, index, decision }) => ({ difference: decide(root, { target, at, index, decision }) }),
 }));
 const LIMIT = 100000;
@@ -141,6 +142,10 @@ export function forPage(project, base, photos = null) {
     const own = items.filter((i) => i.board === b.id && (!i.official || archived.has(b.id)));
     return { id: b.id, name: b.name, group: "screens", archived: project.archived.has(b.id), ...story(b.id), frames: own.flatMap((i) => framesOf(i)), problems: troubles(b.id) };
   });
+  // The principles are a page to read, with no frames. It is there from the first one on, also when they were all discarded.
+  const wrong = problems.filter((p) => p.target.startsWith(PRINCIPLES)).map((p) => p.message);
+  if (project.principles.length || wrong.length) boards.push({ id: PRINCIPLES, name: "Principles", group: "principles", frames: [], problems: wrong,
+    principles: project.principles.map((p) => ({ id: p.id, target: p.target, name: p.name, text: p.text, where: p.where, from: p.from, replaces: p.replaces, situation: p.situation, decision: decisionOf(p.filed || project.approvals[p.target]), seen: seenOf(project, p), ...(p.filed ? { at: p.filed.at, why: p.filed.why || "", was: p.filed.approval ? "approved" : "draft", instead: p.filed.instead || "" } : {}) })) });
   boards.push({ id: "system/tokens", name: "Tokens", group: "foundations", frames: items.filter((i) => i.kind === "tokens" && !i.official).flatMap((i) => framesOf(i)), problems: problems.filter((p) => p.target === "system").map((p) => p.message) });
   const components = items.filter((i) => i.kind === "component");
   for (const c of components.filter((i) => !i.alternativeOf)) boards.push({ id: c.target, name: c.name, group: "components", frames: components.filter((i) => i === c || (i.alternativeOf === c.id && !i.official)).flatMap((i) => framesOf(i)), problems: [] });

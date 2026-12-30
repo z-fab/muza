@@ -1,5 +1,6 @@
 {
   "name": "Pinos e contornos",
+  "purpose": "Marcar no canvas onde está um comentário, uma nota ou uma diferença",
   "implemented": {
     "path": "app/app.css",
     "class": "pin, mark, target"

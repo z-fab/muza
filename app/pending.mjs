@@ -1,6 +1,7 @@
 // What the user did and the files do not have yet. The page shows it at once, over the last data of the server;
 // when something is not written, taking it out of the list brings the page back. No page here, so that it can be tested alone.
 const sameDifference = (a, b) => Boolean(a.title) && a.title === b.title && a.expected === b.expected; // As in scripts/lib/project.mjs.
+const ruleOf = (data, target) => data.boards.flatMap((b) => b.principles || []).find((p) => p.target === target);
 const framesOf = (data, target) => data.boards.flatMap((b) => b.frames.filter((f) => f.target === target).map((f) => ({ b, f })));
 
 const SHOWS = {
@@ -22,7 +23,23 @@ const SHOWS = {
     delete c.pending;
   },
   approve(data, { body }) {
+    const p = ruleOf(data, body.target);
+    if (p) {
+      for (const o of data.boards.flatMap((b) => b.principles || [])) if (p.replaces.includes(o.id) && o.situation !== "discarded") Object.assign(o, { was: o.situation, situation: "discarded", instead: p.target, deciding: true });
+      Object.assign(p, { situation: "approved", deciding: true });
+    }
     for (const { f } of framesOf(data, body.target)) Object.assign(f, { situation: "approved", deciding: true });
+  },
+  // These two are only of the principles: the page waits for the server to move the files of a board or of a screen.
+  archive(data, { body }) {
+    const p = ruleOf(data, body.target);
+    if (p) Object.assign(p, { was: p.situation, situation: "discarded", instead: "", deciding: true });
+  },
+  undo(data, { body }) {
+    const p = ruleOf(data, body.target);
+    if (!p) return;
+    if (p.situation !== "discarded") for (const o of data.boards.flatMap((b) => b.principles || [])) if (o.instead === p.target) Object.assign(o, { situation: o.was, instead: "", deciding: true });
+    Object.assign(p, { situation: p.situation === "discarded" && body.exact ? p.was : "draft", deciding: true });
   },
   // A difference that is in several screens of the board is decided once.
   decide(data, { body }) {
