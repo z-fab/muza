@@ -1,0 +1,101 @@
+{
+  "name": "O agente diz o que mudou",
+  "screens": [
+    {
+      "id": "pin",
+      "name": "Pino no elemento",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "reserva.layer",
+          "title": "Abrir a explicação",
+          "trigger": "Clique no pino da Muza",
+          "effect": "A caixa abre ao lado, e o elemento ganha um contorno"
+        },
+        {
+          "anchor": "reserva.layer",
+          "title": "O olho segue o mouse",
+          "trigger": "Mover o mouse sobre o canvas",
+          "effect": "A pupila aponta para o mouse. Sem mouse, ou com menos movimento no sistema, fica parada como no logo"
+        },
+        {
+          "anchor": "reserva.approve",
+          "title": "Visto",
+          "trigger": "Clique em Visto, ou aprovar a tela",
+          "effect": "Visto tira a explicação, e o aviso traz Desfazer. Aprovar a tela tira todas as dela"
+        },
+        {
+          "anchor": "home.layer",
+          "title": "Responder",
+          "trigger": "Escrever na caixa e enviar",
+          "effect": "Responder transforma a explicação em um comentário aberto, com o pino rosa e o número"
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "name": "Lista no nome da tela",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "reserva.told",
+          "title": "Abrir a lista",
+          "trigger": "Clique em 2 mudanças",
+          "effect": "A lista abre embaixo do nome; passar por uma linha contorna o elemento"
+        },
+        {
+          "anchor": "home.told",
+          "title": "Visto",
+          "trigger": "Clique em Visto, ou aprovar a tela",
+          "effect": "Visto vale para todas as mudanças da tela, e o aviso traz Desfazer"
+        }
+      ]
+    },
+    {
+      "id": "margin",
+      "name": "Recado ao lado",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "reserva.layer",
+          "title": "Ler",
+          "trigger": "A tela mudou",
+          "effect": "O recado aparece aberto ao lado da tela, ligado ao elemento"
+        },
+        {
+          "anchor": "home.layer",
+          "title": "Visto e responder",
+          "trigger": "Clique em Visto ou Responder",
+          "effect": "Visto tira a explicação, e o aviso traz Desfazer. Aprovar a tela tira todas as dela. Responder transforma a explicação em um comentário aberto, com o pino rosa e o número"
+        }
+      ]
+    }
+  ],
+  "rounds": [
+    {
+      "options": [
+        {
+          "name": "Pino no elemento",
+          "screens": [
+            "pin"
+          ]
+        },
+        {
+          "name": "Lista no nome da tela",
+          "screens": [
+            "list"
+          ]
+        },
+        {
+          "name": "Recado ao lado",
+          "screens": [
+            "margin"
+          ]
+        }
+      ]
+    }
+  ]
+}

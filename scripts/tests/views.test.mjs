@@ -95,3 +95,13 @@ test("in the archive a conversation and an audit have nothing to press, and keep
 test("the files of the page have no mistake of syntax, which would leave it blank", () => {
   for (const f of fs.readdirSync(new URL("../../app/", import.meta.url)).filter((n) => /\.m?js$/.test(n))) execFileSync(process.execPath, ["--check", fileURLToPath(new URL(`../../app/${f}`, import.meta.url))], { stdio: "pipe" });
 });
+test("who answers is Muza, with the logo; what changed is seen, and not resolved", () => {
+  const T = WORDS.en;
+  const talk = thread(c({ replies: [{ by: "agent", at: "2027-01-01T10:00:00Z", text: "Done" }] }), T);
+  assert.equal(talk.split('class="muza"').length, 2, "only beside Muza");
+  assert.match(talk, /<b>Muza<\/b>/);
+  const told = thread(c({ by: "agent", changed: true }), T);
+  assert.match(told, /What changed<\/span><button class="btn" data-seen>/);
+  assert.doesNotMatch(told, /data-resolve/);
+  assert.match(hint(c({ by: "agent", changed: true }), T), /<small>What changed/);
+});

@@ -47,7 +47,7 @@ function screenHtml(html, height, script) {
 // What the page may write. Who writes there is the user, whatever the request says.
 const WRITES = new Map(Object.entries({
   comment: (root, { target, anchor, at, text, steps, whole, round, option, width }) => ({ comment: addComment(root, { target, anchor, at, text, steps, whole, round, option, width }) }),
-  change: (root, { id, reply, resolve, reopen }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, by: "user" }) }),
+  change: (root, { id, reply, resolve, reopen, width }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, width, by: "user" }) }),
   approve: (root, { target, seen: shown }) => approve(root, target, { seen: shown, page: true }),
   choose: (root, { proposal, round, option, seen: shown }) => choose(root, { proposal, round, option, seen: shown }),
   archive: (root, { target, why }) => archive(root, target, { why, page: true }),
@@ -100,7 +100,7 @@ const photoOf = (i, address, shape) => nameOf([i.target, address, shape, version
 const stampOf = (i) => filesOf(i).map(statOf).map((s) => (s ? `${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}` : "")).join("\n");
 // What the page needs to draw: boards and components in the same shape. "photos" is the album of an open canvas.
 export function forPage(project, base, photos = null) {
-  const { root, config, items, problems, comments, proposals, archived, filed } = project;
+  const { root, config, items, problems, comments, changes, proposals, archived, filed } = project;
   const story = (id) => (archived.has(id) && filed[id] ? { filed: { id: decisionOf(filed[id]), at: filed[id].at, why: filed[id].why || "" } } : {});
   const told = new Map(); // Each note goes once, and each screen says which ones are its own.
   const number = (note) => told.get(note) ?? told.set(note, told.size).get(note);
@@ -160,12 +160,13 @@ export function forPage(project, base, photos = null) {
       frames: [...all].flatMap((i) => framesOf(i, idOf(i)).map((f) => ({ ...f, current: now.has(i), replaces: i.official?.name || "" }))), problems: p.implicit ? [] : troubles(p.id) });
   }
   photos?.now(screens);
-  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, widths: project.widths, boards, notes: [...told.keys()], comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map((c) => {
+  const said = (c) => {
     const foreign = proposals.some((p) => p.id === c.place) && c.board !== c.place;
     // It belongs to the width where it was made; one from before, or of a width that is gone, to the first.
     const later = c.width && items.find((i) => i.target === c.target)?.widths.slice(1).some((w) => w.width === c.width) ? c.width : 0;
-    return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: c.proposal && c.place.startsWith("~") ? "" : nameIn(foreign && c.screen ? c.target : c.screen, later), ...(c.width ? { width: c.width } : {}), anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor, ...(c.whole ? { whole: true, round: c.round, option: c.option } : {}), ...(c.closed ? { closed: c.closed.by, pending: c.pending } : {}) };
-  }) };
+    return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: c.proposal && c.place.startsWith("~") ? "" : nameIn(foreign && c.screen ? c.target : c.screen, later), ...(c.width ? { width: c.width } : {}), anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], ...(c.changed ? { changed: true } : {}), status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor, ...(c.whole ? { whole: true, round: c.round, option: c.option } : {}), ...(c.closed ? { closed: c.closed.by, pending: c.pending } : {}) };
+  };
+  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, widths: project.widths, boards, notes: [...told.keys()], comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map(said), changes: changes.map(said) };
 }
 
 // "ahead" takes the photos before somebody asks: when the canvas opens, and after the agent makes or changes a screen.

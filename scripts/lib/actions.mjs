@@ -80,7 +80,9 @@ function wholePlace(project, target, round, option) {
   if (project.boards.some((b) => b.id === target)) return { board: target, place: {} };
   return fail(`There is no "${target}".`);
 }
-export function addComment(root, { target, anchor = "", at, text, steps = [], whole = false, round, option, width, by: who = "user" }) {
+// The comments, and what the agent said that changed: both are in the same files, and move and close together.
+const talks = (project) => [...project.comments, ...project.changes];
+export function addComment(root, { target, anchor = "", at, text, steps = [], whole = false, round, option, width, by: who = "user", changed = false }) {
   if (typeof text !== "string" || !text.trim()) fail("A comment needs a text.");
   if (typeof anchor !== "string" || anchor.length > 200) fail("The element of the comment is the text of its data-mk.");
   if (!whole && (!Array.isArray(at) || at.length !== 2 || !at.every((n) => Number.isFinite(n) && n >= 0 && n <= 1))) fail("A comment needs the point where it was made: [x, y], each from 0 to 1.");
@@ -89,7 +91,7 @@ export function addComment(root, { target, anchor = "", at, text, steps = [], wh
   const done = whole ? [] : known(steps);
   return locked(root, () => {
     const project = load(root);
-    const { items, comments } = project;
+    const { items } = project;
     const item = items.find((i) => i.target === target);
     if (!whole && !item) fail(`There is no "${target}".`);
     const on = whole ? wholePlace(project, target, round, option) : { board: item.board, item, place: { screen: item.id, anchor, at } };
@@ -101,30 +103,41 @@ export function addComment(root, { target, anchor = "", at, text, steps = [], wh
     const file = commentsFile(root, on.board);
     const data = readJson(file, { comments: [] });
     let id;
-    do id = crypto.randomBytes(3).toString("hex"); while (comments.some((c) => c.id === id));
-    const comment = { id, ...(whole ? { whole: true } : {}), ...on.place, ...(!whole && width && item.widths.length > 1 ? { width } : {}), text: text.trim(), ...(who === "agent" ? { by: who } : {}), ...(done.length ? { steps: done } : {}), status: "open", created: now(), replies: [] };
-    writeJson(root, file, { ...data, comments: [...data.comments, comment] });
+    do id = crypto.randomBytes(3).toString("hex"); while (talks(project).some((c) => c.id === id));
+    const comment = { id, ...(whole ? { whole: true } : {}), ...on.place, ...(!whole && width && item.widths.length > 1 ? { width } : {}), text: text.trim(), ...(who === "agent" ? { by: who } : {}), ...(changed ? { changed } : {}), ...(done.length ? { steps: done } : {}), status: "open", created: now(), replies: [] };
+    // Only the newest words about each element stay.
+    const older = (c) => changed && c?.changed && c.screen === item.id && c.anchor === anchor;
+    writeJson(root, file, { ...data, comments: [...data.comments.filter((c) => !older(c)), comment] });
     return comment;
   });
 }
 
-export function changeComment(root, id, { reply, resolve, reopen, by: who = "agent" }) {
+export function changeComment(root, id, { reply, resolve, reopen, width, by: who = "agent" }) {
   if (resolve && reopen) fail("Choose --resolve or --reopen.");
   if (reply !== undefined && (typeof reply !== "string" || !reply.trim())) fail("The reply is empty.");
   if (reply === undefined && !resolve && !reopen) fail("Say what to do with the comment: --reply, --resolve or --reopen.");
   return locked(root, () => {
     const project = load(root);
-    const found = project.comments.find((c) => c.id === id) || fail(`There is no comment "${id}". See them with: muza status <board>`);
+    const found = talks(project).find((c) => c.id === id) || fail(`There is no comment "${id}". See them with: muza status <board>`);
     // A decision closed it before the agent answered: the answer still goes in, and the comment stays closed.
     if (!(found.pending && who === "agent" && !resolve && !reopen)) {
       refuseClosed(project, found.board, project.items.find((i) => i.target === found.target));
       refuseArchived(project, found.place);
       refuseDiscarded(project, found.target);
     }
+    if (found.changed && reply !== undefined && who === "agent") fail(`${id} is what you said that changed, and not a question of the user. To say it in another way: muza comment ${found.target} --changed "…"${found.anchor ? ` --on ${found.anchor}` : ""}`);
     const file = commentsFile(root, found.board);
     const data = readJson(file);
     const comment = data.comments.find((c) => c.id === id);
     if (reply !== undefined) comment.replies = [...(comment.replies || []), { by: who, at: now(), text: reply.trim() }];
+    // With an answer of the user it is a comment as any other. It goes to the end, so that the others keep their numbers.
+    if (found.changed && reply !== undefined) {
+      delete comment.changed;
+      comment.status = "open";
+      delete comment.closed;
+      if (project.items.find((i) => i.target === found.target)?.widths.slice(1).some((w) => w.width === width)) comment.width = width;
+      data.comments = [...data.comments.filter((c) => c !== comment), comment];
+    }
     if (resolve || reopen) {
       comment.status = resolve ? "resolved" : "open";
       delete comment.closed; // Now it is the word of a person, and undoing a decision does not change it.
@@ -136,19 +149,19 @@ export function changeComment(root, id, { reply, resolve, reopen, by: who = "age
 // A decision resolves the open comments it covers, and leaves its own mark on them. Undoing it opens only these.
 function eachTalk(root, project, change) {
   let count = 0;
-  for (const board of new Set(project.comments.map((c) => c.board))) {
+  for (const board of new Set(talks(project).map((c) => c.board))) {
     const file = commentsFile(root, board);
     const data = readJson(file, { comments: [] });
     if (!Array.isArray(data.comments)) continue;
     const own = data.comments.filter((c) => c && change(c, board));
     if (own.length) writeJson(root, file, data);
-    count += own.length;
+    count += own.filter((c) => !c.changed).length;
   }
   return count;
 }
 // Two boards that were joined can have comments with the same id.
 const nameIn = (board, c) => `${board} ${c.id}`;
-const openOf = (project, covers) => new Set(project.comments.filter((c) => c.status === "open" && covers(c)).map((c) => nameIn(c.board, c)));
+const openOf = (project, covers) => new Set(talks(project).filter((c) => c.status === "open" && covers(c)).map((c) => nameIn(c.board, c)));
 // The comments on the items that are approved, and on what they replace. The words about a change that no board lists
 // stay open while it still has another alternative.
 function aboutItems(project, items) {
@@ -232,7 +245,7 @@ export function approve(root, target, { said, seen, page = false }) {
     const id = newId();
     const open = openOf(project, aboutItems(project, [item]));
     const wrong = item.official ? problemsOf(root, project) : null;
-    const kept = item.official ? keep(root, id, [item], project.comments) : null;
+    const kept = item.official ? keep(root, id, [item], talks(project)) : null;
     const done = approveOne(root, project, item, { said, page, id });
     if (kept) seal(root, id, kept, refuseBroken(root, wrong, [done.target]).items);
     return { ...done, closed: closeComments(root, project, open, "approve", id) };
@@ -290,7 +303,7 @@ function decideOn(root, project, { p, round, option, said, seen, page = false })
   };
   if (chosen.change) {
     const wrong = problemsOf(root, project);
-    const kept = keep(root, id, chosen.items, project.comments);
+    const kept = keep(root, id, chosen.items, talks(project));
     const made = [];
     const listed = !p.implicit && readJson(path.join(p.dir, "board.json")).screens !== undefined;
     record.replaced = Object.fromEntries(chosen.items.map((i) => [i.target, i.official.target]));
@@ -346,7 +359,7 @@ export function undo(root, target, { said, page = false, decision, exact = false
   });
 }
 // Its comments can be in a board that went to the archive after it.
-const refuseTalk = (project, id, but) => { for (const c of project.comments) if (id && c.closed?.id === id) [c.board, c.place].filter((place) => place !== but).forEach((place) => refuseArchived(project, place)); };
+const refuseTalk = (project, id, but) => { for (const c of talks(project)) if (id && c.closed?.id === id) [c.board, c.place].filter((place) => place !== but).forEach((place) => refuseArchived(project, place)); };
 const noCopy = () => fail("There is no copy here of what this approval replaced, so Muza cannot undo it by itself.", { code: "undo_missing" });
 const later = (what) => fail(`${what} was decided again after it. Undo that first.`, { code: "undo_later" });
 // The approval goes back to the one before it. An old one that replaced something has no copy to come back from.

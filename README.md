@@ -79,7 +79,7 @@ The widths are in `.muza/config.json`: desktop and mobile, unless you tell the a
 
 What you do less often is in the `⋯` of each screen and of the top bar: undo an approval, see where a component is used, archive, bring back.
 
-A blue dot shows what changed since you last opened each screen. When the agent needs a decision from you, it may ask with a comment on the screen.
+A blue dot shows what changed since you last opened each screen. For what you did not ask for in a comment, a yellow pin with the eye of Muza says what is different: click **Seen**, or answer it and it becomes a comment. When the agent needs a decision from you, it may ask with a comment on the screen.
 
 When a request holds for the whole product, such as "no text that explains the screen", the agent writes it as a principle, with the comment it came from. The principles are the first page of the Design System: approve the ones you want, and discard the others. They hold for what is drawn from then on, and the agent gets them, with the tokens and the components, from `muza brief`, which it runs before it draws.
 

@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## Unreleased
+
+- **The agent says what changed.** `muza comment <board>/<screen> --changed "…" --on <name>` leaves a pin on the element, for what no comment asked for. It is the logo of Muza, and its eye follows the mouse. It leaves with "Seen" or when the screen is approved, and both can be undone. It does not count as an open comment. An answer of the user makes it one.
+- In the conversations, the agent is "Muza", with the logo beside the name.
+
 ## 0.14.0 - 2026-12-30
 
 - **Principles.** What the comments of the user teach about the whole project is written in `system/principles.json`, and has a page of its own, the first of the Design System. The agent writes drafts, each with the comments it came from; the user approves or discards. A new version takes the place of the old ones only when it is approved, and what is discarded can come back.

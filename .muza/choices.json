@@ -15,5 +15,13 @@
       "groups/archive": "before-groups-archive",
       "prototype/canvas": "before-prototype-canvas"
     }
+  },
+  "what-changed": {
+    "id": "de0f1a4f5c60",
+    "round": 0,
+    "option": 0,
+    "rounds": 1,
+    "at": "2026-12-30T22:56:31.215Z",
+    "said": "Vamos de A. Pode escrever o design, plano e implementar"
   }
 }

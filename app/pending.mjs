@@ -10,9 +10,16 @@ const SHOWS = {
     const n = data.comments.filter((c) => c.board === board).length + 1;
     data.comments.push({ id, n, by: "user", target: body.target, board, frame, boardName: b?.name || board, frameName: frameName || b?.frames.find((f) => f.id === frame)?.name || frame, anchor: body.anchor || "", at: body.at || [0, 0], text: body.text, steps: body.steps || [], ...(body.whole ? { whole: true, round: body.round, option: body.option } : {}), ...(body.width ? { width: body.width } : {}), status: "open", created: at, replies: [], placed: true, waitsFor: "agent", saving: !saved });
   },
-  change(data, { on, body, at, saved }) {
-    const c = data.comments.find((x) => x.id === on);
+  change(data, { on, body, at, saved, frame, frameName }) {
+    const c = [...data.comments, ...(data.changes || [])].find((x) => x.id === on);
     if (!c) return;
+    // What the agent said that changed is a comment from the first answer on.
+    if (c.changed && body.reply !== undefined) {
+      data.changes = data.changes.filter((x) => x !== c);
+      delete c.changed;
+      Object.assign(c, { status: "open", n: data.comments.filter((x) => x.board === c.board).length + 1 }, frame && { frame, frameName });
+      data.comments.push(c);
+    }
     if (body.reply !== undefined) {
       c.replies.push({ by: "user", at, text: body.reply, saving: !saved });
       c.waitsFor = "agent";
@@ -29,6 +36,7 @@ const SHOWS = {
       Object.assign(p, { situation: "approved", deciding: true });
     }
     for (const { f } of framesOf(data, body.target)) Object.assign(f, { situation: "approved", deciding: true });
+    for (const c of data.changes || []) if (c.target === body.target) c.status = "resolved";
   },
   // These two are only of the principles: the page waits for the server to move the files of a board or of a screen.
   archive(data, { body }) {

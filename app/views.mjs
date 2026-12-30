@@ -33,6 +33,9 @@ export const day = (at, T) => date(at, T, { day: "numeric", month: "short" });
 export const moment = (at, T) => date(at, T, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /* comments */
+// The logo with the name of who answers, and its eye in the pins of what changed.
+const MUZA = '<svg class="muza" aria-hidden="true" viewBox="0 0 160 160"><rect width="160" height="160" rx="36" fill="#e9c65f"/><path fill-rule="evenodd" d="M31 129V80A49 49 0 1 1 80 129ZM53 78A29 29 0 1 0 111 78A29 29 0 1 0 53 78Z" fill="#171614"/><circle cx="91" cy="69" r="13" fill="#171614"/></svg>';
+export const EYE = '<svg aria-hidden="true" viewBox="31 31 98 98"><circle class="eye" cx="82" cy="78" r="31"/><circle class="pupil" cx="82" cy="78" r="15"/></svg>';
 const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export function filtered(comments, filter, search = "") {
   const wanted = plain(search.trim());
@@ -52,13 +55,15 @@ export function thread(c, T, hidden = false, readOnly = false) {
   const done = c.status === "resolved";
   const said = [{ by: c.by || "user", at: c.created, text: c.text, saving: c.saving }, ...c.replies];
   const place = done || c.steps?.length ? "" : !c.placed ? T.lostPlace : hidden ? T.hiddenNow : "";
-  return `<header><span class="where" title="${esc(c.whole ? c.frameName : c.anchor || T.whole)}">${esc(c.frameName)}</span>${readOnly ? "" : `<button class="btn" data-resolve>${done ? T.reopen : icon("ok") + T.resolve}</button>`}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
-  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div><b>${m.by === "agent" ? T.agent : T.you}</b><time>${m.saving ? T.saving : moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${done && c.closed ? `<p class="turn kept">${T.closedBy[c.closed]}${c.pending ? ` ${T.stillHeard}` : ""}</p>` : ""}${readOnly ? "" : `
+  const name = c.changed ? T.whatChanged : c.frameName;
+  const button = c.changed ? `<button class="btn" data-seen>${icon("ok")}${T.seen}</button>` : `<button class="btn" data-resolve>${done ? T.reopen : icon("ok") + T.resolve}</button>`;
+  return `<header><span class="where" title="${esc(c.whole ? c.frameName : c.anchor || T.whole)}">${esc(name)}</span>${readOnly ? "" : button}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
+  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div>${m.by === "agent" ? MUZA : ""}<b>${m.by === "agent" ? T.agent : T.you}</b><time>${m.saving ? T.saving : moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${done && c.closed ? `<p class="turn kept">${T.closedBy[c.closed]}${c.pending ? ` ${T.stillHeard}` : ""}</p>` : ""}${readOnly ? "" : `
   <footer><textarea placeholder="${T.reply}" aria-label="${T.reply}"></textarea>${send(T, T.reply)}</footer>`}`;
 }
 export function hint(c, T, hidden = false) {
   const end = c.replies.at(-1);
-  const state = c.pending ? T.toConsider : c.status === "resolved" ? T.resolvedOne : c.steps?.length && (hidden || !c.placed) ? T.inUse : !c.placed ? T.noPlace : hidden ? T.notShown : end?.by === "agent" ? T.agentReplied : !end && c.by === "agent" ? T.agentAsked : "";
+  const state = c.changed ? T.whatChanged : c.pending ? T.toConsider : c.status === "resolved" ? T.resolvedOne : c.steps?.length && (hidden || !c.placed) ? T.inUse : !c.placed ? T.noPlace : hidden ? T.notShown : end?.by === "agent" ? T.agentReplied : !end && c.by === "agent" ? T.agentAsked : "";
   return `${esc(c.text.length > 90 ? `${c.text.slice(0, 88)}…` : c.text)}<small>${[state, moment(end?.at || c.created, T)].filter(Boolean).join(", ")}</small>`;
 }
 export function list(comments, T, search, open) {

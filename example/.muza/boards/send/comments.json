@@ -33,6 +33,21 @@
         }
       ],
       "width": 390
+    },
+    {
+      "id": "345c7e",
+      "screen": "form",
+      "anchor": "summary",
+      "at": [
+        1,
+        0
+      ],
+      "text": "The summary now shows what is left in the account.",
+      "by": "agent",
+      "changed": true,
+      "status": "open",
+      "created": "2026-12-30T23:05:29.112Z",
+      "replies": []
     }
   ]
 }

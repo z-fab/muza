@@ -65,3 +65,13 @@ test("what the server wrote is no longer being saved, also before the page reads
   const { comments } = withPending(truth(), [{ ...comment, saved: true }, { ...reply("c1", "Yes"), saved: true }]);
   assert.deepEqual([comments[0].replies[0].saving, comments[1].saving], [false, false]);
 });
+test("what changed leaves when it is seen or its screen is approved, and an answer makes it a comment", () => {
+  const told = () => ({ ...truth(), changes: [{ id: "t1", changed: true, by: "agent", board: "home", frame: "a", target: "home/a", text: "New", status: "open", replies: [] }] });
+  const after = (...list) => withPending(told(), list);
+  assert.equal(after({ key: 1, action: "change", on: "t1", at, body: { resolve: true } }).changes[0].status, "resolved");
+  assert.equal(after({ key: 1, action: "approve", body: { target: "home/a" } }).changes[0].status, "resolved");
+  assert.equal(after({ key: 1, action: "approve", body: { target: "home/b" } }).changes[0].status, "open");
+  const data = after({ ...reply("t1", "No"), frame: "a@390", frameName: "a, 390" });
+  const c = data.comments.at(-1);
+  assert.deepEqual([data.changes.length, c.n, c.changed, c.status, c.frame, c.waitsFor], [0, 2, undefined, "open", "a@390", "agent"]);
+});

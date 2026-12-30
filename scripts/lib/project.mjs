@@ -119,6 +119,7 @@ function read(root) {
   }
   const items = [];
   const comments = [];
+  const changes = []; // What the agent said that changed. They are not requests: nothing that counts comments sees them.
   const boards = [];
   const item = (data) => {
     const s = scan(root, data.file);
@@ -131,9 +132,9 @@ function read(root) {
     data.comments.forEach((c, index) => {
       // A comment on the whole has no point: of a screen, of an option of a round, or of the board itself.
       const place = isObject(c) && (c.whole === true ? (c.screen === undefined || isText(c.screen)) && (c.option === undefined ? c.round === undefined : [c.round, c.option].every((n) => Number.isInteger(n) && n >= 0)) : isText(c.screen) && typeof c.anchor === "string" && isPoint(c.at));
-      const right = place && [c.id, c.text].every(isText) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by) && (c.width === undefined || isSize(c.width))
+      const right = place && [c.id, c.text].every(isText) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by) && (c.changed === undefined || (c.changed === true && c.by === "agent" && !c.whole)) && (c.width === undefined || isSize(c.width))
         && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
-      if (right) comments.push({ ...c, ...(c.whole ? { screen: c.screen || "", anchor: "", at: [0, 0] } : {}), replies: c.replies || [], board, target: c.screen ? `${board}/${c.screen}` : c.option === undefined ? board : `${board}/${c.round + 1}${letter(c.option)}` });
+      if (right) (c.changed ? changes : comments).push({ ...c, ...(c.whole ? { screen: c.screen || "", anchor: "", at: [0, 0] } : {}), replies: c.replies || [], board, target: c.screen ? `${board}/${c.screen}` : c.option === undefined ? board : `${board}/${c.round + 1}${letter(c.option)}` });
       else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "muza comment", never by hand.`);
     });
   };
@@ -285,13 +286,13 @@ function read(root) {
   const proposals = readProposals({ boards, items, choices, archived, add });
   const counts = {};
   const named = new Map(items.map((i) => [i.target, i]));
-  for (const c of comments) {
+  for (const c of [...comments, ...changes]) {
     const own = named.get(c.target);
     const shown = isPrinciple(c.target) ? PRINCIPLES : own && c.proposal && proposals.some((p) => p.id === `~${own.target}`) ? `~${own.target}` : own ? placeOf({ proposals, archived }, own) : c.board === "system" ? `system/${c.screen}` : c.board;
     c.place = shown;
-    c.n = counts[shown] = (counts[shown] || 0) + 1;
+    if (!c.changed) c.n = counts[shown] = (counts[shown] || 0) + 1;
   }
-  for (const c of comments) {
+  for (const c of [...comments, ...changes]) {
     const i = named.get(c.target);
     c.placed = c.whole ? Boolean(i) || !c.screen || principles.some((p) => p.target === c.target) : Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
     c.byScript = Boolean(i) && !c.placed && i.kind !== "tokens" && namesByScript(i.scan);
@@ -299,7 +300,7 @@ function read(root) {
     // A decision closed it before the agent answered: the agent still has to take it into account.
     c.pending = c.status === "resolved" && Boolean(c.closed) && c.waitsFor === "agent";
   }
-  return { root, config, widths, approvals, choices, filed, boards, proposals, groups, archived, items, principles, comments, problems };
+  return { root, config, widths, approvals, choices, filed, boards, proposals, groups, archived, items, principles, comments, changes, problems };
 }
 
 // The files that an item uses outside its own folder and that are not approved apart, as the tokens and the

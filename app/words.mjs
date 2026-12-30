@@ -1,7 +1,7 @@
 // The words of the page, in the language of config.json.
 const en = {
   proposals: "Proposals", decided: "Decided", decidedOne: "Decided", openOne: "Open", decidedOnly: "Decided proposal: read only", proposalsOf: (n) => (n === 1 ? "1 proposal" : `${n} proposals`), currentOne: "Current", previousOne: "Previous", chooseOne: "Choose", chosenOne: "chosen", approvedOne: "approved", chosenNow: (n) => `Chosen: ${n}.`, commentOption: "Comment on an option. The current version is commented on its own board.",
-  round: (n) => `Round ${n}`, rounds: "Rounds", options: (n) => (n === 1 ? "1 option" : `${n} options`), unread: "It changed since you opened it", agentAsked: "agent asked",
+  round: (n) => `Round ${n}`, rounds: "Rounds", options: (n) => (n === 1 ? "1 option" : `${n} options`), unread: "It changed since you opened it", agentAsked: "Muza asked",
   screens: "Screens", system: "Design System", archive: "Archive", readOnly: "In the archive: read only", boards: "Proposals, screens and Design System", canvas: "Canvas",
   draft: "Draft", approved: "Approved", changed: "Changed after the approval", states: { draft: "Draft", approved: "Approved", changed: "Changed" },
   only: (names) => `Only ${names.join(" and ").toLowerCase()}`, sameCss: "Same style in every width", sameCssHow: "Nothing in the CSS of this component changes between the widths of the project", changePort: "Change the width", moreActions: "More actions", notes: "Notes", talkScreen: "Comment on the whole screen", talkAll: "Comment on all of it", badOne: "Problem", seeDifferences: (n) => `Does not conform: see ${n === 1 ? "1 difference" : `${n} differences`}`,
@@ -14,8 +14,8 @@ const en = {
   foundations: "Foundations", alternative: "alternative", current: "current", areaOf: (n, name) => `${n === 1 ? "1 alternative" : `${n} alternatives`} for ${name}`, locale: "en", command: "Ctrl",
   modes: { move: "Move", comment: "Comment" }, prototype: "Prototype", use: "Use", open: "Open", openHow: "Open as a prototype", exit: "Leave the prototype", previous: "Back to the previous screen", change: "Change screen", full: "Fill the monitor", deadLink: "This link does not lead to a screen yet",
   after: "After", clicked: "clicking", filled: "filling", element: "an element", times: (n) => `${n} times`, inUse: "in use", repeat: "Repeat animation", slow: "Slow motion",
-  comments: "Comments", comment: "Comment", whole: "whole screen", whatChanges: "What should change here?", cancel: "Cancel", reply: "Reply", resolve: "Resolve", reopen: "Reopen", agent: "Agent", you: "You",
-  noPlace: "no place", notShown: "Not visible now", resolvedOne: "resolved", agentReplied: "agent replied",
+  comments: "Comments", comment: "Comment", whole: "whole screen", whatChanges: "What should change here?", cancel: "Cancel", reply: "Reply", resolve: "Resolve", reopen: "Reopen", agent: "Muza", whatChanged: "What changed", seen: "Seen", changeSeen: "Change seen.", you: "You",
+  noPlace: "no place", notShown: "Not visible now", resolvedOne: "resolved", agentReplied: "Muza replied",
   commentNumber: (n) => `Comment ${n}`, openOnes: (n) => (n === 1 ? "1 open comment" : `${n} open comments`),
   searchAll: "Search in all boards", search: "Search comments", filter: "Filter", filters: { open: "Open", resolved: "Resolved", all: "All" }, notFound: (q) => `Nothing found for “${q}”.`, showDone: "Show resolved ones on the canvas", noneOpen: "No open comments in this board.", closePanel: "Close panel",
   approve: "Approve", approveAgain: "Approve again",
@@ -48,7 +48,7 @@ const en = {
 };
 const pt = {
   proposals: "Propostas", decided: "Decididas", decidedOne: "Decidida", openOne: "Em aberto", decidedOnly: "Proposta decidida: só leitura", proposalsOf: (n) => (n === 1 ? "1 proposta" : `${n} propostas`), currentOne: "Atual", previousOne: "Anterior", chooseOne: "Escolher", chosenOne: "escolhida", approvedOne: "aprovada", chosenNow: (n) => `Escolhida: ${n}.`, commentOption: "Comente em uma opção. A versão atual se comenta no board dela.",
-  round: (n) => `Rodada ${n}`, rounds: "Rodadas", options: (n) => (n === 1 ? "1 opção" : `${n} opções`), unread: "Mudou desde que você abriu", agentAsked: "agente perguntou",
+  round: (n) => `Rodada ${n}`, rounds: "Rodadas", options: (n) => (n === 1 ? "1 opção" : `${n} opções`), unread: "Mudou desde que você abriu", agentAsked: "Muza perguntou",
   screens: "Telas", system: "Design System", archive: "Arquivo", readOnly: "No Arquivo: só leitura", boards: "Propostas, telas e Design System", canvas: "Canvas",
   draft: "Rascunho", approved: "Aprovada", changed: "Mudou depois da aprovação", states: { draft: "Rascunho", approved: "Aprovada", changed: "Mudou" },
   only: (names) => `Só ${names.join(" e ").toLowerCase()}`, sameCss: "Mesmo estilo em todas as larguras", sameCssHow: "Nada no CSS deste componente muda entre as larguras do projeto", changePort: "Trocar a largura", moreActions: "Mais ações", notes: "Notas", talkScreen: "Comentar a tela inteira", talkAll: "Comentar tudo", badOne: "Problema", seeDifferences: (n) => `Não conforme: ver ${n === 1 ? "1 diferença" : `${n} diferenças`}`,
@@ -61,8 +61,8 @@ const pt = {
   foundations: "Fundamentos", alternative: "alternativa", current: "atual", areaOf: (n, name) => `${n === 1 ? "1 alternativa" : `${n} alternativas`} para ${name}`, locale: "pt-BR", command: "Ctrl",
   modes: { move: "Mover", comment: "Comentar" }, prototype: "Protótipo", use: "Usar", open: "Abrir", openHow: "Abrir como protótipo", exit: "Sair do protótipo", previous: "Voltar à tela anterior", change: "Trocar de tela", full: "Ocupar o monitor", deadLink: "Este link ainda não leva a uma tela",
   after: "Depois de", clicked: "clicar em", filled: "preencher", element: "um elemento", times: (n) => `${n} vezes`, inUse: "em uso", repeat: "Repetir animação", slow: "Câmera lenta",
-  comments: "Comentários", comment: "Comentar", whole: "tela inteira", whatChanges: "O que deve mudar aqui?", cancel: "Cancelar", reply: "Responder", resolve: "Resolver", reopen: "Reabrir", agent: "Agente", you: "Você",
-  noPlace: "sem lugar", notShown: "Não está visível agora", resolvedOne: "resolvido", agentReplied: "agente respondeu",
+  comments: "Comentários", comment: "Comentar", whole: "tela inteira", whatChanges: "O que deve mudar aqui?", cancel: "Cancelar", reply: "Responder", resolve: "Resolver", reopen: "Reabrir", agent: "Muza", whatChanged: "O que mudou", seen: "Visto", changeSeen: "Mudança vista.", you: "Você",
+  noPlace: "sem lugar", notShown: "Não está visível agora", resolvedOne: "resolvido", agentReplied: "Muza respondeu",
   commentNumber: (n) => `Comentário ${n}`, openOnes: (n) => (n === 1 ? "1 comentário aberto" : `${n} comentários abertos`),
   searchAll: "Buscar em todos os boards", search: "Buscar comentários", filter: "Filtro", filters: { open: "Abertos", resolved: "Resolvidos", all: "Todos" }, notFound: (q) => `Nada encontrado para “${q}”.`, showDone: "Mostrar resolvidos no canvas", noneOpen: "Nenhum comentário aberto neste board.", closePanel: "Fechar painel",
   approve: "Aprovar", approveAgain: "Aprovar de novo",

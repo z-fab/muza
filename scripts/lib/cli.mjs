@@ -22,7 +22,7 @@ export const COMMANDS = {
   open: { usage: "[--no-browser]", about: "show the canvas in the browser; keeps running, so start it in the background", options: { "no-browser": flag } },
   shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--scroll <name>|<pixels>] [--at <ms>,<ms>…] [--element <name>] [--width <pixels>] [--dark] [--reduced-motion] [--out <folder>] | <address of the app> [--width <pixels>] [--scroll <pixels>] [--dark] [--reduced-motion] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { width: text, click: many, hover: text, focus: text, element: text, scroll: text, at: text, dark: flag, "reduced-motion": flag, out: text } },
   status: { usage: "[<board>|system]", about: "what waits for the user and for the agent; with a board, its open comments", args: "?", options: {} },
-  comment: { usage: '<id> [--reply "…"] [--resolve | --reopen] | <board>/<screen> --ask "…" [--on <name>] | <board> | <proposal>[/<letter>] --ask "…"', about: "answer a comment, or ask the user something on a screen, or on a whole board, proposal or option; the name is a data-mk", args: 1, options: { ask: text, on: text, reply: text, resolve: flag, reopen: flag } },
+  comment: { usage: '<id> [--reply "…"] [--resolve | --reopen] | <board>/<screen> --ask | --changed "…" [--on <name>] | <board> | <proposal>[/<letter>] --ask "…"', about: "answer a comment, or ask the user something on a screen, or on a whole board, proposal or option; or say what changed on an element, when no comment asked for it. The name is a data-mk", args: 1, options: { ask: text, changed: text, on: text, reply: text, resolve: flag, reopen: flag } },
   approve: { usage: '<board>/<screen> | system/<item> | <proposal>/<letter> --user-said "…" | <board> | <proposal> --archive [--why "…"] --user-said "…" | <any of them> --undo --user-said "…"', about: "record the approval of the user, or the option they chose in a proposal: trip/A is of the last round, trip/1A of the first; or what they archived, with the reason; or take back the last of these. A principle is system/principles/<id>, and --archive discards it", args: 1, options: { "user-said": text, archive: flag, why: text, undo: flag } },
   check: { usage: "", about: "everything that is wrong in .muza/", options: {} },
 };
@@ -48,6 +48,7 @@ function status(root, board) {
     .map(told);
   // What a decision closed before the agent answered comes also from the archive and from what was decided.
   const pending = project.comments.filter((c) => c.pending && (!board || c.board === board || c.place === board)).map((c) => ({ ...told(c), closed: c.closed.by }));
+  const changes = project.changes.filter((c) => board && c.status === "open" && (c.board === board || c.place === board)).map(({ id, target, anchor, text: said, created }) => ({ id, target, anchor, text: said, created }));
   const { errors, warnings } = check(root, project);
   const principles = board && board !== "system" ? [] : project.principles.filter((p) => board || ["draft", "changed"].includes(p.situation)).map((p) => ({ target: p.target, name: p.name, text: p.text, where: p.where || null, situation: p.situation, replaces: p.replaces }));
 
@@ -80,8 +81,9 @@ function status(root, board) {
     }
   }
   if (pending.length) out.push("", "Closed by a decision of the user, and still for you to take into account: then answer, and they stay closed", ...pending.map((c) => `${talk(c).replace(/ · waits for the agent/, ` · closed when the user ${HOW[c.closed]}`)}`));
+  if (changes.length) out.push("", "What you said that changed, not seen by the user yet", ...changes.map((c) => `  ${c.target} · ${c.anchor || "no element"}: ${c.text}`));
   if (errors.length) out.push("", `${errors.length} error(s): run muza check`);
-  return { data: { widths: project.widths, groups: project.groups, archived: [...archived], reasons: Object.fromEntries([...archived].filter((id) => project.filed[id]?.why).map((id) => [id, project.filed[id].why])), items, principles, proposals, comments, pending, errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
+  return { data: { widths: project.widths, groups: project.groups, archived: [...archived], reasons: Object.fromEntries([...archived].filter((id) => project.filed[id]?.why).map((id) => [id, project.filed[id].why])), items, principles, proposals, comments, pending, ...(board ? { changes } : {}), errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
 }
 
 const approved = (r) => [`${r.target} is approved.`, r.replaced && `${r.replaced} took its place.`, r.kept && `The previous version was not in git; it is in ${r.kept}.`, r.notApprovedYet.length && `It uses items that are not approved yet: ${r.notApprovedYet.join(", ")}.`, r.unused.length && `Nothing uses these files any more: ${r.unused.join(", ")}.`].filter(Boolean).join("\n");
@@ -117,6 +119,12 @@ const RUN = {
     return { data: { canvas: canvas?.url || null, ...data }, text: `${canvas ? `Canvas: ${canvas.url}` : "The canvas is closed. To open it: muza open"}\n\n${said}` };
   },
   comment: (root, [id], v) => {
+    if (v.changed !== undefined) {
+      if ([v.ask, v.reply, v.resolve, v.reopen].some((x) => x !== undefined && x !== false)) fail("--changed says what changed on a screen: use it alone, with --on if it is about an element.");
+      if (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(id)) fail("--changed is about one screen or item: <board>/<screen> --changed \"…\" [--on <name>].");
+      const c = addComment(root, { target: id, anchor: v.on || "", at: [1, 0], text: v.changed, by: "agent", changed: true });
+      return { data: { comment: c }, text: `The canvas says what changed on ${id}: ${c.id}. It leaves when the user sees it or approves the screen. An answer of the user makes it a comment that waits for you.` };
+    }
     if (v.ask !== undefined) {
       if (v.reply !== undefined || v.resolve || v.reopen) fail("--ask starts a conversation: use it alone, with --on if it is about an element.");
       // A name with a screen or an item is about it; anything else is a whole board, proposal or option.
@@ -125,7 +133,7 @@ const RUN = {
       const c = addComment(root, { target: id, ...(whole ? { whole } : { anchor: v.on || "", at: [1, 0] }), text: v.ask, by: "agent" });
       return { data: { comment: c }, text: `Asked the user on ${id}: ${c.id}.` };
     }
-    if (v.on !== undefined) fail("--on goes with --ask.");
+    if (v.on !== undefined) fail("--on goes with --ask or --changed.");
     const c = changeComment(root, id, v);
     const project = v.reply === undefined ? null : load(root);
     const about = project?.comments.find((x) => x.id === id).target;

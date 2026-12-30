@@ -89,9 +89,10 @@ When the user asks for the changes:
 6. Leave it open: the user resolves it. Use `--resolve` only when they ask.
 7. **You have a question about a screen?** Ask it there: `muza comment <board>/<screen> --ask "..." --on <data-mk>`. Use it for a choice that changes the drawing, one question each, at most two or three by delivery; the rest goes in the chat. The answer comes as a comment that waits for you.
    A question about a whole board, proposal or option goes to its name: `muza comment trip/A --ask "..."`.
-8. **A decision of the user resolves the open comments it covers.** `muza status` lists apart the ones you had not answered: they still count. After a choice, apply them when you draw the real screens. If one changes a screen that is approved, propose the change in an alternative. From the archive, only take it into account. Then answer each one, and it stays closed.
-9. "The whole" in place of an element is a comment about all of it: the screen, the option, the proposal or the board.
-10. A comment with no place points to an element that is gone. Read it and answer it all the same.
+8. **You changed something that no comment asked for,** on your own or because the user asked in the chat? Say what is different, where it is: `muza comment <board>/<screen> --changed "The button shows the total" --on <data-mk>`. One short sentence for each element that matters to the user, at most four or five by delivery; without `--on` it is about the whole screen. Not for what answers a comment (the reply already says it), nor for a new screen. The newest one takes the place of the one before on the same element. If the user answers, it comes as a comment that waits for you.
+9. **A decision of the user resolves the open comments it covers.** `muza status` lists apart the ones you had not answered: they still count. After a choice, apply them when you draw the real screens. If one changes a screen that is approved, propose the change in an alternative. From the archive, only take it into account. Then answer each one, and it stays closed.
+10. "The whole" in place of an element is a comment about all of it: the screen, the option, the proposal or the board.
+11. A comment with no place points to an element that is gone. Read it and answer it all the same.
 
 ## Principles
 
