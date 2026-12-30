@@ -8,7 +8,7 @@ import { statOf, together } from "./memo.mjs";
 import { MuzaError } from "./store.mjs";
 import { letter } from "./proposals.mjs";
 import { affects, contentOf, load, notesOf, seen, uses } from "./project.mjs";
-import { addComment, approve, changeComment, choose, decide, reopen } from "./actions.mjs";
+import { addComment, approve, archive, changeComment, choose, decide, decisionOf, undo } from "./actions.mjs";
 import { album, nameOf } from "./photos.mjs";
 import { BIGGEST } from "./scan.mjs";
 import { specimen } from "./specimen.mjs";
@@ -45,11 +45,12 @@ function screenHtml(html, height, script) {
 
 // What the page may write. Who writes there is the user, whatever the request says.
 const WRITES = new Map(Object.entries({
-  comment: (root, { target, anchor, at, text, steps }) => ({ comment: addComment(root, { target, anchor, at, text, steps }) }),
+  comment: (root, { target, anchor, at, text, steps, whole, round, option }) => ({ comment: addComment(root, { target, anchor, at, text, steps, whole, round, option }) }),
   change: (root, { id, reply, resolve, reopen }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, by: "user" }) }),
   approve: (root, { target, seen: shown }) => approve(root, target, { seen: shown, page: true }),
   choose: (root, { proposal, round, option, seen: shown }) => choose(root, { proposal, round, option, seen: shown }),
-  reopen: (root, { proposal }) => reopen(root, { proposal }),
+  archive: (root, { target, why }) => archive(root, target, { why, page: true }),
+  undo: (root, { target, decision }) => undo(root, target, { page: true, decision: decision ?? "" }),
   decide: (root, { target, at, index, decision }) => ({ difference: decide(root, { target, at, index, decision }) }),
 }));
 const LIMIT = 100000;
@@ -98,7 +99,8 @@ const photoOf = (i, address, shape) => nameOf([i.target, address, shape, version
 const stampOf = (i) => filesOf(i).map(statOf).map((s) => (s ? `${s.ino} ${s.size} ${s.mtimeNs} ${s.ctimeNs}` : "")).join("\n");
 // What the page needs to draw: boards and components in the same shape. "photos" is the album of an open canvas.
 export function forPage(project, base, photos = null) {
-  const { root, config, items, problems, comments, proposals, archived } = project;
+  const { root, config, items, problems, comments, proposals, archived, filed } = project;
+  const story = (id) => (archived.has(id) && filed[id] ? { filed: { id: decisionOf(filed[id]), at: filed[id].at, why: filed[id].why || "" } } : {});
   const told = new Map(); // Each note goes once, and each screen says which ones are its own.
   const number = (note) => told.get(note) ?? told.set(note, told.size).get(note);
   // What the user may still decide about an item is in a proposal, and the item leads there.
@@ -117,7 +119,7 @@ export function forPage(project, base, photos = null) {
     const photo = photos && src ? again() : "";
     if (photo) screens.set(photo, { frame: { target: i.target, kind: i.kind, src, width, view, fixed }, again, stamp: () => stampOf(i), archived: archived.has(i.board) });
     return {
-      id: i.id, target: i.target, screen: i.id, kind: i.kind, name: i.name, width, view, fixed, situation: i.situation, alternativeOf: i.alternativeOf, version: v, stamp: i.hash, proposals: asked(i),
+      id: i.id, target: i.target, screen: i.id, kind: i.kind, name: i.name, width, view, fixed, situation: i.situation, decision: decisionOf(project.approvals[i.target]), alternativeOf: i.alternativeOf, version: v, stamp: i.hash, proposals: asked(i),
       src, photo, tall: photo ? photos.tall(photo) : 0,
       seen: seen(i), page: path.basename(i.file), notes: notesOf(project, i).map(number), audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }),
       problems: problems.filter((p) => p.target === i.target).map((p) => p.message),
@@ -132,7 +134,7 @@ export function forPage(project, base, photos = null) {
   const boards = project.boards.filter((b) => !isProposal(b)).toSorted((a, b) => place(a) - place(b)).map((b) => {
     // In the archive nothing is decided any more: the alternatives stay beside their screen.
     const own = items.filter((i) => i.board === b.id && (!i.official || archived.has(b.id)));
-    return { id: b.id, name: b.name, group: "screens", archived: project.archived.has(b.id), frames: own.map(frame), problems: troubles(b.id) };
+    return { id: b.id, name: b.name, group: "screens", archived: project.archived.has(b.id), ...story(b.id), frames: own.map(frame), problems: troubles(b.id) };
   });
   boards.push({ id: "system/tokens", name: "Tokens", group: "foundations", frames: items.filter((i) => i.kind === "tokens" && !i.official).map(frame), problems: problems.filter((p) => p.target === "system").map((p) => p.message) });
   const components = items.filter((i) => i.kind === "component");
@@ -142,14 +144,14 @@ export function forPage(project, base, photos = null) {
     const idOf = (i) => (i.board === p.id ? i.id : i.target);
     const now = new Set(p.rounds.flatMap((r) => r.current));
     const all = new Set(p.rounds.flatMap((r) => [...r.current, ...r.options.flatMap((o) => o.items)]));
-    boards.push({ id: p.id, name: p.name, group: "proposals", archived: archived.has(p.id), choice: p.choice && { round: p.choice.round, option: p.choice.option, final: Boolean(p.choice.replaced) },
-      rounds: p.rounds.map((r) => ({ current: r.current.map(idOf), options: r.options.map((o, n) => ({ letter: letter(n), name: o.name, change: o.change, frames: o.items.map(idOf) })) })),
+    boards.push({ id: p.id, name: p.name, group: "proposals", archived: archived.has(p.id), ...story(p.id), choice: p.choice && { id: decisionOf(p.choice), round: p.choice.round, option: p.choice.option }, last: project.choices[p.id] && { id: decisionOf(project.choices[p.id]), round: project.choices[p.id].round, option: project.choices[p.id].option },
+      rounds: p.rounds.map((r) => ({ done: Boolean(r.replaced?.size), current: r.current.map(idOf), options: r.options.map((o, n) => ({ letter: letter(n), name: o.name, change: o.change, frames: o.items.map(idOf) })) })),
       frames: [...all].map((i) => ({ ...frame(i), id: idOf(i), current: now.has(i), replaces: i.official?.name || "" })), problems: p.implicit ? [] : troubles(p.id) });
   }
   photos?.now(screens);
   return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, boards, notes: [...told.keys()], comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map((c) => {
     const foreign = proposals.some((p) => p.id === c.place) && c.board !== c.place;
-    return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: foreign ? c.target : c.screen, anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor };
+    return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: c.proposal && c.place.startsWith("~") ? "" : foreign && c.screen ? c.target : c.screen, anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor, ...(c.whole ? { whole: true, round: c.round, option: c.option } : {}), ...(c.closed ? { closed: c.closed.by, pending: c.pending } : {}) };
   }) };
 }
 

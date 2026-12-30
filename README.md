@@ -75,7 +75,7 @@ Then ask your agent, in your language:
 
 A blue dot shows what changed since you last opened each screen. When the agent needs a decision from you, it may ask with a comment on the screen.
 
-As the boards grow in number, the agent arranges them in groups on the sidebar. What is out of use goes to the archive when you ask: it still opens, only for reading, and waits for nobody.
+As the boards grow in number, the agent arranges them in groups on the sidebar. What is out of use, or a proposal where nothing served, goes to the archive with one click, and a reason if you want: it still opens, only for reading, and comes back with another click. An approval or a choice made by mistake is undone on the canvas too, and what it replaced comes back.
 
 When you want to know if the app still looks like the design, ask for an audit. The agent opens the app, compares and writes a report. The screen gets the mark "does not conform", and you decide for each difference, once even when several screens have it: fix the app, or change the design. Nothing is checked by itself.
 

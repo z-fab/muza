@@ -22,10 +22,15 @@ html,body{height:100%}
 body{display:grid;grid-template-columns:236px minmax(0,1fr);overflow:hidden}
 body.no-side{grid-template-columns:minmax(0,1fr)}
 body.no-side .side{display:none}
-.main{display:grid;grid-template-rows:44px minmax(0,1fr);min-width:0;min-height:0}
+.main{display:grid;grid-template-rows:44px auto minmax(0,1fr);min-width:0;min-height:0}
 .top{display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--line);min-width:0}
 .trail{display:flex;align-items:center;gap:4px;min-width:0;flex:1;white-space:nowrap}
 .trail b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.main>.stage{grid-row:3}
+/* What was archived, when and why, with the way back. */
+.filed{grid-row:2;display:flex;align-items:center;gap:12px;padding:8px 12px 8px 16px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.filed p{margin:0;flex:1;min-width:0;max-height:54px;overflow:auto;overflow-wrap:anywhere;color:var(--ink2)}
+.filed b{font-weight:600;color:var(--ink);margin-right:4px}
 .stage{position:relative;container-type:inline-size;overflow:hidden;background:var(--canvas) radial-gradient(var(--dots) 1px,transparent 1.5px) 0 0/24px 24px;touch-action:none;user-select:none;-webkit-user-select:none}
 .stage.space,.stage.space *{cursor:grab!important}
 .stage.drag,.stage.drag *{cursor:grabbing!important}
@@ -55,11 +60,12 @@ body.no-side .side{display:none}
 .proto .stage{background-image:none}
 body.proto{grid-template-columns:minmax(0,1fr)}
 .proto .main{grid-template-rows:minmax(0,1fr)}
-.proto :is(.side,.top,#bar,#areas){display:none}
+.proto .main>.stage{grid-row:1}
+.proto :is(.side,.top,.filed,#bar,#areas){display:none}
 .proto .frame:not(.on){visibility:hidden}
 .m-use{touch-action:auto}
 .m-use .frame.on iframe{pointer-events:auto}
-@media(max-width:860px){body{grid-template-columns:190px minmax(0,1fr)}#toggle-list>span:first-of-type{display:none}}
+@media(max-width:860px){body{grid-template-columns:190px minmax(0,1fr)}.top>.text>span:first-of-type{display:none}}
 
 /* == button */
 .icon{width:28px;height:28px;display:inline-grid;place-items:center;color:var(--ink2);flex:none}
@@ -167,21 +173,25 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 .area:is(.option,.now){container-type:inline-size}
 .area.now{border-style:solid;border-color:var(--line2);background:none}
 .area header{display:flex;align-items:center;gap:4px;height:28px;font-size:13px}
-.area header b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.area header .btn{pointer-events:auto}
+.area header b{flex:0 1 auto;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.area header :is(.btn,.icon,.pin){pointer-events:auto}
+.area header .quiet{margin-left:auto}
+.m-comment .area header [data-head]{pointer-events:auto;cursor:crosshair;text-decoration:underline;text-decoration-color:var(--pin);text-underline-offset:4px}
 .letter{flex:none;min-width:20px;height:20px;margin-right:4px;padding:0 4px;border-radius:4px;background:var(--area);color:var(--bg);font-size:12px;font-weight:600;font-style:normal;display:grid;place-items:center}
 .area[data-level=name] header{height:18px;font-size:12px}
 .area[data-level=name] .letter{min-width:16px;height:16px;font-size:11px}
-.area[data-level=name] :is(.btn,.won),.area[data-level=letter] header,.area[data-level=letter]>b{display:none}
+.area[data-level=name] :is(.btn,.icon,.won),.area[data-level=letter] header,.area[data-level=letter]>b{display:none}
 .letter.far{min-width:0;margin:0;padding:0;line-height:1;pointer-events:none}
 .letter.far.ours{background:var(--ok)}
-.btn.quiet{border-color:transparent;background:none;padding:0 8px}
+.btn.quiet{border-color:transparent;background:none;padding:0 4px}
 .btn.quiet:hover{background:var(--bg)}
 .won{display:inline-flex;align-items:center;gap:4px;color:var(--ok);font-weight:600;font-size:12px}
 .won svg{width:14px;height:14px;stroke-width:2}
 .area.chosen{border:1.5px solid var(--ok);background:color-mix(in srgb,var(--ok) 6%,transparent);box-shadow:0 0 0 1px var(--ok)}
 .chosen .letter{background:var(--ok)}
 @container (max-width:290px){.area .quiet span{display:none}}
+/* The name of the option comes before the balloon: in the Comment mode, the name does the same. */
+@container (max-width:300px){.area .icon{display:none}}
 @container (max-width:200px){.area .quiet{display:none}}
 @container (max-width:140px){.area .btn,.area .won{display:none}}
 /* The round, beside the name of the proposal. */
@@ -244,6 +254,10 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 .pin.done,:root[data-theme=dark] .pin.done{background:var(--bg);color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--line2),0 1px 3px rgba(0,0,0,.15)}
 .label .pin.loose,:root[data-theme=dark] .label .pin.loose{flex:none;margin:0;width:20px;height:20px;font-size:11px;background:var(--bg);color:var(--pin);box-shadow:none;border:1.5px dashed var(--pin)}
 .label .pin.loose:is(.on,.used){border-style:solid}
+/* On the whole: next to the name of what it is about. */
+.pin.whole{flex:none;margin:0;width:20px;height:20px;font-size:11px}
+.pin.whole:not(.done,.on){box-shadow:none}
+.area[data-level=name] .pin.whole{width:16px;height:16px}
 #marks .pin.new{pointer-events:none}
 .mark{width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:4px;background:var(--warn);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;box-shadow:0 0 0 1.5px #fff,0 2px 6px rgba(0,0,0,.3)}
 :root[data-theme=dark] .mark{color:#1d1d20}
@@ -278,6 +292,11 @@ textarea:focus{outline:2px solid var(--focus);outline-offset:-1px}
 #pop.confirm{width:320px}
 #pop.uses{width:240px}
 #pop:is(.confirm,.uses) p{margin:0;overflow-wrap:anywhere}
+#pop.confirm h2{margin:0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+#pop.confirm label{display:grid;gap:4px;font-size:12px;color:var(--ink2)}
+#pop.confirm textarea{height:58px;font-size:13px;color:var(--ink)}
+#pop.confirm .soft,.kept{color:var(--ink2);font-size:12px}
+.turn.kept{padding-bottom:8px}
 .reached{display:grid;gap:8px;justify-items:start}
 .reached h3{margin:0;font-size:12px;font-weight:500;color:var(--ink3)}
 
@@ -326,7 +345,8 @@ h3.group{font-size:12px;color:var(--ink3);padding:12px 16px 4px;margin:0;font-we
 .request span{flex:1}
 #outdated{position:absolute;left:50%;top:12px;z-index:8;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:6px;padding:8px 12px;box-shadow:var(--shadow)}
 #outdated .btn{margin-left:12px;color:var(--ink)}
-#toast{position:absolute;left:calc((100% - var(--covered,0px))/2);bottom:60px;z-index:7;transform:translateX(-50%);width:max-content;overflow-wrap:anywhere;max-width:min(460px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:6px;padding:8px 12px;box-shadow:var(--shadow)}
+#toast{position:absolute;left:calc((100% - var(--covered,0px))/2);bottom:60px;z-index:7;transform:translateX(-50%);width:max-content;overflow-wrap:anywhere;max-width:min(460px,calc(100% - 32px));background:var(--ink);color:var(--bg);border-radius:6px;padding:8px 12px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px}
+#toast button{flex:none;padding:2px 4px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 
 /* == shortcuts */
 dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);padding:0;width:min(680px,calc(100vw - 32px));box-shadow:0 0 0 1px var(--line2),var(--shadow)}

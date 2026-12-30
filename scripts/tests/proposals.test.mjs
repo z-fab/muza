@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { addComment, approve, changeComment, choose, reopen } from "../lib/actions.mjs";
+import { addComment, approve, changeComment, choose, undo } from "../lib/actions.mjs";
 import { load } from "../lib/project.mjs";
 import { serve } from "../lib/server.mjs";
 import { at, json, page, project, put, readJson, run } from "./helpers.mjs";
@@ -96,9 +96,9 @@ test("a decided proposal is only for reading, until it is reopened or has a new 
   const c = addComment(root(repo), { target: "trip/c", at: [0, 0], text: "Hi" });
   approve(root(repo), "trip/A", { said: "this" });
   assert.throws(() => addComment(root(repo), { target: "trip/c", at: [0, 0], text: "More" }), /decided/);
-  assert.throws(() => changeComment(root(repo), c.id, { reply: "x" }), /decided/);
+  assert.throws(() => changeComment(root(repo), c.id, { reopen: true }), /decided/);
   assert.throws(() => approve(root(repo), "trip/1A", { said: "other" }), /decided/);
-  reopen(root(repo), { proposal: "trip" });
+  undo(root(repo), "trip", { page: true });
   changeComment(root(repo), c.id, { reply: "x" });
   approve(root(repo), "trip/A", { said: "this" });
   trip(repo, [...ROUNDS, { options: [option("Mix", "d")] }], ["a", "a-2", "b", "c", "d"]);
@@ -119,9 +119,7 @@ test("approving an option changes all its screens and keeps what there was", asy
   assert.deepEqual(load(root(repo)).items.filter((i) => i.board === "home").map((i) => [i.id, i.situation]), [["desktop", "approved"], ["mobile", "approved"]]);
   assert.deepEqual((await json(repo, "check")).data.errors, []);
   const p = (await (await state(t, repo))()).boards.find((b) => b.id === "fresh");
-  assert.deepEqual(p.rounds, [{ current: ["before-home-desktop", "before-home-mobile"], options: [{ letter: "A", name: "Both", change: true, frames: ["home/desktop", "home/mobile"] }] }]);
-  assert.equal(p.choice.final, true);
-  assert.throws(() => reopen(root(repo), { proposal: "fresh" }), /another proposal/);
+  assert.deepEqual(p.rounds, [{ done: true, current: ["before-home-desktop", "before-home-mobile"], options: [{ letter: "A", name: "Both", change: true, frames: ["home/desktop", "home/mobile"] }] }]);
 });
 test("an option with a problem in one screen changes none", async (t) => {
   const repo = await project(t);

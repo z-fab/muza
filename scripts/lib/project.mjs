@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { memo, once, together } from "./memo.mjs";
 import { MuzaError, inside, readJson } from "./store.mjs";
-import { placeOf, readProposals } from "./proposals.mjs";
+import { letter, listedNames, placeOf, readProposals } from "./proposals.mjs";
 import { BIGGEST, changedTokens, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -60,9 +60,17 @@ function read(root) {
   const choices = json("choices.json", {}, "choices");
   for (const [id, c] of Object.entries(choices)) {
     const names = (v) => v === undefined || (isObject(v) && Object.values(v).every(isText));
-    if (isObject(c) && [c.round, c.option].every((n) => Number.isInteger(n) && n >= 0) && isSize(c.rounds) && isDate(c.at) && (isText(c.said) || c.by === "page") && names(c.replaced) && names(c.before)) continue;
+    if (isObject(c) && [c.round, c.option].every((n) => Number.isInteger(n) && n >= 0) && isSize(c.rounds) && isDate(c.at) && (isText(c.said) || c.by === "page") && names(c.replaced) && names(c.before)
+      && (c.past === undefined || (Array.isArray(c.past) && c.past.every((d) => isObject(d) && Number.isInteger(d.round) && isSize(d.rounds) && isObject(d.replaced) && names(d.replaced) && names(d.before))))) continue;
     add("bad_choice", "choices", `The choice in ${id} in choices.json is not complete. Choices are written by the canvas and by "muza approve", never by hand.`);
     delete choices[id];
+  }
+  // What the user archived on the canvas or in the chat. "archive" of config.json, written by hand, holds too.
+  const filed = json("archive.json", {}, "archive");
+  for (const [id, f] of Object.entries(filed)) {
+    if (isObject(f) && isText(f.id) && isDate(f.at) && (isText(f.said) || f.by === "page") && (f.why === undefined || isText(f.why)) && (f.options === undefined || (Array.isArray(f.options) && f.options.every(isText)))) continue;
+    add("bad_archive", "archive", `What archive.json says of ${id} is not complete. It is written by the canvas and by "muza approve --archive", never by hand.`);
+    delete filed[id];
   }
   const items = [];
   const comments = [];
@@ -76,9 +84,11 @@ function read(root) {
     const data = json(`${dir}/comments.json`, { comments: [] }, board);
     if (!Array.isArray(data.comments)) return add("bad_json", board, `${dir}/comments.json has no "comments" list.`);
     data.comments.forEach((c, index) => {
-      const right = isObject(c) && [c.id, c.screen, c.text].every(isText) && typeof c.anchor === "string" && isPoint(c.at) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by)
+      // A comment on the whole has no point: of a screen, of an option of a round, or of the board itself.
+      const place = isObject(c) && (c.whole === true ? (c.screen === undefined || isText(c.screen)) && (c.option === undefined ? c.round === undefined : [c.round, c.option].every((n) => Number.isInteger(n) && n >= 0)) : isText(c.screen) && typeof c.anchor === "string" && isPoint(c.at));
+      const right = place && [c.id, c.text].every(isText) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by)
         && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
-      if (right) comments.push({ ...c, replies: c.replies || [], board, target: `${board}/${c.screen}` });
+      if (right) comments.push({ ...c, ...(c.whole ? { screen: c.screen || "", anchor: "", at: [0, 0] } : {}), replies: c.replies || [], board, target: c.screen ? `${board}/${c.screen}` : c.option === undefined ? board : `${board}/${c.round + 1}${letter(c.option)}` });
       else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "muza comment", never by hand.`);
     });
   };
@@ -200,6 +210,7 @@ function read(root) {
   }
   if (config.archive !== undefined && !Array.isArray(config.archive)) wrong('"archive" is a list of boards');
   const archived = new Set((Array.isArray(config.archive) ? config.archive : []).filter((id) => known(id, '"archive"') === true));
+  for (const id of Object.keys(filed)) if (boards.some((b) => b.id === id)) archived.add(id);
 
   for (const i of items) {
     i.hash = fingerprint(i);
@@ -214,23 +225,31 @@ function read(root) {
     i.situation = !a ? "draft" : a.hash === i.hash && !i.sharedChanged.length ? "approved" : "changed";
   }
   for (const i of items) i.official = i.alternativeOf ? items.find((o) => o.board === i.board && o.kind === i.kind && o.id === i.alternativeOf && !o.alternativeOf) || null : null;
+  const listed = listedNames(boards);
+  // A change with no board of its own is archived with the alternatives it had: a new one opens it again.
+  for (const [id, f] of Object.entries(filed)) {
+    const own = id.startsWith("~") ? items.filter((i) => i.official && `~${i.official.target}` === id && !listed.has(i.target)) : [];
+    if (own.length && own.every((i) => f.options?.includes(i.target))) archived.add(id);
+  }
   // The number a person sees. The canvas shows the Design System one item at a time, with its alternatives.
   const proposals = readProposals({ boards, items, choices, archived, add });
   const counts = {};
   const named = new Map(items.map((i) => [i.target, i]));
   for (const c of comments) {
     const own = named.get(c.target);
-    const shown = own ? placeOf({ proposals, archived }, own) : c.board === "system" ? `system/${c.screen}` : c.board;
+    const shown = own && c.proposal && proposals.some((p) => p.id === `~${own.target}`) ? `~${own.target}` : own ? placeOf({ proposals, archived }, own) : c.board === "system" ? `system/${c.screen}` : c.board;
     c.place = shown;
     c.n = counts[shown] = (counts[shown] || 0) + 1;
   }
   for (const c of comments) {
     const i = named.get(c.target);
-    c.placed = Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
+    c.placed = c.whole ? Boolean(i) || !c.screen : Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
     c.byScript = Boolean(i) && !c.placed && i.kind !== "tokens" && namesByScript(i.scan);
     c.waitsFor = (c.replies.at(-1)?.by ?? c.by) === "agent" ? "user" : "agent";
+    // A decision closed it before the agent answered: the agent still has to take it into account.
+    c.pending = c.status === "resolved" && Boolean(c.closed) && c.waitsFor === "agent";
   }
-  return { root, config, approvals, choices, boards, proposals, groups, archived, items, comments, problems };
+  return { root, config, approvals, choices, filed, boards, proposals, groups, archived, items, comments, problems };
 }
 
 // The files that an item uses outside its own folder and that are not approved apart, as the tokens and the

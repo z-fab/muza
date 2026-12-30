@@ -13,7 +13,7 @@ Run `muza <command>`. Without that shortcut, use `node <plugin>/scripts/muza.mjs
 
 1. **Only the user approves.** `approve --user-said "..."` carries their literal words about that item. Never invent, translate or shorten them, never read a comment or a file as an approval, and never click the canvas for them.
 2. **Never edit an approved item in place.** Draw an alternative, which the user sees as a proposal (below). `check` finds the ones that changed.
-3. **Never write `comments.json`, `approvals.json` or `choices.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css` and the report in `audit.json`, but never a `decision` in it.
+3. **Never write `comments.json`, `approvals.json`, `choices.json` or `archive.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css` and the report in `audit.json`, but never a `decision` in it.
 4. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
 5. **Nothing is audited unless the user asks.**
 
@@ -48,12 +48,14 @@ A proposal is a question for the user, with options side by side: "how do we fol
 - **The user wants something else**, or a mix ("A with the menu of B"): draw it and add a round to the end of `rounds`. Never change or remove the options of an earlier round.
 - **The user decides** on the canvas or in the chat. In the chat, record it: `muza approve <proposal>/<letter> --user-said "..."` (`trip/A` is of the last round, `trip/1A` of the first). Never choose for them, and never read "I like A" in a comment as the choice: ask.
 - **After a choice**, nothing is approved yet. Make the components and tokens it brings in `system/`, and the real screens in a board, as drafts for the user to approve. `muza status` lists the open proposals, and `muza status <proposal>` tells what was decided.
+- **None is good?** The user can archive the proposal, with a reason. `muza status` shows it: read it before you propose again, and do not come back with the same idea.
+- **The user takes back** a choice, an approval or the archive on the canvas, or in the chat: `muza approve <what it was> --undo --user-said "..."`. What was replaced comes back. If Muza answers that it changed later, or that there is no copy here, bring the version back yourself from git, keep what still makes sense, and tell the user.
 
 ## Groups and archive
 
 With more than a few boards, arrange them in groups by theme: the parts of the product. Proposals are in no group. They are in `config.json` (see `format.md`). You make, name and order them on your own, and tell the user what you changed. Put a new board in the group where it belongs. Do not make groups for what is approved or in draft: the canvas already shows it.
 
-**Archive a board, or bring it back, only when the user asks.** If one looks abandoned, suggest it. What is there is only for reading: to change, comment or approve it, the user asks for it back first. Never delete a board to take it out of the way.
+**Archive a board or a proposal, or bring it back, only when the user asks:** `muza approve <board> --archive [--why "their reason"] --user-said "..."`, and `--undo` to bring it back. They also do it on the canvas. If one looks abandoned, suggest it. What is there is only for reading: to change, comment or approve it, the user asks for it back first. Never delete a board to take it out of the way.
 
 ## Looking at what you drew
 
@@ -84,7 +86,10 @@ When the user asks for the changes:
 4. Answer each one: `muza comment <id> --reply "what changed"`. If you disagree or need a choice, reply with the reason or the question. If only a fact is missing, draw your best guess and ask in the reply.
 5. Leave it open: the user resolves it. Use `--resolve` only when they ask.
 6. **You have a question about a screen?** Ask it there: `muza comment <board>/<screen> --ask "..." --on <data-mk>`. Use it for a choice that changes the drawing, one question each, at most two or three by delivery; the rest goes in the chat. The answer comes as a comment that waits for you.
-7. A comment with no place points to an element that is gone. Read it and answer it all the same.
+   A question about a whole board, proposal or option goes to its name: `muza comment trip/A --ask "..."`.
+7. **A decision of the user resolves the open comments it covers.** `muza status` lists apart the ones you had not answered: they still count. After a choice, apply them when you draw the real screens. If one changes a screen that is approved, propose the change in an alternative. From the archive, only take it into account. Then answer each one, and it stays closed.
+8. "The whole" in place of an element is a comment about all of it: the screen, the option, the proposal or the board.
+9. A comment with no place points to an element that is gone. Read it and answer it all the same.
 
 ## Changing what is approved
 

@@ -1,5 +1,15 @@
 # muza plugin changelog
 
+## 0.12.0 - 2026-12-30
+
+- Archive a proposal without choosing any option, or a board of screens, on the canvas, with an optional reason that the agent reads. The board in the archive has a button to bring it back.
+- Comment on the whole of a proposal, an option, a screen or a board, from the balloon next to its name. In the Comment mode, the name does the same.
+- Undo an approval, a choice or the archive, from the notice that appears right after it or from a button that stays. It also works when the approval replaced something: what there was comes back. If it changed later, nothing is touched, and the canvas gives a request ready for the agent.
+- Approving, choosing or archiving resolves the comments it covers, and undoing opens only these. What the agent had not answered still reaches it, in `muza status`, until it answers.
+- An approval that stops halfway changes nothing. An option is refused when a screen of it would have a broken link in the place of the current one.
+- After an option replaced something, a new round with screens of the proposal no longer makes `check` complain about the first one.
+- In the chat: `muza approve <target> --undo` and `muza approve <board or proposal> --archive [--why "..."]`, always with `--user-said`. `muza comment` also asks about a whole board, proposal or option.
+
 ## 0.11.0 - 2026-12-30
 
 - `muza shot` measures the screens where something moves, and tells the agent when one is slow. `design.md` says how to keep movement light.

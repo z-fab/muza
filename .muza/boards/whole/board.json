@@ -1,0 +1,108 @@
+{
+  "name": "Arquivar, comentar o todo e desfazer",
+  "screens": [
+    {
+      "id": "comment",
+      "name": "Comentar o todo",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "talk.all",
+          "title": "Comentar a proposta ou o board",
+          "trigger": "Clique no balão ao lado do nome",
+          "effect": "A caixa abre presa ao nome, sem pedir um ponto. O pino fica ali e aparece em todas as rodadas"
+        },
+        {
+          "anchor": "talk.contagem",
+          "title": "Comentar uma opção",
+          "trigger": "Clique no balão da opção, ou no nome dela no modo Comentar",
+          "effect": "O pino fica ao lado do nome da opção, só na rodada dela"
+        }
+      ]
+    },
+    {
+      "id": "archive",
+      "name": "Arquivar",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "top.archive",
+          "title": "Arquivar",
+          "trigger": "Clique em Arquivar",
+          "effect": "A caixa abre com o motivo opcional e quantos comentários serão resolvidos. Confirmar leva a proposta para o Arquivo"
+        }
+      ]
+    },
+    {
+      "id": "archived",
+      "name": "Proposta arquivada",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "filed.back",
+          "title": "Trazer de volta",
+          "trigger": "Clique em Trazer de volta",
+          "effect": "A proposta volta para as abertas e os comentários resolvidos ao arquivar reabrem"
+        }
+      ]
+    },
+    {
+      "id": "chosen",
+      "name": "Escolhida, com desfazer",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "notice",
+          "title": "Desfazer no aviso",
+          "trigger": "Logo depois de escolher, aprovar ou arquivar",
+          "effect": "O aviso diz o que mudou e quantos comentários foram resolvidos. Desfazer volta tudo",
+          "duration": "aviso por 8s; no protótipo ele não some sozinho"
+        },
+        {
+          "anchor": "top.reopen",
+          "title": "Desfazer depois",
+          "trigger": "Clique em Desfazer escolha",
+          "effect": "O mesmo do aviso, sem prazo"
+        },
+        {
+          "anchor": "pins.contagem",
+          "title": "Comentário resolvido pela escolha",
+          "trigger": "Clique no pino",
+          "effect": "A conversa diz que foi resolvido ao escolher e que o agente ainda vai considerar"
+        }
+      ]
+    },
+    {
+      "id": "screen",
+      "name": "Aprovar e desfazer uma tela",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "undo.desktop",
+          "title": "Desfazer a aprovação",
+          "trigger": "Clique em Desfazer aprovação",
+          "effect": "A tela volta a rascunho e os comentários resolvidos pela aprovação reabrem"
+        }
+      ]
+    },
+    {
+      "id": "blocked",
+      "name": "Quando não dá para desfazer",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "top.reopen",
+          "title": "Os arquivos mudaram depois",
+          "trigger": "Clique em Desfazer escolha",
+          "effect": "Nada muda. A caixa diz por quê e copia um pedido pronto para o agente"
+        }
+      ]
+    }
+  ]
+}

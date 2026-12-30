@@ -4,10 +4,10 @@ const sameDifference = (a, b) => Boolean(a.title) && a.title === b.title && a.ex
 const framesOf = (data, target) => data.boards.flatMap((b) => b.frames.filter((f) => f.target === target).map((f) => ({ b, f })));
 
 const SHOWS = {
-  comment(data, { id, board, frame, body, at, saved }) {
+  comment(data, { id, board, frame, frameName, body, at, saved }) {
     const b = data.boards.find((x) => x.id === board);
     const n = data.comments.filter((c) => c.board === board).length + 1;
-    data.comments.push({ id, n, by: "user", target: body.target, board, frame, boardName: b?.name || board, frameName: b?.frames.find((f) => f.id === frame)?.name || frame, anchor: body.anchor, at: body.at, text: body.text, steps: body.steps, status: "open", created: at, replies: [], placed: true, waitsFor: "agent", saving: !saved });
+    data.comments.push({ id, n, by: "user", target: body.target, board, frame, boardName: b?.name || board, frameName: frameName || b?.frames.find((f) => f.id === frame)?.name || frame, anchor: body.anchor || "", at: body.at || [0, 0], text: body.text, steps: body.steps || [], ...(body.whole ? { whole: true, round: body.round, option: body.option } : {}), status: "open", created: at, replies: [], placed: true, waitsFor: "agent", saving: !saved });
   },
   change(data, { on, body, at, saved }) {
     const c = data.comments.find((x) => x.id === on);
@@ -16,10 +16,13 @@ const SHOWS = {
       c.replies.push({ by: "user", at, text: body.reply, saving: !saved });
       c.waitsFor = "agent";
     }
-    if (body.resolve || body.reopen) c.status = body.resolve ? "resolved" : "open";
+    if (!body.resolve && !body.reopen) return;
+    c.status = body.resolve ? "resolved" : "open";
+    delete c.closed;
+    delete c.pending;
   },
   approve(data, { body }) {
-    for (const { f } of framesOf(data, body.target)) f.situation = "approved";
+    for (const { f } of framesOf(data, body.target)) Object.assign(f, { situation: "approved", deciding: true });
   },
   // A difference that is in several screens of the board is decided once.
   decide(data, { body }) {

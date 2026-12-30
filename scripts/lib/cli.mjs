@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { MuzaError, fail, findRoot } from "./store.mjs";
 import { affects, load } from "./project.mjs";
 import { check } from "./check.mjs";
-import { addComment, approve, changeComment, init } from "./actions.mjs";
+import { addComment, approve, archive, changeComment, init, undo } from "./actions.mjs";
 import { letter, nameOf } from "./proposals.mjs";
 import { open, running } from "./open.mjs";
 import { shot } from "./shot.mjs";
@@ -19,8 +19,8 @@ export const COMMANDS = {
   open: { usage: "[--no-browser]", about: "show the canvas in the browser; keeps running, so start it in the background", options: { "no-browser": flag } },
   shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--scroll <name>|<pixels>] [--at <ms>,<ms>…] [--element <name>] [--width <pixels>] [--dark] [--reduced-motion] [--out <folder>] | <address of the app> [--width <pixels>] [--scroll <pixels>] [--dark] [--reduced-motion] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { width: text, click: many, hover: text, focus: text, element: text, scroll: text, at: text, dark: flag, "reduced-motion": flag, out: text } },
   status: { usage: "[<board>|system]", about: "what waits for the user and for the agent; with a board, its open comments", args: "?", options: {} },
-  comment: { usage: '<id> [--reply "…"] [--resolve | --reopen] | <board>/<screen> --ask "…" [--on <name>]', about: "answer a comment, or ask the user something on a screen; the name is a data-mk", args: 1, options: { ask: text, on: text, reply: text, resolve: flag, reopen: flag } },
-  approve: { usage: '<board>/<screen> | system/<item> | <proposal>/<letter> --user-said "…"', about: "record the approval of the user, or the option they chose in a proposal: trip/A is of the last round, trip/1A of the first", args: 1, options: { "user-said": text } },
+  comment: { usage: '<id> [--reply "…"] [--resolve | --reopen] | <board>/<screen> --ask "…" [--on <name>] | <board> | <proposal>[/<letter>] --ask "…"', about: "answer a comment, or ask the user something on a screen, or on a whole board, proposal or option; the name is a data-mk", args: 1, options: { ask: text, on: text, reply: text, resolve: flag, reopen: flag } },
+  approve: { usage: '<board>/<screen> | system/<item> | <proposal>/<letter> --user-said "…" | <board> | <proposal> --archive [--why "…"] --user-said "…" | <any of them> --undo --user-said "…"', about: "record the approval of the user, or the option they chose in a proposal: trip/A is of the last round, trip/1A of the first; or what they archived, with the reason; or take back the last of these", args: 1, options: { "user-said": text, archive: flag, why: text, undo: flag } },
   check: { usage: "", about: "everything that is wrong in .muza/", options: {} },
 };
 const usage = (name) => `Usage: muza ${name} ${COMMANDS[name].usage}\n${COMMANDS[name].about}`;
@@ -30,46 +30,57 @@ const DECISION = { app: "fix the app", design: "change the design" };
 const MARK = { draft: "draft", approved: "approved", changed: "changed after the approval" };
 function status(root, board) {
   const project = load(root);
-  if (board && board !== "system" && !project.boards.some((b) => b.id === board)) fail(`There is no board "${board}". Boards: ${["system", ...project.boards.map((b) => b.id)].join(", ")}.`);
+  const told = ({ id, by = "user", target, place, proposal, anchor, at, text: said, steps = [], replies = [], placed, byScript, waitsFor, whole }) => ({ id, by, target: proposal && place.startsWith("~") ? place : target, ...(whole ? { whole } : { anchor, at }), text: said, steps, replies, placed, byScript, waitsFor });
+  // A change that no board lists has the name of its place: "~home/desktop".
+  const change = project.proposals.find((p) => p.implicit && p.id === board);
+  const members = change && change.rounds[0].options.flatMap((o) => o.items);
+  if (board && !change && board !== "system" && !project.boards.some((b) => b.id === board)) fail(`There is no board "${board}". Boards: ${["system", ...project.boards.map((b) => b.id)].join(", ")}.`);
   const { archived } = project;
   const isProposal = (id) => project.proposals.some((p) => p.id === id);
-  const items = project.items.filter((i) => (board ? i.board === board : !archived.has(i.board) && !isProposal(i.board))).map((i) => ({
+  const items = project.items.filter((i) => (change ? members.includes(i) || members[0].official === i : board ? i.board === board : !archived.has(i.board) && !isProposal(i.board))).map((i) => ({
     target: i.target, name: i.name, kind: i.kind, situation: i.situation, alternativeOf: i.alternativeOf || null, audit: i.audit || null,
     ...(i.kind === "screen" ? {} : { affects: affects(project, i.target) }),
   }));
-  const comments = project.comments.filter((c) => c.status === "open" && (board ? c.board === board : !archived.has(c.board)))
-    .map(({ id, by = "user", target, anchor, at, text: said, steps = [], replies = [], placed, byScript, waitsFor }) => ({ id, by, target, anchor, at, text: said, steps, replies, placed, byScript, waitsFor }));
+  const comments = project.comments.filter((c) => c.status === "open" && (board ? c.board === board || c.place === board : !archived.has(c.board) && !archived.has(c.place)))
+    .map(told);
+  // What a decision closed before the agent answered comes also from the archive and from what was decided.
+  const pending = project.comments.filter((c) => c.pending && (!board || c.board === board || c.place === board)).map((c) => ({ ...told(c), closed: c.closed.by }));
   const { errors, warnings } = check(root, project);
 
   const line = (i) => [`  ${i.target}: ${MARK[i.situation]}`, i.alternativeOf && `alternative of ${i.alternativeOf}`, i.audit && (i.audit.conforms ? "conforms" : `does not conform (${i.audit.differences.length})`),
     i.situation !== "approved" && i.affects?.length && `affects ${i.affects.join(", ")}`].filter(Boolean).join(" · ");
-  const talk = (c) => [`  ${c.id} · ${c.target} · ${c.anchor || "no element"}${c.placed ? "" : c.byScript ? " (made by a script)" : " (no place)"} · waits for the ${c.waitsFor}`, ...(c.steps.length ? [`    seen after: ${c.steps.map(step).join(", ")}`] : []), `    ${c.by}: ${c.text}`, ...c.replies.map((r) => `    ${r.by}: ${r.text}`)].join("\n");
+  const talk = (c) => [`  ${c.id} · ${c.target} · ${c.whole ? "the whole" : c.anchor || "no element"}${c.placed ? "" : c.byScript ? " (made by a script)" : " (no place)"} · waits for the ${c.waitsFor}`, ...(c.steps.length ? [`    seen after: ${c.steps.map(step).join(", ")}`] : []), `    ${c.by}: ${c.text}`, ...c.replies.map((r) => `    ${r.by}: ${r.text}`)].join("\n");
   const step = (s) => `${s.kind === "fill" ? "filled" : "clicked"} ${s.label ? JSON.stringify(s.label) : "an element"}${s.name ? ` (${s.name})` : ""}${s.times > 1 ? `, ${s.times} times` : ""}`;
   // An alternative waits inside its proposal.
   const waiting = items.filter((i) => (i.situation !== "approved" && !i.alternativeOf) || i.audit?.conforms === false);
-  const proposals = project.proposals.filter((p) => (board ? p.id === board || p.rounds.some((r) => r.options.some((o) => o.items.some((i) => i.board === board))) : !archived.has(p.id))).map((p) => ({
+  const proposals = project.proposals.filter((p) => (change ? p === change : board ? p.id === board || p.rounds.some((r) => r.options.some((o) => o.items.some((i) => i.board === board))) : !archived.has(p.id))).map((p) => ({
     id: p.implicit ? null : p.id, name: p.name, round: p.rounds.length, decided: p.choice ? { option: nameOf(p, p.choice.round, p.choice.option), at: p.choice.at, said: p.choice.said || null } : null,
     options: (p.rounds.at(-1)?.options || []).map((o, n) => ({ letter: letter(n), name: o.name, asks: o.change ? "approve" : "choose", as: p.implicit ? o.items[0].target : nameOf(p, p.rounds.length - 1, n), screens: o.items.map((i) => i.target) })),
   }));
   const offer = (p) => [`  ${p.name}${p.round > 1 ? `, round ${p.round}` : ""}${p.decided ? `: decided, ${p.decided.option}${p.decided.said ? ` · user: ${p.decided.said}` : ""}` : ""}`, ...p.options.map((o) => `    ${o.letter} ${o.name} · ${o.screens.join(", ")} · to ${o.asks}: ${o.as}`)].join("\n");
+  const why = (id) => (archived.has(id) && project.filed[id]?.why ? `: ${JSON.stringify(project.filed[id].why)}` : "");
+  const HOW = { approve: "approved", choose: "chose", archive: "archived" };
   const out = [];
-  if (board) out.push(archived.has(board) ? `${board} (archived)` : board, ...items.flatMap((i) => [line(i), ...(i.audit?.differences || []).filter((d) => !d.repeats).map((d) => `    ${d.title ? `${d.title}: ` : ""}${d.expected} → ${d.found}${d.anchor ? ` (${d.anchor})` : ""}${d.also.length ? `, also in ${d.also.join(", ")}` : ""}: ${DECISION[d.decision] || "not decided by the user"}`)]));
-  else out.push(`${project.boards.filter((b) => !archived.has(b.id) && !isProposal(b.id)).length} boards, ${items.length} items, ${items.filter((i) => i.situation === "approved").length} approved${archived.size ? `. In the archive: ${[...archived].join(", ")}` : ""}`, ...(waiting.length ? ["", "Waits for the user", ...waiting.map(line)] : []));
+  if (board) out.push(archived.has(board) ? `${board} (archived)${why(board)}` : board, ...items.flatMap((i) => [line(i), ...(i.audit?.differences || []).filter((d) => !d.repeats).map((d) => `    ${d.title ? `${d.title}: ` : ""}${d.expected} → ${d.found}${d.anchor ? ` (${d.anchor})` : ""}${d.also.length ? `, also in ${d.also.join(", ")}` : ""}: ${DECISION[d.decision] || "not decided by the user"}`)]));
+  else out.push(`${project.boards.filter((b) => !archived.has(b.id) && !isProposal(b.id)).length} boards, ${items.length} items, ${items.filter((i) => i.situation === "approved").length} approved${archived.size ? `. In the archive: ${[...archived].map((id) => `${id}${why(id)}`).join(", ")}` : ""}`, ...(waiting.length ? ["", "Waits for the user", ...waiting.map(line)] : []));
   const offers = proposals.filter((p) => board || !p.decided);
   if (offers.length) out.push("", board ? "Proposals" : "Proposals: the user decides", ...offers.map(offer));
   if (comments.length && board) out.push("", "Open comments", ...comments.map(talk));
   if (comments.length && !board) {
     out.push("", "Open comments");
-    for (const b of new Set(comments.map((c) => c.target.split("/")[0]))) {
-      const own = comments.filter((c) => c.target.startsWith(`${b}/`));
+    const boardOf = (c) => c.target.replace("~", "").split("/")[0];
+    for (const b of new Set(comments.map(boardOf))) {
+      const own = comments.filter((c) => boardOf(c) === b);
       out.push(`  ${b}: ${own.filter((c) => c.waitsFor === "agent").length} for the agent, ${own.filter((c) => c.waitsFor === "user").length} for the user`);
     }
   }
+  if (pending.length) out.push("", "Closed by a decision of the user, and still for you to take into account: then answer, and they stay closed", ...pending.map((c) => `${talk(c).replace(/ · waits for the agent/, ` · closed when the user ${HOW[c.closed]}`)}`));
   if (errors.length) out.push("", `${errors.length} error(s): run muza check`);
-  return { data: { groups: project.groups, archived: [...archived], items, proposals, comments, errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
+  return { data: { groups: project.groups, archived: [...archived], reasons: Object.fromEntries([...archived].filter((id) => project.filed[id]?.why).map((id) => [id, project.filed[id].why])), items, proposals, comments, pending, errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
 }
 
 const approved = (r) => [`${r.target} is approved.`, r.replaced && `${r.replaced} took its place.`, r.kept && `The previous version was not in git; it is in ${r.kept}.`, r.notApprovedYet.length && `It uses items that are not approved yet: ${r.notApprovedYet.join(", ")}.`, r.unused.length && `Nothing uses these files any more: ${r.unused.join(", ")}.`].filter(Boolean).join("\n");
+const resolved = (r) => (r.closed ? `It resolved ${r.closed} open comment(s). muza status shows the ones you did not answer yet.` : "");
 const RUN = {
   init: (folder, _, v) => {
     const r = init(folder, { lang: v.lang });
@@ -95,7 +106,10 @@ const RUN = {
   comment: (root, [id], v) => {
     if (v.ask !== undefined) {
       if (v.reply !== undefined || v.resolve || v.reopen) fail("--ask starts a conversation: use it alone, with --on if it is about an element.");
-      const c = addComment(root, { target: id, anchor: v.on || "", at: [1, 0], text: v.ask, by: "agent" });
+      // A name with a screen or an item is about it; anything else is a whole board, proposal or option.
+      const whole = !/^[a-z0-9-]+\/[a-z0-9-]+$/.test(id);
+      if (whole && v.on !== undefined) fail("--on is an element of a screen: <board>/<screen> --ask \"…\" --on <name>.");
+      const c = addComment(root, { target: id, ...(whole ? { whole } : { anchor: v.on || "", at: [1, 0] }), text: v.ask, by: "agent" });
       return { data: { comment: c }, text: `Asked the user on ${id}: ${c.id}.` };
     }
     if (v.on !== undefined) fail("--on goes with --ask.");
@@ -103,9 +117,21 @@ const RUN = {
     return { data: { comment: c }, text: `Comment ${id}: ${c.status}.` };
   },
   approve: (root, [target], v) => {
-    const r = approve(root, target, { said: v["user-said"] });
-    if (r.proposal) return { data: r, text: [`${r.option} (${r.name}) is the choice of the user.`, ...(r.approved.length ? r.approved.map(approved) : ["Now make its components and screens: they start as drafts."])].join("\n") };
-    return { data: r, text: approved(r) };
+    const said = v["user-said"];
+    if (v.undo && (v.archive || v.why !== undefined)) fail("Use --undo alone: it takes back the last decision about it.");
+    if (v.why !== undefined && !v.archive) fail("--why goes with --archive.");
+    if (v.undo) {
+      const r = undo(root, target, { said });
+      const what = { archive: `${r.target} is out of the archive.`, choose: `The choice of ${r.target} was undone.`, approve: `The approval of ${r.target} was undone.` }[r.undone];
+      return { data: r, text: [what, r.restored && "What it had replaced is back.", r.reopened && `${r.reopened} comment(s) open again.`].filter(Boolean).join("\n") };
+    }
+    if (v.archive) {
+      const r = archive(root, target, { said, why: v.why });
+      return { data: r, text: [`${r.archived} is in the archive.`, resolved(r)].filter(Boolean).join("\n") };
+    }
+    const r = approve(root, target, { said });
+    if (r.proposal) return { data: r, text: [`${r.option} (${r.name}) is the choice of the user.`, ...(r.approved.length ? r.approved.map(approved) : ["Now make its components and screens: they start as drafts."]), resolved(r)].filter(Boolean).join("\n") };
+    return { data: r, text: [approved(r), resolved(r)].filter(Boolean).join("\n") };
   },
   check: (root) => {
     const { errors, warnings } = check(root);

@@ -5,6 +5,7 @@
   config.json            language of the canvas ("en" or "pt"), groups of boards and archive
   approvals.json         written by "muza approve" and by the canvas, from the first approval on
   choices.json           the option chosen in each proposal, written by the same ones
+  archive.json           what the user archived, when and why, written by the same ones
   .gitignore             leaves out .cache/, made by "muza init"; there are the photos of the canvas, which can be deleted
   system/                the Design System
     tokens.css
@@ -42,7 +43,9 @@
 
 Both are optional, in `config.json`, and use the `id` of the board, which is the name of its folder. The sidebar follows the order of the lists. Boards without a group come first. A group has whole boards, never screens or other groups, and a board is in one group at most. The name is one line, up to 60 characters.
 
-A board in `archive` still opens, with its comments and approvals, but only for reading: nobody comments, answers, resolves, reopens, approves or decides a difference in it, on the canvas or by command. It leaves the counts, `muza status`, the screens that a change reaches and `muza check`. `muza status <board>` still tells everything about it. It can stay in its group: when it leaves the archive, it goes back there, and `check` looks at it again.
+The user archives a board of screens or a proposal on the canvas, or in the chat with `muza approve <board> --archive`, and this goes to `archive.json` with the date and the reason. `archive` in `config.json` has the same effect, with neither of them, and is for whoever already used it. A change to an approved item that has no board of its own is archived by the name of its alternative, and a new alternative opens it again. `muza approve <board> --undo` brings any of them back.
+
+What is in the archive still opens, with its comments and approvals, but only for reading: nobody comments, answers, resolves, reopens, approves or decides a difference in it, on the canvas or by command. It leaves the counts, `muza status`, the screens that a change reaches and `muza check`. `muza status <board>` still tells everything about it. It can stay in its group: when it leaves the archive, it goes back there, and `check` looks at it again. The exception is a comment that the archive closed before the agent answered: the answer still goes in.
 
 Changing `groups` or `archive` moves no folder, so comments and approvals are not touched.
 
@@ -50,7 +53,7 @@ Changing `groups` or `archive` moves no folder, so comments and approvals are no
 
 Names of boards, screens and components have lowercase letters, numbers and hyphens. `system` is not a name for a board. Shared files, such as `system/base.css`, can be anywhere inside `boards/` and `system/`, also in a folder of their own, such as `system/fonts/` or `boards/shared/`. A folder is shared when it has no HTML at any level and no `board.json`, `item.json`, `comments.json` or `audit.json`: it is not a board nor a component, does not appear on the canvas and can have any name.
 
-A board or a component whose folder gets another name keeps its approvals while its content is the same. Change the name first and the drawing later, or it goes back to draft. The groups, the archive and the proposals that say the old name have to be changed by you: `check` points them out.
+A board or a component whose folder gets another name keeps its approvals while its content is the same. Change the name first and the drawing later, or it goes back to draft. The groups, `archive` and the proposals that say the old name have to be changed by you: `check` points them out. A board that is in `archive.json` leaves the archive before it gets another name.
 
 ## A board
 
@@ -108,7 +111,21 @@ An option has one of two kinds of `screens`, never both:
 
 An alternative is in one proposal at most. One that is in no proposal appears as a proposal by itself, with no file for it.
 
-A new round goes to the end of `rounds`, and the earlier ones stay as they are. The canvas opens on the last. Once the user decides, the proposal is only for reading, until the user reopens it on the canvas or a new round comes. One that replaced approved items does not reopen: to go back, make another proposal. The screens it replaced are copied to the proposal, as `before-<board>-<screen>`.
+A new round goes to the end of `rounds`, and the earlier ones stay as they are. The canvas opens on the last. Once the user decides, the proposal is only for reading, until the user undoes the choice or a new round comes. The screens it replaced are copied to the proposal, as `before-<board>-<screen>`.
+
+A round that was decided shows the screens as they were before and after it, also when a later round replaces them again. A component and the tokens keep no previous version there: all rounds show the current one.
+
+### Undo
+
+`muza approve <screen, item, proposal or board> --undo --user-said "..."` takes back the last decision about it, as the buttons of the canvas do. An approval goes back to the one before it, up to five times. When an alternative had taken the place of the official item, both come back as they were, from a copy in `.muza/.cache/undo/`. This copy is only in the computer where it was approved. Undoing one screen of an option undoes the whole option.
+
+Nothing is undone when the replaced files, their entries in `board.json` or the previous versions kept in the proposal changed after the approval, when another screen started to use one of these files, when the same proposal was decided again after it (undo that first), or when there is no copy, as in approvals from before 0.12.0. Muza says which case it is, and changes nothing.
+
+### Comments and decisions
+
+Approving an item resolves its open comments. Choosing or approving an option resolves the ones of the whole proposal, in all rounds, and archiving resolves the ones of the board or proposal. Each gets `closed`, with the kind and the id of the decision, and undoing it opens only these. A comment closed before the agent answered comes in `muza status` until the answer.
+
+A comment on the whole has `"whole": true` and no point: with `screen` it is about that screen, with `round` and `option` about an option, and with none of them about the board or proposal.
 
 Proposals are in no group. One can be in the archive.
 
@@ -186,4 +203,4 @@ The approval of a screen covers its own files, the shared files that it uses, in
 
 ## What check refuses
 
-Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.
+Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals, choices and records of the archive that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, and approved items that changed. It warns about comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.

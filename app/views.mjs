@@ -10,6 +10,7 @@ const ICONS = {
   folder: '<path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.5 1.7H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/>', folderOpen: '<path d="M2.3 12.6V4.5a1 1 0 0 1 1-1h3l1.5 1.7h4.4a1 1 0 0 1 1 1v1M2.5 13l1.8-5.3H15L13.2 13z"/>',
   fold: '<path d="M6 3.5l4.5 4.5L6 12.5"/>', archive: '<path d="M2.5 3h11v3h-11zM3.5 6v7h9V6M6.5 8.8h3"/>',
   list: '<path d="M3 4h10M3 8h10M3 12h6"/>', ok: '<path d="M3.5 8.5l3 3 6-7"/>', repeat: '<path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.2M12.6 2.6v2.6H10"/>', search: '<circle cx="7" cy="7" r="3.5"/><path d="M10 10l3 3"/>',
+  talk: '<path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/><path d="M8 5.3v3.4M6.3 7h3.4"/>',
   back: '<path d="M9.5 3.5L5 8l4.5 4.5"/>', down: '<path d="M4 6l4 4 4-4"/>',
   notes: '<path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/>', alert: '<path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/>', slow: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
 };
@@ -35,8 +36,8 @@ export function filtered(comments, filter, search = "") {
   return comments.filter((c) => (filter === "all" || c.status === filter) && (!wanted || plain([c.text, ...c.replies.map((r) => r.text), c.anchor, c.boardName, c.frameName].join("\n")).includes(wanted)));
 }
 const send = (T, label, cancel = "") => `<div class="act"><span class="hint"><kbd>${T.command}</kbd><kbd>↵</kbd></span>${cancel}<button class="btn main" data-send>${label}</button></div>`;
-export const compose = (frameName, T, done = []) => `<header><span class="where">${esc(frameName)}</span></header>${steps(done, T)}
-  <footer><textarea class="tall" placeholder="${T.whatChanges}" aria-label="${T.comment}"></textarea>${send(T, T.comment, `<button class="btn" data-close>${T.cancel}</button>`)}</footer>`;
+export const compose = (frameName, T, done = [], about = T.whatChanges) => `<header><span class="where">${esc(frameName)}</span></header>${steps(done, T)}
+  <footer><textarea class="tall" placeholder="${about}" aria-label="${T.comment}"></textarea>${send(T, T.comment, `<button class="btn" data-close>${T.cancel}</button>`)}</footer>`;
 // What to do in the prototype to see the element of a comment.
 const steps = (list, T) => {
   if (!list?.length) return "";
@@ -48,13 +49,13 @@ export function thread(c, T, hidden = false, readOnly = false) {
   const done = c.status === "resolved";
   const said = [{ by: c.by || "user", at: c.created, text: c.text, saving: c.saving }, ...c.replies];
   const place = done || c.steps?.length ? "" : !c.placed ? T.lostPlace : hidden ? T.hiddenNow : "";
-  return `<header><span class="where" title="${esc(c.anchor || T.whole)}">${esc(c.frameName)}</span>${readOnly ? "" : `<button class="btn" data-resolve>${done ? T.reopen : icon("ok") + T.resolve}</button>`}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
-  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div><b>${m.by === "agent" ? T.agent : T.you}</b><time>${m.saving ? T.saving : moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${readOnly ? "" : `
+  return `<header><span class="where" title="${esc(c.whole ? c.frameName : c.anchor || T.whole)}">${esc(c.frameName)}</span>${readOnly ? "" : `<button class="btn" data-resolve>${done ? T.reopen : icon("ok") + T.resolve}</button>`}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
+  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div><b>${m.by === "agent" ? T.agent : T.you}</b><time>${m.saving ? T.saving : moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${done && c.closed ? `<p class="turn kept">${T.closedBy[c.closed]}${c.pending ? ` ${T.stillHeard}` : ""}</p>` : ""}${readOnly ? "" : `
   <footer><textarea placeholder="${T.reply}" aria-label="${T.reply}"></textarea>${send(T, T.reply)}</footer>`}`;
 }
 export function hint(c, T, hidden = false) {
   const end = c.replies.at(-1);
-  const state = c.status === "resolved" ? T.resolvedOne : c.steps?.length && (hidden || !c.placed) ? T.inUse : !c.placed ? T.noPlace : hidden ? T.notShown : end?.by === "agent" ? T.agentReplied : !end && c.by === "agent" ? T.agentAsked : "";
+  const state = c.pending ? T.toConsider : c.status === "resolved" ? T.resolvedOne : c.steps?.length && (hidden || !c.placed) ? T.inUse : !c.placed ? T.noPlace : hidden ? T.notShown : end?.by === "agent" ? T.agentReplied : !end && c.by === "agent" ? T.agentAsked : "";
   return `${esc(c.text.length > 90 ? `${c.text.slice(0, 88)}…` : c.text)}<small>${[state, moment(end?.at || c.created, T)].filter(Boolean).join(", ")}</small>`;
 }
 export function list(comments, T, search, open) {
@@ -62,7 +63,7 @@ export function list(comments, T, search, open) {
   const groups = Map.groupBy(comments, (c) => c.board);
   return [...groups.values()].map((own) => `<h3 class="group">${esc(own[0].boardName)}</h3>${own.map((c) => {
     const end = c.replies.at(-1);
-    const state = c.status === "resolved" ? T.resolvedOne : c.placed ? "" : c.steps?.length ? T.inUse : T.noPlace;
+    const state = c.pending ? T.toConsider : c.status === "resolved" ? T.resolvedOne : c.placed ? "" : c.steps?.length ? T.inUse : T.noPlace;
     return `<button class="entry${c.status === "resolved" ? " done" : ""}${c.id === open ? " on" : ""}" data-go="${esc(c.id)}"><span class="num">${c.n}</span><span class="words">${esc(c.text)}</span><span class="meta"><span>${esc(c.frameName)}</span>${state ? `<span${c.placed || c.steps?.length ? "" : ' class="lost"'}>${state}</span>` : ""}<span>${end?.by === "agent" ? `${T.agentReplied} ` : !end && c.by === "agent" ? `${T.agentAsked} ` : ""}${moment(end?.at || c.created, T)}</span></span></button>`;
   }).join("")}`).join("");
 }

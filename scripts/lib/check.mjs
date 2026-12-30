@@ -39,6 +39,7 @@ function judge(root, project) {
   for (const c of comments) if (c.status === "open" && !c.placed && !c.byScript) add("warning", "comment_without_place", c.target, `Comment ${c.id} on ${c.target} points to "${c.anchor}", which is not in the screen.`);
   for (const target of Object.keys(approvals)) if (!items.some((i) => i.target === target)) add("warning", "approval_of_nothing", target, `${target} was approved and does not exist any more.`);
   for (const id of Object.keys(choices)) if (!project.proposals.some((p) => p.id === id)) add("warning", "choice_of_nothing", id, `The proposal ${id} was decided and does not exist any more.`);
+  for (const id of Object.keys(project.filed)) if (!id.startsWith("~") && !project.boards.some((b) => b.id === id)) add("warning", "archive_of_nothing", id, `${id} was archived and does not exist any more.`);
   for (const b of project.boards.filter((x) => !x.broken)) {
     const known = new Set(items.filter((i) => i.board === b.id).map((i) => path.basename(i.file)));
     // A screen refused in board.json already has its own error.
@@ -46,7 +47,7 @@ function judge(root, project) {
   }
   for (const f of unused(project)) add("warning", "unused_file", f.split("/").slice(f.startsWith("boards/") ? 1 : 0, 2).join("/"), `No screen or component uses ${f}. Remove it, unless a script puts its name together.`);
   // What is in the archive is only checked when it comes back.
-  const kept = problems.filter((p) => p.code === "bad_group" || !project.archived.has(p.target.split("/")[0]));
+  const kept = problems.filter((p) => ["bad_group", "archive_of_nothing"].includes(p.code) || !project.archived.has(p.target.split("/")[0]));
   const of = (level) => kept.filter((p) => p.level === level).map(({ level: _, ...p }) => p);
   return { errors: of("error"), warnings: of("warning") };
 }

@@ -48,8 +48,83 @@ export const inside = (root, file) => once(inside, `${root}\0${file}`, () => {
 });
 const guard = (root, file) => inside(root, file) || fail(`Refusing to touch ${file}: it is outside .muza/.`);
 
+// What each path had before the first change of the work under the lock. If the work stops, everything goes back.
+let journal = null;
+function note(file) {
+  if (!journal || journal.has(file)) return;
+  const now = fs.lstatSync(file, { throwIfNoEntry: false });
+  journal.set(file, !now ? null : now.isDirectory() ? { dir: true } : now.isSymbolicLink() ? { link: fs.readlinkSync(file) } : { content: fs.readFileSync(file), mode: now.mode });
+  if (now?.isDirectory()) for (const name of fs.readdirSync(file)) note(path.join(file, name));
+  // The folders that will only exist for it.
+  if (!now && path.dirname(file) !== file) for (let dir = path.dirname(file); !fs.existsSync(dir); dir = path.dirname(dir)) if (!journal.has(dir)) journal.set(dir, null);
+}
+// First everything that there was comes back, each file whole, and only then what is new leaves. One that fails does not
+// stop the others: what it had is kept aside.
+function goBack(root, before) {
+  const failed = [];
+  const attempt = (file, was, work) => {
+    try {
+      work();
+    } catch (error) {
+      failed.push({ file, was, error });
+    }
+  };
+  for (const [file, was] of before) {
+    if (!was) continue;
+    attempt(file, was, () => {
+      const now = fs.lstatSync(file, { throwIfNoEntry: false });
+      if (was.dir) {
+        if (now && !now.isDirectory()) fs.rmSync(file, { force: true });
+        return fs.mkdirSync(file, { recursive: true });
+      }
+      if (was.link ? now?.isSymbolicLink() && fs.readlinkSync(file) === was.link : now?.isFile() && fs.readFileSync(file).equals(was.content)) return null;
+      if (now?.isDirectory()) fs.rmSync(file, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
+      try {
+        if (was.link) fs.symlinkSync(was.link, tmp);
+        else fs.writeFileSync(tmp, was.content, { mode: was.mode });
+        return fs.renameSync(tmp, file);
+      } finally {
+        fs.rmSync(tmp, { force: true });
+      }
+    });
+  }
+  const had = new Set(before.filter(([, was]) => was).map(([file]) => file));
+  const leave = (file) => {
+    const now = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!now || had.has(file)) return;
+    if (!now.isDirectory()) return void fs.rmSync(file, { force: true });
+    for (const name of fs.readdirSync(file)) leave(path.join(file, name));
+    if (!fs.readdirSync(file).length) fs.rmdirSync(file);
+  };
+  for (const [file, was] of before) if (!was) attempt(file, was, () => leave(file));
+  const lost = failed.filter((f) => f.was?.content);
+  if (!failed.length) return "";
+  const aside = path.join(root, ".cache", "recover", crypto.randomBytes(4).toString("hex"));
+  for (const { file, was } of lost) attempt(file, null, () => {
+    const to = path.join(aside, path.relative(root, file));
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, was.content);
+  });
+  return ` Not everything could go back: ${[...new Set(failed.map((f) => `${path.relative(root, f.file)} (${f.error.message})`))].join(", ")}.${lost.length ? ` What these files had is in ${path.relative(path.dirname(root), aside)}.` : ""}`;
+}
+function whole(root, work) {
+  journal = new Map();
+  try {
+    return work();
+  } catch (error) {
+    const left = goBack(root, [...journal]);
+    if (left) error.message += left;
+    throw error;
+  } finally {
+    journal = null;
+  }
+}
+
 export function writeFile(root, file, content, options = {}) {
   guard(root, file);
+  note(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
   try {
@@ -62,7 +137,23 @@ export function writeFile(root, file, content, options = {}) {
 export const writeJson = (root, file, data) => writeFile(root, file, `${JSON.stringify(data, null, 2)}\n`);
 export function remove(root, file) {
   guard(root, file);
+  note(file);
   fs.rmSync(file, { recursive: true, force: true });
+}
+export function copy(root, from, to) {
+  guard(root, to);
+  note(to);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.cpSync(from, to, { recursive: true });
+}
+export function move(root, from, to) {
+  guard(root, from);
+  guard(root, to);
+  note(from);
+  note(to);
+  // Each file has its own place on the other side: the ones that are new there have to leave if the work stops.
+  for (const file of [...journal?.keys() || []]) if (file.startsWith(from + path.sep)) note(path.join(to, path.relative(from, file)));
+  fs.renameSync(from, to);
 }
 
 // A file that is not there gives the fallback; one that cannot be read is an error, never an empty record.
@@ -136,7 +227,7 @@ export function locked(root, work, { wait = 5000 } = {}) {
     fs.rmSync(mine, { force: true });
   }
   try {
-    return work();
+    return whole(root, work);
   } finally {
     if (holder(lock)?.mark === mark) fs.rmSync(lock, { force: true });
   }
