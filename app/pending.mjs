@@ -30,6 +30,7 @@ const SHOWS = {
     }
   },
 };
+export const unwritten = (pending) => pending.some((p) => !p.saved);
 export const quick = (action) => Object.hasOwn(SHOWS, action);
 
 export function withPending(truth, pending) {

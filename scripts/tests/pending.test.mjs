@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { line, renamed, withPending, without } from "../../app/pending.mjs";
+import { line, renamed, unwritten, withPending, without } from "../../app/pending.mjs";
 
 const at = "2026-12-29T12:00:00.000Z";
 const difference = (title) => ({ title, expected: "red", found: "blue" });
@@ -54,4 +54,9 @@ test("requests go one at a time, in order, and one that fails does not stop the 
   const all = await Promise.allSettled([work("a", 15), work("b", 5, true), work("c", 0)]);
   assert.deepEqual(seen, ["a in", "a out", "b in", "b out", "c in", "c out"]);
   assert.deepEqual(all.map((r) => r.status), ["fulfilled", "rejected", "fulfilled"]);
+});
+test("the page only asks before it closes while something is not written", () => {
+  assert.equal(unwritten([]), false);
+  assert.equal(unwritten([{ ...comment, saved: true }]), false);
+  assert.equal(unwritten([{ ...comment, saved: true }, reply("c1", "Yes")]), true);
 });

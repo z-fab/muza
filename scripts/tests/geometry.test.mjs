@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Worker } from "node:worker_threads";
 import { GAP, HEAD, LINE, actionsAt, apart, areaAt, MOST_STEPS, beside, center, destination, elementAt, fit, isMissing, near, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "../../app/geometry.mjs";
 
 const frame = (id, width, height, alternativeOf = "") => ({ id, width, height, alternativeOf });
@@ -63,6 +64,27 @@ test("marks on the same place stay side by side, and the others do not move", ()
   assert.deepEqual(spread([{ x: 10, y: 10 }, null, { x: 10, y: 10 }, { x: 200, y: 10 }, { x: 10, y: 10 }], 24), [{ x: 10, y: 10 }, null, { x: 34, y: 10 }, { x: 200, y: 10 }, { x: 58, y: 10 }]);
   const [a, b] = spread([{ x: 471, y: 624 }, { x: 491, y: 639 }], 24);
   assert.deepEqual([a, b], [{ x: 471, y: 624 }, { x: 495, y: 639 }]);
+});
+
+test("marks on the same place end apart wherever they are, also when the sum rounds", async () => {
+  // In another thread: when this breaks, it never ends.
+  const code = `import { spread } from ${JSON.stringify(new URL("../../app/geometry.mjs", import.meta.url).href)};
+    import { parentPort } from "node:worker_threads";
+    let wrong = 0;
+    for (let x = 0; x < 2000; x += 0.1) {
+      const [a, b, c] = spread([{ x, y: 5 }, { x, y: 5 }, { x: x + 0.3, y: 9 }], 24).map((p) => p.x).sort((p, q) => p - q);
+      if (b - a < 23.99 || c - b < 23.99) wrong += 1;
+    }
+    parentPort.postMessage(wrong);`;
+  const worker = new Worker(new URL(`data:text/javascript,${encodeURIComponent(code)}`));
+  let late;
+  const wrong = await Promise.race([
+    new Promise((resolve, reject) => { worker.once("message", resolve).once("error", reject); }),
+    new Promise((resolve) => { late = setTimeout(resolve, 10000, "it never ended"); }),
+  ]);
+  clearTimeout(late);
+  await worker.terminate();
+  assert.equal(wrong, 0);
 });
 
 test("many screens break into lines, without touching each other", () => {

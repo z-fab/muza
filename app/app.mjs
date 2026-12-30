@@ -1,5 +1,5 @@
 import { GAP, actionsAt, apart, areaAt, beside, center, destination, elementAt, fit, isMissing, near, over, partOf, place, pointOf, prototypeSize, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "./geometry.mjs";
-import { line, quick, renamed, withPending, without } from "./pending.mjs";
+import { line, quick, renamed, unwritten, withPending, without } from "./pending.mjs";
 import { audit, compose, count, day, dot, esc, filtered, hint, icon, list, mark, notes, screens, thread } from "./views.mjs";
 import { WORDS } from "./words.mjs";
 
@@ -833,6 +833,8 @@ function act(action, body, more = {}) {
     return made;
   });
 }
+// What still waits for its turn would be lost with the page, so the browser asks first.
+addEventListener("beforeunload", (e) => { if (working || unwritten(pending)) e.preventDefault(); });
 const joined = (...texts) => texts.filter(Boolean).join("\n\n");
 // The new comment has its own name now, and the box, what is typed in it and the answers go along.
 function follow(from, to) {
@@ -870,18 +872,22 @@ function sendText() {
   act("change", { reply: text, reopen: done }, { on: from.id });
   return box(true);
 }
+// The version before stays on the screen while the new one loads: nobody decides about what did not appear yet.
+const isComing = (id) => Boolean(frames.get(id)?.iframe?.classList.contains("coming"));
 async function approve(id, seen) {
+  if (isComing(id) || !frames.get(id).iframe) return toast(T.notShown);
   const { info } = frames.get(id);
   if (await act("approve", { target: info.target, seen })) toast(T.approvedNow(info.name));
 }
 // What was on the screen when the user clicked is what they decide about.
 function askOption(n) {
   const g = groupsOf(board).filter((x) => !x.current)[n];
+  if (g.frames.some(isComing)) return toast(T.notShown);
   const infos = g.frames.map((id) => frames.get(id).info);
   const wish = { proposal: board.id, round: roundOf(board), option: n, seen: Object.fromEntries(infos.map((i) => [i.target, i.seen])) };
   // A change in the Design System says first which screens it reaches.
-  if (g.change && infos.some((i) => i.affects?.length)) openBox({ kind: "confirm", frame: infos.find((i) => i.affects?.length).id, letter: g.letter, option: n, wish });
-  else decideOption(wish);
+  if (g.change && infos.some((i) => i.affects?.length)) return openBox({ kind: "confirm", frame: infos.find((i) => i.affects?.length).id, letter: g.letter, option: n, wish });
+  return decideOption(wish);
 }
 async function decideOption(wish) {
   const names = groupsOf(board).flatMap((g) => g.frames).map((id) => frames.get(id)?.info).filter((i) => i?.replaces && wish.seen[i.target]).map((i) => i.replaces);

@@ -76,7 +76,8 @@ export function spread(points, size) {
   return points.map((p) => {
     if (!p) return p;
     let { x } = p;
-    for (let hit; (hit = kept.find((k) => Math.abs(k.x - x) < size && Math.abs(k.y - p.y) < size)); ) x = hit.x + size;
+    // Compared with the same sum that moves it: a difference may round to less than the size, and it would never end.
+    for (let hit; (hit = kept.find((k) => x < k.x + size && k.x < x + size && Math.abs(k.y - p.y) < size)); ) x = hit.x + size;
     kept.push({ ...p, x });
     return kept.at(-1);
   });

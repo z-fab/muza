@@ -1,5 +1,11 @@
 # muza plugin changelog
 
+## 0.9.4 - 2026-12-30
+
+- The page no longer freezes when two marks of an audit or of the notes are on the same place.
+- A new version of a screen can only be approved, or chosen, after it appears. Until then the version before is the one on the screen.
+- If the page closes while a comment or an approval is still being written, the browser asks first.
+
 ## 0.9.3 - 2026-12-29
 
 - The areas of a proposal never cover each other. With the zoom far away their head gives up the buttons and the names of the screens, and then the name, until only the letter is left. What has a problem still says so.
