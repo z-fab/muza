@@ -4,16 +4,17 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fail, inside, readJson, remove, writeFile, writeJson } from "./store.mjs";
+import { fail, inside, readJson, relink, remove, writeFile, writeJson } from "./store.mjs";
 
 const missing = () => fail("There is no copy here of what this approval replaced, so Muza cannot undo it by itself.", { code: "undo_missing" });
 // The id comes from a record in the repository and becomes part of a path: only one that Muza wrote is good.
 const folder = (root, id) => path.join(root, ".cache", "undo", /^[0-9a-f]{12}$/.test(id) ? id : missing());
-const isFile = (file) => Boolean(fs.statSync(file, { throwIfNoEntry: false })?.isFile());
-const listOf = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter(isFile).sort() : []);
+// A link is kept as a link: what it points to can be outside the project, and is never read.
+const kindOf = (file) => { const s = fs.lstatSync(file, { throwIfNoEntry: false }); return !s ? "" : s.isSymbolicLink() ? "link" : s.isFile() ? "file" : "other"; };
+const listOf = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter((f) => ["file", "link"].includes(kindOf(f))).sort() : []);
 const hashOf = (content) => crypto.createHash("sha256").update(content).digest("hex");
-// Null is for nothing there. A folder or a broken link in that place is something else.
-const markOf = (file) => (isFile(file) ? hashOf(fs.readFileSync(file)) : fs.lstatSync(file, { throwIfNoEntry: false }) ? "not a file" : null);
+// Null is for nothing there. A folder in that place is something else.
+const markOf = (file) => ({ "": () => null, file: () => hashOf(fs.readFileSync(file)), link: () => `link ${fs.readlinkSync(file)}`, other: () => "not a file" })[kindOf(file)]();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const boardFile = (root, id) => path.join(root, "boards", id, "board.json");
 const talkFile = (root, board) => path.join(root, ...(board === "system" ? ["system"] : ["boards", board]), "comments.json");
@@ -48,9 +49,10 @@ export function keep(root, id, items, comments) {
     comments: comments.filter((c) => items.some((i) => i.target === c.target)).map((c) => ({ id: c.id, board: c.board, screen: c.screen, official: items.find((i) => i.target === c.target).official.id })),
   };
   files.forEach((file, n) => {
+    if (kindOf(file) === "link") return data.files.push({ file: rel(file), link: fs.readlinkSync(file), before: markOf(file) });
     const content = fs.readFileSync(file);
     writeFile(root, path.join(place, String(n)), content);
-    data.files.push({ file: rel(file), copy: String(n), before: hashOf(content) });
+    return data.files.push({ file: rel(file), copy: String(n), before: hashOf(content) });
   });
   for (const i of items.filter((x) => x.kind === "screen")) {
     const screens = screensOf(root, i.board);
@@ -74,7 +76,7 @@ export function seal(root, id, data, items, copies = { board: "", screens: [], f
 
 // The record may have come with a cloned project: every path in it has to be one that this approval would write.
 const ID = /^[a-z0-9][a-z0-9-]*$/;
-const isPlace = (root, rel, tops) => typeof rel === "string" && !rel.split(path.sep).includes("..") && tops.some((top) => rel.startsWith(top + path.sep)) && inside(root, path.join(root, rel));
+const isPlace = (root, rel, tops) => typeof rel === "string" && !rel.split(path.sep).includes("..") && tops.some((top) => rel.startsWith(top + path.sep)) && inside(root, path.dirname(path.join(root, rel)));
 const isCopy = (place, name) => typeof name === "string" && /^\d+$/.test(name) && Boolean(fs.lstatSync(path.join(place, name), { throwIfNoEntry: false })?.isFile());
 function isWhole(root, place, data, targets, proposal) {
   if (![data?.targets, data?.files, data?.dirs, data?.screens, data?.audits, data?.comments, data?.copies?.files, data?.copies?.screens].every(Array.isArray)) return false;
@@ -82,7 +84,7 @@ function isWhole(root, place, data, targets, proposal) {
   const boards = [...data.screens, ...data.audits, ...data.comments].map((x) => x?.board).concat(data.copies.board || []);
   if (!boards.every((b) => typeof b === "string" && ID.test(b))) return false;
   const tops = [...new Set([...data.screens.map((s) => path.join("boards", s.board)), ...(targets.some((t) => t.startsWith("system/")) ? ["system"] : [])])];
-  return data.files.every((f) => f && isPlace(root, f.file, tops) && Array.isArray(f.users) && (f.copy === null ? f.before === undefined && data.dirs.some((d) => f.file.startsWith(d + path.sep)) : isCopy(place, f.copy) && markOf(path.join(place, f.copy)) === f.before))
+  return data.files.every((f) => f && isPlace(root, f.file, tops) && Array.isArray(f.users) && (typeof f.link === "string" ? f.before === `link ${f.link}` : f.copy === null ? f.before === undefined && data.dirs.some((d) => f.file.startsWith(d + path.sep)) : isCopy(place, f.copy) && markOf(path.join(place, f.copy)) === f.before))
     && data.dirs.every((d) => isPlace(root, d, ["system"])) && data.copies.files.every((f) => data.copies.board && isPlace(root, f?.file, [path.join("boards", data.copies.board)]))
     && data.screens.every((s) => s.before && s.after && s.alternative && Number.isInteger(s.index)) && data.audits.every((a) => a.report && Number.isInteger(a.index));
 }
@@ -117,6 +119,9 @@ const putBack = (list, own) => {
 export function restore(root, id, data) {
   for (const f of data.files) {
     const file = path.join(root, f.file);
+    if (f.before === markOf(file)) continue;
+    if (kindOf(file) === "link" || typeof f.link === "string") relink(root, file, f.link ?? null);
+    if (typeof f.link === "string") continue;
     if (f.copy === null) remove(root, file);
     else writeFile(root, file, fs.readFileSync(path.join(folder(root, id), f.copy)));
   }

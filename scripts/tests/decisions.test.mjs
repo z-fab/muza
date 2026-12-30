@@ -623,3 +623,23 @@ test("a proposal does not come back with open comments in a board of the archive
   undo(root(repo), "p", PAGE);
   assert.equal(talk(repo).one, "open");
 });
+test("a link to a file out of the project is kept as a link, and that file is never read nor written", async (t) => {
+  const repo = await project(t);
+  const secret = path.join(repo, "secret.txt");
+  fs.writeFileSync(secret, "a secret of this computer");
+  for (const id of ["btn", "btn-b"]) {
+    put(repo, `system/${id}/item.json`, { name: id, ...(id === "btn-b" ? { alternativeOf: "btn" } : {}) });
+    put(repo, `system/${id}/index.html`, html(id));
+    fs.symlinkSync(secret, at(repo, `system/${id}/${id}.txt`));
+    fs.symlinkSync(id === "btn" ? secret : "index.html", at(repo, `system/${id}/both.txt`));
+  }
+  const links = () => ["btn/btn.txt", "btn/both.txt", "btn-b/btn-b.txt", "btn-b/both.txt"].map((f) => fs.readlinkSync(at(repo, `system/${f}`)));
+  const before = links();
+  okNow(repo, "system/btn-b");
+  const cache = at(repo, ".cache/undo");
+  for (const f of fs.readdirSync(cache, { recursive: true }).map((x) => path.join(cache, x))) if (fs.lstatSync(f).isFile()) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /a secret of this/);
+  assert.equal(undo(root(repo), "system/btn", PAGE).restored, true);
+  assert.deepEqual(links(), before);
+  assert.equal(fs.readFileSync(secret, "utf8"), "a secret of this computer");
+  assert.deepEqual(fs.readdirSync(at(repo, "system/btn")).sort(), ["both.txt", "btn.txt", "index.html", "item.json"]);
+});

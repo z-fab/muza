@@ -140,6 +140,15 @@ export function remove(root, file) {
   note(file);
   fs.rmSync(file, { recursive: true, force: true });
 }
+// Puts a link back, or takes out what is in that place, without ever following it. Only its folder has to be inside.
+export function relink(root, file, target = null) {
+  guard(root, path.dirname(file));
+  note(file);
+  fs.rmSync(file, { force: true });
+  if (target === null) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.symlinkSync(target, file);
+}
 export function copy(root, from, to) {
   guard(root, to);
   note(to);
