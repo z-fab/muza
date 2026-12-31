@@ -17,7 +17,7 @@ export function unused({ root, items, problems }) {
 
 export const check = (root, project) => together(() => judge(root, project || load(root)));
 function judge(root, project) {
-  const { items, comments, approvals, choices } = project;
+  const { items, comments, deleted, approvals, choices } = project;
   const problems = [...project.problems];
   const add = (level, code, target, message) => problems.push({ level, code, target, message });
 
@@ -40,7 +40,7 @@ function judge(root, project) {
   const there = new Set([...items, ...project.principles].map((i) => i.target));
   for (const p of project.principles) {
     if (p.situation === "changed") add("error", "changed_after_approval", p.target, `The principle "${p.name}" (${p.target}) changed after it was approved. Put the approved words back and write the change as another principle, with "replaces": ["${p.id}"], or ask the user to approve it again.`);
-    const lost = p.from.filter((id) => !comments.some((c) => c.id === id));
+    const lost = p.from.filter((id) => !comments.some((c) => c.id === id) && !deleted.includes(id));
     if (lost.length) add("warning", "principle_without_comment", p.target, `The principle "${p.name}" came from ${lost.join(", ")}, which is not a comment of this project.`);
   }
   const silent = items.filter((i) => i.kind === "component" && !i.alternativeOf && i.meta.name && i.meta.purpose === undefined);

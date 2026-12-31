@@ -9,7 +9,7 @@ import { MuzaError } from "./store.mjs";
 import { letter } from "./proposals.mjs";
 import { PRINCIPLES, seenOf } from "./principles.mjs";
 import { affects, contentOf, load, notesOf, seen, uses } from "./project.mjs";
-import { addComment, approve, archive, changeComment, choose, decide, decisionOf, undo } from "./actions.mjs";
+import { addComment, approve, archive, changeComment, choose, decide, decisionOf, editComment, undo } from "./actions.mjs";
 import { album, nameOf } from "./photos.mjs";
 import { BIGGEST } from "./scan.mjs";
 import { specimen } from "./specimen.mjs";
@@ -48,6 +48,7 @@ function screenHtml(html, height, script) {
 const WRITES = new Map(Object.entries({
   comment: (root, { target, anchor, at, text, steps, whole, round, option, width }) => ({ comment: addComment(root, { target, anchor, at, text, steps, whole, round, option, width }) }),
   change: (root, { id, reply, resolve, reopen, width }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, width, by: "user" }) }),
+  edit: (root, { id, edit, message, drop, restore }) => ({ comment: editComment(root, id, { edit, message, drop: drop === true, restore: restore === true }) }),
   approve: (root, { target, seen: shown }) => approve(root, target, { seen: shown, page: true }),
   choose: (root, { proposal, round, option, seen: shown }) => choose(root, { proposal, round, option, seen: shown }),
   archive: (root, { target, why }) => archive(root, target, { why, page: true }),
@@ -166,7 +167,7 @@ export function forPage(project, base, photos = null) {
     const later = c.width && items.find((i) => i.target === c.target)?.widths.slice(1).some((w) => w.width === c.width) ? c.width : 0;
     return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: c.proposal && c.place.startsWith("~") ? "" : nameIn(foreign && c.screen ? c.target : c.screen, later), ...(c.width ? { width: c.width } : {}), anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], ...(c.changed ? { changed: true } : {}), status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor, ...(c.whole ? { whole: true, round: c.round, option: c.option } : {}), ...(c.closed ? { closed: c.closed.by, pending: c.pending } : {}) };
   };
-  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, widths: project.widths, boards, notes: [...told.keys()], comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map(said), changes: changes.map(said) };
+  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, widths: project.widths, boards, notes: [...told.keys()], comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map(said), changes: changes.map(said), numbers: project.numbers };
 }
 
 // "ahead" takes the photos before somebody asks: when the canvas opens, and after the agent makes or changes a screen.

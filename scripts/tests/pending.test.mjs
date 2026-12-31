@@ -75,3 +75,19 @@ test("what changed leaves when it is seen or its screen is approved, and an answ
   const c = data.comments.at(-1);
   assert.deepEqual([data.changes.length, c.n, c.changed, c.status, c.frame, c.waitsFor], [0, 2, undefined, "open", "a@390", "agent"]);
 });
+test("what was corrected or deleted shows at once, and the Undo brings it back to its place", () => {
+  const edit = (on, body, more = {}) => ({ key: 8, action: "edit", on, body, ...more });
+  const base = { ...truth(), numbers: { home: 5 } };
+  base.comments.push({ ...base.comments[0], id: "c3", n: 3, text: "Three", replies: [{ by: "user", at, text: "a" }], waitsFor: "agent" });
+  const texts = (...list) => withPending(base, list).comments.map((c) => [c.id, c.text, c.n]);
+  assert.deepEqual(texts(edit("c1", { edit: "Uno", message: 0 }))[0], ["c1", "Uno", 1]);
+  assert.equal(withPending(base, [edit("c3", { edit: "b", message: 1 })]).comments[1].replies[0].text, "b");
+  assert.deepEqual(withPending(base, [edit("c3", { drop: true, message: 1 })]).comments[1].replies, []);
+  assert.deepEqual(texts(edit("c1", { drop: true })), [["c3", "Three", 3]]);
+  const back = edit("c1", { restore: true }, { kept: base.comments[0] });
+  assert.deepEqual(texts(edit("c1", { drop: true }), back), [["c1", "One", 1], ["c3", "Three", 3]]);
+  assert.deepEqual(texts(back), [["c1", "One", 1], ["c3", "Three", 3]], "also when the server has done it");
+  assert.deepEqual(texts(comment).at(-1), ["new-1", "Two", 6], "a deleted number is not used again");
+  const list = [comment, reply("new-1", "More"), edit("new-1", { edit: "Dos", message: 0 }), edit("new-1", { drop: true, message: 1 })];
+  assert.equal(without(list, comment).text, "Dos", "what comes back is the corrected text");
+});

@@ -1,0 +1,81 @@
+// The user corrects and deletes what they wrote. The others keep their numbers, and the words leave the file.
+import assert from "node:assert/strict";
+import path from "node:path";
+import test from "node:test";
+import { addComment, changeComment, editComment } from "../lib/actions.mjs";
+import { load } from "../lib/project.mjs";
+import { forPage } from "../lib/server.mjs";
+import { project, read, readJson, run } from "./helpers.mjs";
+
+const root = (repo) => path.join(repo, ".muza");
+const add = (repo, text, more) => addComment(root(repo), { target: "home/desktop", at: [0, 0], text, ...more }).id;
+const user = (repo, id, change) => changeComment(root(repo), id, { ...change, by: "user" });
+const now = (repo) => load(root(repo)).comments.map((c) => [c.text, c.n]);
+const file = "boards/home/comments.json";
+const talk = (repo, id) => load(root(repo)).comments.find((c) => c.id === id).replies.map((r) => r.text);
+const code = (name) => (e) => e.data.code === name;
+
+test("only what the user wrote and the agent did not answer can be corrected", async (t) => {
+  const repo = await project(t);
+  const id = add(repo, "Biger");
+  editComment(root(repo), id, { edit: " Bigger ", message: 0 });
+  assert.deepEqual(now(repo), [["Bigger", 1]]);
+  user(repo, id, { reply: "And bolder" });
+  editComment(root(repo), id, { edit: "Bigger title", message: 0 });
+  editComment(root(repo), id, { edit: "And red", message: 1 });
+  assert.deepEqual(talk(repo, id), ["And red"]);
+  changeComment(root(repo), id, { reply: "Done" });
+  for (const message of [0, 1]) assert.throws(() => editComment(root(repo), id, { edit: "x", message }), code("answered"));
+  assert.throws(() => editComment(root(repo), id, { edit: "x", message: 2 }), code("stale"), "the words of the agent");
+  assert.throws(() => editComment(root(repo), id, { edit: "x", message: 9 }), code("stale"));
+  user(repo, id, { reply: "Thanks" });
+  editComment(root(repo), id, { edit: "Thank you", message: 3 });
+  user(repo, id, { resolve: true });
+  assert.throws(() => editComment(root(repo), id, { edit: "x", message: 3 }), code("stale"), "resolved");
+  assert.deepEqual([now(repo), talk(repo, id)], [[["Bigger title", 1]], ["And red", "Done", "Thank you"]]);
+  for (const wrong of [{}, { edit: " ", message: 0 }, { edit: "x" }, { edit: "x", message: -1 }, { edit: "x", message: 0, drop: true }]) assert.throws(() => editComment(root(repo), id, wrong));
+});
+test("a deleted conversation leaves its number and no words, and can come back", async (t) => {
+  const repo = await project(t);
+  const [one, two, three] = ["One", "Two secret", "Three"].map((x) => add(repo, x));
+  changeComment(root(repo), two, { reply: "Answered" });
+  const before = readJson(repo, file);
+  editComment(root(repo), two, { drop: true });
+  assert.deepEqual(now(repo), [["One", 1], ["Three", 3]]);
+  assert.doesNotMatch(read(repo, file), /secret|Answered/);
+  assert.equal((await run(repo, "check")).code, 0);
+  assert.match((await run(repo, "comment", two, "--reply", "x")).err, /deleted/);
+  assert.throws(() => user(repo, two, { reopen: true }), /deleted/);
+  editComment(root(repo), two, { restore: true });
+  assert.deepEqual(readJson(repo, file), before);
+  assert.throws(() => editComment(root(repo), two, { restore: true }), /cannot come back/, "once");
+  editComment(root(repo), three, { drop: true });
+  add(repo, "Four");
+  assert.deepEqual(now(repo), [["One", 1], ["Two secret", 2], ["Four", 4]], "the last number is not used again");
+  assert.deepEqual(forPage(load(root(repo)), "/").numbers, { home: 4 });
+  assert.throws(() => editComment(root(repo), three, { edit: "x", message: 0 }), code("stale"));
+  assert.ok(one);
+});
+test("the last answer of the user can be deleted alone", async (t) => {
+  const repo = await project(t);
+  const id = add(repo, "One");
+  user(repo, id, { reply: "a" });
+  user(repo, id, { reply: "b" });
+  assert.throws(() => editComment(root(repo), id, { drop: true, message: 1 }), code("stale"));
+  assert.throws(() => editComment(root(repo), id, { drop: true, message: 0 }), code("stale"));
+  editComment(root(repo), id, { drop: true, message: 2 });
+  assert.deepEqual(talk(repo, id), ["a"]);
+  changeComment(root(repo), id, { reply: "from the agent" });
+  editComment(root(repo), id, { restore: true });
+  assert.deepEqual(talk(repo, id), ["a", "b", "from the agent"]);
+  assert.throws(() => editComment(root(repo), id, { drop: true, message: 2 }), code("answered"));
+});
+test("what the agent asked can be deleted, and what it said that changed cannot", async (t) => {
+  const repo = await project(t);
+  const asked = add(repo, "Which one?", { by: "agent" });
+  const told = add(repo, "It is red", { by: "agent", changed: true });
+  assert.throws(() => editComment(root(repo), asked, { edit: "x", message: 0 }), code("stale"));
+  assert.throws(() => editComment(root(repo), told, { drop: true }), /changed/);
+  editComment(root(repo), asked, { drop: true });
+  assert.deepEqual([now(repo), load(root(repo)).changes.length], [[], 1]);
+});

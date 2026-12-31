@@ -56,7 +56,7 @@ Then ask your agent, in your language:
 
 ## Why use it
 
-- **Comment on the screen itself.** Click a point and write. The pin follows the element when the agent redraws the screen.
+- **Comment on the screen itself.** Click a point and write. The pin follows the element when the agent redraws the screen. Correct what you wrote until the agent answers, or delete it.
 - **Compare before you choose.** Ideas come side by side, next to the version you have now. Ask for a mix, get another round, choose one.
 - **See every size at once.** Each screen is one responsive page, shown side by side in the widths of your project, and approved once.
 - **Try it before it is built.** Each screen is a real page, with its states and its motion.

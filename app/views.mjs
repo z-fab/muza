@@ -13,6 +13,7 @@ const ICONS = {
   desktop: '<rect x="2" y="3" width="12" height="8" rx="1.2"/><path d="M8 11v2.2M5.5 13.2h5"/>', tablet: '<rect x="3" y="2" width="10" height="12" rx="1.4"/><path d="M7.4 11.8h1.2"/>', phone: '<rect x="4.8" y="2" width="6.4" height="12" rx="1.4"/><path d="M7.4 11.8h1.2"/>',
   list: '<path d="M3 4h10M3 8h10M3 12h6"/>', ok: '<path d="M3.5 8.5l3 3 6-7"/>', repeat: '<path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.2M12.6 2.6v2.6H10"/>', search: '<circle cx="7" cy="7" r="3.5"/><path d="M10 10l3 3"/>',
   talk: '<path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/><path d="M8 5.3v3.4M6.3 7h3.4"/>',
+  edit: '<path d="M3 13l.7-3L10.8 2.9l2.3 2.3L6 12.3z"/><path d="M9.3 4.4l2.3 2.3"/>', doneTalk: '<path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/><path d="M5.9 7l1.5 1.5 2.8-3"/>',
   drop: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>', back: '<path d="M9.5 3.5L5 8l4.5 4.5"/>', down: '<path d="M4 6l4 4 4-4"/>',
   notes: '<path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/>', alert: '<path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/>', slow: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
 };
@@ -51,15 +52,23 @@ const steps = (list, T) => {
   const one = (s) => `${s.kind === "fill" ? T.filled : T.clicked} <b>${esc(s.label || s.name || T.element)}</b>${s.times > 1 ? ` ${T.times(s.times)}` : ""}`;
   return `<p class="turn steps">${T.after} ${list.map(one).join(", ")}</p>`;
 };
-// A conversation of the archive is only for reading, and so is an audit.
-export function thread(c, T, hidden = false, readOnly = false) {
+// What the user wrote can be corrected until the agent answers it. 0 is the comment, 1 its first answer.
+const talkIn = (c) => [{ by: c.by || "user", at: c.created, text: c.text, saving: c.saving }, ...c.replies];
+export const isFree = (c, n) => {
+  const said = talkIn(c);
+  return c.status === "open" && said[n]?.by === "user" && !said.slice(n).some((m) => m.by === "agent");
+};
+export const textOf = (c, n) => talkIn(c)[n]?.text;
+// A conversation of the archive is only for reading, and so is an audit. "editing" is the message in a field.
+export function thread(c, T, hidden = false, readOnly = false, editing = -1) {
   const done = c.status === "resolved";
-  const said = [{ by: c.by || "user", at: c.created, text: c.text, saving: c.saving }, ...c.replies];
+  const said = talkIn(c);
+  const own = (n) => (readOnly || !isFree(c, n) ? "" : `<span class="own"><button class="icon" data-edit="${n}" aria-label="${T.edit}" title="${T.edit}">${icon("edit")}</button>${n && n === said.length - 1 ? `<button class="icon" data-erase="${n}" aria-label="${T.eraseAnswer}" title="${T.eraseAnswer}">${icon("drop")}</button>` : ""}</span>`);
   const place = done || c.steps?.length ? "" : !c.placed ? T.lostPlace : hidden ? T.hiddenNow : "";
   const name = c.changed ? T.whatChanged : c.frameName;
   const button = c.changed ? `<button class="btn" data-seen>${icon("ok")}${T.seen}</button>` : `<button class="btn" data-resolve>${done ? T.reopen : icon("ok") + T.resolve}</button>`;
-  return `<header><span class="where" title="${esc(c.whole ? c.frameName : c.anchor || T.whole)}">${esc(name)}</span>${readOnly ? "" : button}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
-  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div>${m.by === "agent" ? MUZA : YOU}<b>${m.by === "agent" ? T.agent : T.you}</b><time>${m.saving ? T.saving : moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${done && c.closed ? `<p class="turn kept">${T.closedBy[c.closed]}${c.pending ? ` ${T.stillHeard}` : ""}</p>` : ""}${readOnly ? "" : `
+  return `<header><span class="where" title="${esc(c.whole ? c.frameName : c.anchor || T.whole)}">${esc(name)}</span>${readOnly ? "" : `${c.changed ? "" : `<button class="icon" data-erase="all" aria-label="${T.erase}" title="${T.erase}">${icon("drop")}</button>`}${button}`}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
+  <div class="talk">${said.map((m, n) => `<div class="msg ${m.by}"><div>${m.by === "agent" ? MUZA : YOU}<b>${m.by === "agent" ? T.agent : T.you}</b>${n === editing ? `</div><textarea aria-label="${T.edit}"></textarea>${send(T, T.save, `<button class="btn" data-keep>${T.cancel}</button>`)}` : `<time>${m.saving ? T.saving : moment(m.at, T)}</time>${own(n)}</div><p>${esc(m.text)}</p>`}</div>`).join("")}</div>${done && c.closed ? `<p class="turn kept">${T.closedBy[c.closed]}${c.pending ? ` ${T.stillHeard}` : ""}</p>` : ""}${readOnly || editing >= 0 ? "" : `
   <footer><textarea placeholder="${T.reply}" aria-label="${T.reply}"></textarea>${send(T, T.reply)}</footer>`}`;
 }
 export function hint(c, T, hidden = false) {

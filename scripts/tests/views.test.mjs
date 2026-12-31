@@ -106,3 +106,17 @@ test("who answers is Muza, with the logo; what changed is seen, and not resolved
   assert.doesNotMatch(told, /data-resolve/);
   assert.match(hint(c({ by: "agent", changed: true }), T), /<small>What changed/);
 });
+test("the pencil is only beside what the user wrote and nobody answered; the bin of an answer, beside the last one", () => {
+  const T = WORDS.en;
+  const r = (by, text) => ({ by, at: "2027-01-01T10:00:00Z", text });
+  const seen = (more, ...rest) => [...thread(c(more), T, ...rest).matchAll(/data-(edit|erase)="(\w+)"/g)].map((m) => `${m[1]} ${m[2]}`);
+  assert.deepEqual(seen({ replies: [] }), ["erase all", "edit 0"]);
+  assert.deepEqual(seen({ replies: [r("agent", "Done"), r("user", "Hm"), r("user", "Ok")] }), ["erase all", "edit 2", "edit 3", "erase 3"]);
+  assert.deepEqual(seen({ replies: [r("user", "Hm"), r("agent", "Done")] }), ["erase all"]);
+  assert.deepEqual(seen({ replies: [], status: "resolved" }), ["erase all"]);
+  assert.deepEqual(seen({ replies: [] }, false, true), [], "the archive is only for reading");
+  assert.deepEqual(seen({ by: "agent", changed: true, replies: [] }), []);
+  const field = thread(c({ replies: [] }), T, false, false, 0);
+  assert.match(field, /<textarea aria-label="Edit">/);
+  assert.doesNotMatch(field, /<footer>/);
+});

@@ -199,7 +199,7 @@ Custom properties in `:root`. A comment of one line inside the block, such as `/
 
 ## A comment
 
-The canvas writes it, and `muza comment <target> --ask` writes one of the agent, with `"by": "agent"`. `--changed` writes what the agent changed, with `"changed": true` too: it has no number, is not an open comment, and there is one for each element. It leaves when the user sees it or approves the screen. When they answer, `changed` goes away and it is a comment as any other. On an item shown in several widths, `width` is the one where the comment was made, and its pin is only there. A comment without it is on the first. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
+The canvas writes it, and `muza comment <target> --ask` writes one of the agent, with `"by": "agent"`. `--changed` writes what the agent changed, with `"changed": true` too: it has no number, is not an open comment, and there is one for each element. It leaves when the user sees it or approves the screen. When they answer, `changed` goes away and it is a comment as any other. The user can correct what the agent did not answer yet, and delete a conversation: `{ "id": "a1b2c3", "deleted": true, "screen": "home" }` stays in its place, with no text, so that the others keep their numbers. On an item shown in several widths, `width` is the one where the comment was made, and its pin is only there. A comment without it is on the first. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
 
 ```json
 "steps": [{ "kind": "click", "name": "top.menu", "label": "Menu", "times": 1 }]

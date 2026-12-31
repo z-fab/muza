@@ -1,6 +1,6 @@
 import { GAP, PORT, TITLE, actionsAt, apart, areaAt, beside, center, destination, elementAt, fit, fromCenter, inWidth, isMissing, near, partOf, place, pointOf, prototypeSize, regionAt, roomOf, seenOf, spread, toWorld, withStep, zoomAt } from "./geometry.mjs";
 import { line, quick, renamed, unwritten, withPending, without } from "./pending.mjs";
-import { EYE, audit, compose, count, day, deviceOf, dot, esc, filtered, hint, icon, list, mark, notes, ports, principles, screens, thread } from "./views.mjs";
+import { EYE, audit, compose, count, day, deviceOf, dot, esc, filtered, hint, icon, isFree, list, mark, notes, ports, principles, screens, textOf, thread } from "./views.mjs";
 import { WORDS } from "./words.mjs";
 
 const $ = (s) => document.querySelector(s);
@@ -52,7 +52,8 @@ let opened = null; // The box on the canvas: { kind: "new", frame, anchor, at },
 let side = { kind: "", frame: "", item: -1 }; // The panel: "comments", "audit" or "notes", and the item chosen in it.
 let filter = "open";
 let search = "";
-let showDone = stored("muza-resolved") !== "no"; // The faded pins of what was resolved.
+let showDone = stored("muza-resolved") === "yes"; // The faded pins of what was resolved.
+let erased = null; // The conversation as it was before the last thing deleted, for its Undo.
 let flyTo = ""; // The comment that waits for its screen to say where the element is.
 const drafts = new Map(); // What was typed and not sent yet, by box.
 const heights = new Map(); // By screen and width: what each screen said, kept while it is out of the canvas.
@@ -891,7 +892,9 @@ function see(b, id) {
 }
 
 /* ---------- the box on the canvas: new comment, conversation or confirmation ---------- */
-const boxKey = () => (opened?.kind === "thread" ? opened.id : opened?.kind === "file" ? `file ${opened.board}` : opened?.kind);
+const editKey = (id, n) => `edit ${id} ${n}`;
+const isEditing = () => opened?.edit !== undefined;
+const boxKey = () => (isEditing() ? editKey(opened.id, opened.edit) : opened?.kind === "thread" ? opened.id : opened?.kind === "file" ? `file ${opened.board}` : opened?.kind);
 function box(focus = false) {
   // The widths of the project can change while the user writes: the box follows the width where it opened, or closes with it.
   if (opened?.kind === "new" && !opened.whole && opened.frame) {
@@ -904,6 +907,7 @@ function box(focus = false) {
     }
   }
   const comment = opened?.kind === "thread" && talkOf(opened.id);
+  if (comment && isEditing() && !isFree(comment, opened.edit)) stopEditing(comment);
   const free = ["file", "stuck"].includes(opened?.kind) || ((opened?.whole || opened?.kind === "more") && !opened.frame); // About no screen in particular.
   if (opened && !free && (opened.kind === "thread" ? !comment : !frames.has(opened.frame))) opened = null;
   // A new round can come while the user reads the confirmation: what it asked about is no longer there.
@@ -957,9 +961,9 @@ function box(focus = false) {
     if (focus) pop.querySelector(confirm ? "[data-confirm]" : "button")?.focus();
   } else {
     pop.setAttribute("aria-label", comment ? (comment.changed ? T.whatChanged : T.commentNumber(comment.n)) : T.comment);
-    pop.innerHTML = comment ? thread(asSeen(comment), T, comment.placed && isLoose(comment), isClosed(board) || isGone(comment)) : opened.whole ? compose(opened.name, T, [], opened.about ? T.whatChanges : T.whatWhole) : compose(portName(frames.get(opened.frame).info), T, opened.steps);
+    pop.innerHTML = comment ? thread(asSeen(comment), T, comment.placed && isLoose(comment), isClosed(board) || isGone(comment), opened.edit) : opened.whole ? compose(opened.name, T, [], opened.about ? T.whatChanges : T.whatWhole) : compose(portName(frames.get(opened.frame).info), T, opened.steps);
     const now = pop.querySelector("textarea");
-    if (now) now.value = drafts.get(boxKey()) || "";
+    if (now) now.value = drafts.get(boxKey()) ?? (isEditing() ? textOf(comment, opened.edit) : "");
     if (!now) pop.classList.remove("writing");
     else if (comment) pop.classList.toggle("writing", now.value !== "" || cursor !== null);
     else pop.classList.add("writing");
@@ -969,6 +973,16 @@ function box(focus = false) {
     if (said) said.scrollTop = keep ?? said.scrollHeight;
   }
   putBox();
+}
+// It was answered, resolved or deleted while the user corrected it: what they typed goes to the answer.
+function stopEditing(c) {
+  const [key, was] = [boxKey(), textOf(c, opened.edit)];
+  const typed = (drafts.get(key) || "").trim();
+  drafts.delete(key);
+  opened = { kind: "thread", id: c.id };
+  if (!typed || typed === was) return;
+  drafts.set(c.id, joined(drafts.get(c.id), typed));
+  toast((c.replies.at(-1)?.by ?? c.by) === "agent" ? T.answeredFirst : T.textKept, true);
 }
 function putBox() {
   if (!opened) return;
@@ -1105,7 +1119,7 @@ function drawPanel() {
   const head = `<header><h2>${esc(title)}</h2><button class="icon" data-close-panel aria-label="${T.closePanel}">${icon("close")}</button></header>`;
   if (kind === "comments") {
     const number = (k) => filtered(listed(), k).length;
-    panel.innerHTML = `${head}<div class="tools"><label class="search">${icon("search")}<input type="search" placeholder="${T.searchAll}" aria-label="${T.search}" value="${esc(search)}"></label><div class="seg" role="group" aria-label="${T.filter}">${["open", "resolved", "all"].map((k) => `<button data-filter="${k}" aria-pressed="${filter === k}">${T.filters[k]} ${number(k)}</button>`).join("")}</div>${number("resolved") ? `<label class="check"><input type="checkbox" id="show-done"${showDone ? " checked" : ""}>${T.showDone}</label>` : ""}</div><div class="body">${found()}</div>`;
+    panel.innerHTML = `${head}<div class="tools"><label class="search">${icon("search")}<input type="search" placeholder="${T.searchAll}" aria-label="${T.search}" value="${esc(search)}"></label><div class="seg" role="group" aria-label="${T.filter}">${["open", "resolved", "all"].map((k) => `<button data-filter="${k}" aria-pressed="${filter === k}">${T.filters[k]} ${number(k)}</button>`).join("")}</div></div><div class="body">${found()}</div>`;
   } else panel.innerHTML = head + (kind === "audit" ? audit(f, board.name, T, side.item, Object.fromEntries(board.frames.map((x) => [x.id, x.name])), isClosed(board)) : notes(noteList(), T, side.item));
   panel.querySelector(".body").scrollTop = top;
   if (typing) {
@@ -1118,15 +1132,8 @@ function drawPanel() {
 const listed = () => data.comments.filter((c) => c.board === board?.id || !isArchived(c));
 const found = () => list(filtered(listed(), filter, search).map(asSeen), T, search, opened?.id);
 panel.addEventListener("input", (e) => {
-  if (e.target.id === "show-done") {
-    showDone = e.target.checked;
-    store("muza-resolved", showDone ? "" : "no");
-    labels();
-    return draw();
-  }
   search = e.target.value;
   panel.querySelector(".body").innerHTML = found();
-  return undefined;
 });
 function choose(n, fromPanel) {
   side.item = n;
@@ -1267,9 +1274,13 @@ function follow(from, to) {
   pending = renamed(pending, from, to);
   if (opened?.id === from) opened = { ...opened, id: to };
   if (flyTo === from) flyTo = to;
-  if (pop.dataset.key === from) pop.dataset.key = to;
-  if (drafts.has(from)) drafts.set(to, drafts.get(from));
-  drafts.delete(from);
+  if (pop.dataset.key === from || pop.dataset.key.startsWith(`edit ${from} `)) pop.dataset.key = pop.dataset.key.replace(from, to);
+  if (erased?.id === from) erased.id = to;
+  for (const [key, text] of [...drafts]) {
+    if (key !== from && !key.startsWith(`edit ${from} `)) continue;
+    drafts.delete(key);
+    drafts.set(key.replace(from, to), text);
+  }
 }
 function undo(p, error) {
   const left = without(pending, p);
@@ -1279,14 +1290,23 @@ function undo(p, error) {
     drafts.set("new", joined(left.text, drafts.get(p.id), drafts.get("new")));
     drafts.delete(p.id);
     if (opened?.id === p.id) opened = p.board === board?.id && p.again ? p.again : p.board === board?.id && frames.has(p.frame) ? { kind: "new", frame: p.frame, key: p.body.width && `${p.body.target}@${p.body.width}`, anchor: p.body.anchor, at: p.body.at, steps: p.body.steps } : null;
+  } else if (p.action === "edit" && left.text && !["answered", "stale"].includes(error.code)) {
+    drafts.set(editKey(p.on, p.body.message), left.text); // It can still be corrected: the field opens again.
+    if (opened?.id === p.on) opened = { kind: "thread", id: p.on, edit: p.body.message };
   } else if (left.text) drafts.set(p.on, joined(left.text, drafts.get(p.on)));
   update();
-  toast(refused(error, left.text && T.textKept));
+  toast(error.code === "answered" ? T.answeredFirst : refused(error, left.text && T.textKept));
+  if (error.code === "answered") quietly();
 }
 function sendText() {
   const text = pop.querySelector("textarea").value.trim();
   if (!text) return pop.querySelector("textarea").focus();
   const from = opened;
+  if (isEditing()) {
+    const same = text === textOf(talkOf(from.id), from.edit);
+    leaveEditing();
+    return same ? undefined : act("edit", { edit: text, message: from.edit }, { on: from.id });
+  }
   drafts.delete(boxKey());
   if (from.kind === "new") {
     const id = `new-${acted + 1}`;
@@ -1647,6 +1667,13 @@ function trail() {
   const more = board && moreOfBoard().length ? moreButton(":board", `undo ${board.id}`) : "";
   const state = !board ? "" : board.principles ? rulesState(board) : board.archived ? T.filedOn("", Boolean(board.rounds)) : board.rounds ? (board.choice ? T.decidedOne : T.openOne) : T.states[situation(board)];
   $("#trail").innerHTML = board ? `${dot(boardMark)}<b title="${esc(board.name)}">${esc(board.name)}</b><span class="state">${state}</span>${rounds ? gap + rounds : ""}${talks || more ? gap + talks + more : ""}` : "";
+  const over = ownComments().filter((c) => c.status === "resolved").length;
+  const hides = $("#resolved");
+  hides.hidden = !over;
+  hides.setAttribute("aria-pressed", showDone);
+  hides.title = showDone ? T.hideDone : T.showDone;
+  hides.setAttribute("aria-label", `${hides.title}: ${over}`);
+  hides.innerHTML = `${icon("doneTalk")}<span>${over}</span>`;
   const count = board && !proto ? noteList().length : 0;
   $("#toggle-notes").hidden = !board;
   $("#toggle-notes").innerHTML = `${icon("notes")}<span>${T.notes}</span>${count ? `<span class="many">${count}</span>` : ""}`;
@@ -1677,16 +1704,16 @@ function emptyState() {
 let hiding;
 // "undo" is what the notice can take back. It waits longer, and does not leave while the pointer is on it.
 function toast(text, stay = false) {
-  const { undo: target, name = "", decision = "", unsee: change } = stay || {};
+  const { undo: target, name = "", decision = "", unsee: change, restore: kept } = stay || {};
   const box = $("#toast");
-  box.innerHTML = `<span>${esc(text)}</span>${target ? `<button data-undo="${esc(target)}" data-name="${esc(name)}" data-decision="${esc(decision || "")}">${T.undo}</button>` : change ? `<button data-unsee="${esc(change)}">${T.undo}</button>` : ""}`;
+  box.innerHTML = `<span>${esc(text)}</span>${target ? `<button data-undo="${esc(target)}" data-name="${esc(name)}" data-decision="${esc(decision || "")}">${T.undo}</button>` : change ? `<button data-unsee="${esc(change)}">${T.undo}</button>` : kept ? `<button data-restore>${T.undo}</button>` : ""}`;
   box.hidden = false;
   clearTimeout(hiding);
   const leave = () => {
     if (box.matches(":hover,:focus-within")) hiding = setTimeout(leave, 1000);
     else box.hidden = true;
   };
-  if (stay !== true) hiding = setTimeout(leave, target || change ? 8000 : 3600);
+  if (stay !== true) hiding = setTimeout(leave, target || change || kept ? 8000 : 3600);
 }
 
 /* ---------- boards and changes in the files ---------- */
@@ -2011,6 +2038,7 @@ const ACTIONS = {
   "zoom-in": () => zoomBy(1.25),
   zoom: () => zoomBy(1 / cam.z),
   fit: () => fitAll(),
+  resolved: showResolved,
   "toggle-list": () => openPanel(side.kind === "comments" ? "" : "comments"),
   "toggle-notes": () => openPanel(side.kind === "notes" ? "" : "notes"),
   exit: leave,
@@ -2119,14 +2147,56 @@ document.addEventListener("click", (e) => {
   }
   if ("confirm" in d) return decideOption(opened.wish);
   if ("send" in d) return sendText();
+  if (d.edit) return editText(Number(d.edit));
+  if ("keep" in d) return leaveEditing();
+  if (d.erase) return erase(d.erase);
+  if ("restore" in d) return restore();
   if ("resolve" in d) return resolve();
   if ("seen" in d) return sawChange(opened.id);
   if (d.unsee) return unsee(d.unsee);
   return undefined;
 });
+function leaveEditing() {
+  const { id, edit } = opened;
+  drafts.delete(boxKey());
+  opened = { kind: "thread", id };
+  box();
+  pop.querySelector(`[data-edit="${edit}"]`)?.focus({ preventScroll: true });
+}
+function editText(n) {
+  opened = { kind: "thread", id: opened.id, edit: n };
+  box(true);
+  const field = pop.querySelector("textarea");
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+// The whole conversation, or only the last answer.
+function erase(what) {
+  const c = talkOf(opened.id);
+  erased = structuredClone(c);
+  if (what === "all") openBox(null);
+  else opened = { kind: "thread", id: c.id };
+  toast(what === "all" ? T.erased(c.n) : T.answerErased, { restore: true });
+  return act("edit", { drop: true, ...(what === "all" ? {} : { message: Number(what) }) }, { on: c.id });
+}
+function restore() {
+  $("#toast").hidden = true;
+  return act("edit", { restore: true }, { on: erased.id, kept: erased });
+}
+function showResolved() {
+  showDone = !showDone;
+  store("muza-resolved", showDone ? "yes" : "");
+  if (!showDone && talkOf(opened?.id)?.status === "resolved") openBox(null);
+  trail();
+  labels();
+  draw();
+}
 function resolve() {
   const c = data.comments.find((x) => x.id === opened.id);
   const done = c.status === "resolved";
+  if (!done) { // Its pin leaves the canvas.
+    openBox(null);
+    toast(T.resolvedToast, { unsee: c.id });
+  }
   act("change", { [done ? "reopen" : "resolve"]: true }, { on: c.id });
 }
 function sawChange(id) {
@@ -2194,6 +2264,7 @@ function pressProto(key) {
   const k = key.toLowerCase();
   if (key === "Escape") {
     if (!menu.hidden) shutMenu();
+    else if (isEditing()) leaveEditing();
     else if (opened) openBox(null);
     else if (side.kind) openPanel("");
     else leave();
@@ -2210,6 +2281,7 @@ function press(key, big = false) {
   if (key === "Escape") {
     const from = opened?.kind === "more" ? opened.place : "";
     if (listing) showRounds(false);
+    else if (isEditing()) leaveEditing();
     else if (opened) openBox(null);
     else if (side.kind) openPanel("");
     else if (selected) select("");

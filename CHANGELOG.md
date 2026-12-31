@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## Unreleased
+
+- **Correct and delete comments.** A pencil is beside what you wrote and the agent did not answer yet. The bin takes a whole conversation away, or only your last answer, with an Undo. The other comments keep their numbers, and a deleted number is not used again.
+- **What was resolved leaves the canvas.** A button beside Comment says how many there are and shows them. Resolving a comment has an Undo.
+
 ## 0.15.0 - 2026-12-30
 
 - **The agent says what changed.** `muza comment <board>/<screen> --changed "…" --on <name>` leaves a pin on the element, for what no comment asked for. It is the logo of Muza, and its eye follows the mouse. It leaves with "Seen" or when the screen is approved, and both can be undone. It does not count as an open comment. An answer of the user makes it one.

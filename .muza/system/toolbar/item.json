@@ -11,6 +11,12 @@
       "title": "Trocar de modo",
       "trigger": "Clique, ou V, C e I",
       "effect": "O modo fica marcado e o cursor do canvas muda"
+    },
+    {
+      "anchor": "toolbar.resolved",
+      "title": "Mostrar resolvidos",
+      "trigger": "Clique",
+      "effect": "Os pinos resolvidos aparecem apagados no canvas, e o botão fica marcado. Só existe quando há algum"
     }
   ]
 }

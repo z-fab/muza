@@ -126,15 +126,18 @@ function read(root) {
     for (const p of s.problems) add(p.code, data.target, p.message);
     items.push({ ...data, root, scan: s });
   };
+  const targetOf = (c, board) => (c.screen ? `${board}/${c.screen}` : c.option === undefined ? board : `${board}/${c.round + 1}${letter(c.option)}`);
   const conversation = (dir, board) => {
     const data = json(`${dir}/comments.json`, { comments: [] }, board);
     if (!Array.isArray(data.comments)) return add("bad_json", board, `${dir}/comments.json has no "comments" list.`);
     data.comments.forEach((c, index) => {
+      // What the user deleted leaves only its place, so that the others keep their numbers.
+      if (isObject(c) && c.deleted === true && isText(c.id) && (c.screen === undefined || isText(c.screen))) return comments.push({ ...c, screen: c.screen || "", board, target: targetOf(c, board) });
       // A comment on the whole has no point: of a screen, of an option of a round, or of the board itself.
       const place = isObject(c) && (c.whole === true ? (c.screen === undefined || isText(c.screen)) && (c.option === undefined ? c.round === undefined : [c.round, c.option].every((n) => Number.isInteger(n) && n >= 0)) : isText(c.screen) && typeof c.anchor === "string" && isPoint(c.at));
       const right = place && [c.id, c.text].every(isText) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by) && (c.changed === undefined || (c.changed === true && c.by === "agent" && !c.whole)) && (c.width === undefined || isSize(c.width))
         && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
-      if (right) (c.changed ? changes : comments).push({ ...c, ...(c.whole ? { screen: c.screen || "", anchor: "", at: [0, 0] } : {}), replies: c.replies || [], board, target: c.screen ? `${board}/${c.screen}` : c.option === undefined ? board : `${board}/${c.round + 1}${letter(c.option)}` });
+      if (right) (c.changed ? changes : comments).push({ ...c, ...(c.whole ? { screen: c.screen || "", anchor: "", at: [0, 0] } : {}), replies: c.replies || [], board, target: targetOf(c, board) });
       else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "muza comment", never by hand.`);
     });
   };
@@ -292,6 +295,8 @@ function read(root) {
     c.place = shown;
     if (!c.changed) c.n = counts[shown] = (counts[shown] || 0) + 1;
   }
+  const deleted = comments.filter((c) => c.deleted).map((c) => c.id);
+  comments.splice(0, comments.length, ...comments.filter((c) => !c.deleted));
   for (const c of [...comments, ...changes]) {
     const i = named.get(c.target);
     c.placed = c.whole ? Boolean(i) || !c.screen || principles.some((p) => p.target === c.target) : Boolean(i) && (i.kind === "tokens" ? !c.anchor || tokenValues(i.scan.css).has(c.anchor) : hasAnchor(i.scan, c.anchor));
@@ -300,7 +305,7 @@ function read(root) {
     // A decision closed it before the agent answered: the agent still has to take it into account.
     c.pending = c.status === "resolved" && Boolean(c.closed) && c.waitsFor === "agent";
   }
-  return { root, config, widths, approvals, choices, filed, boards, proposals, groups, archived, items, principles, comments, changes, problems };
+  return { root, config, widths, approvals, choices, filed, boards, proposals, groups, archived, items, principles, comments, changes, deleted, numbers: counts, problems };
 }
 
 // The files that an item uses outside its own folder and that are not approved apart, as the tokens and the

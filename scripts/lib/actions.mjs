@@ -103,12 +103,62 @@ export function addComment(root, { target, anchor = "", at, text, steps = [], wh
     const file = commentsFile(root, on.board);
     const data = readJson(file, { comments: [] });
     let id;
-    do id = crypto.randomBytes(3).toString("hex"); while (talks(project).some((c) => c.id === id));
+    do id = crypto.randomBytes(3).toString("hex"); while (talks(project).some((c) => c.id === id) || project.deleted.includes(id));
     const comment = { id, ...(whole ? { whole: true } : {}), ...on.place, ...(!whole && width && item.widths.length > 1 ? { width } : {}), text: text.trim(), ...(who === "agent" ? { by: who } : {}), ...(changed ? { changed } : {}), ...(done.length ? { steps: done } : {}), status: "open", created: now(), replies: [] };
     // Only the newest words about each element stay.
     const older = (c) => changed && c?.changed && c.screen === item.id && c.anchor === anchor;
     writeJson(root, file, { ...data, comments: [...data.comments.filter((c) => !older(c)), comment] });
     return comment;
+  });
+}
+
+// What was deleted, until the canvas closes: only for its Undo. The text is nowhere else.
+const erased = new Map();
+// The user corrects or takes back only what the agent did not answer. "message" is the place in the conversation: 0 is the comment.
+function correct(comment, { edit, message, drop }) {
+  const said = [comment, ...(comment.replies || [])];
+  const one = said[message];
+  const mine = (m) => (m.by ?? "user") === "user";
+  if (!one || !mine(one) || comment.status !== "open") fail("This text is not there to be changed any more.", { code: "stale" });
+  if (said.slice(message + 1).some((m) => !mine(m))) fail("The agent has answered it already, so it stays as it is.", { code: "answered" });
+  if (!drop) one.text = edit.trim();
+  else if (message === 0 || message !== said.length - 1) fail("Only the last answer can be deleted.", { code: "stale" });
+  else comment.replies.pop();
+  return one;
+}
+// Its place stays in the file without the words, so that the others keep their numbers.
+const placeLeft = ({ id, whole, screen, round, option, proposal }) => ({ id, deleted: true, whole, screen, round, option, proposal });
+export function editComment(root, id, { edit, message, drop, restore }) {
+  if (edit !== undefined && (typeof edit !== "string" || !edit.trim())) fail("A comment needs a text.");
+  if (message !== undefined && !(Number.isInteger(message) && message >= 0)) fail("Say which message of the conversation.");
+  if ([edit !== undefined, drop, restore].filter(Boolean).length !== 1 || (edit !== undefined && message === undefined)) fail("Say what to do with the comment.");
+  const key = `${path.resolve(root)}\0${id}`;
+  return locked(root, () => {
+    const project = load(root);
+    const kept = erased.get(key);
+    const found = talks(project).find((c) => c.id === id) || (restore && kept && { ...kept.found }) || fail(`There is no comment "${id}" any more.`, { code: "stale" });
+    refuseClosed(project, found.board, project.items.find((i) => i.target === found.target));
+    refuseArchived(project, found.place);
+    refuseDiscarded(project, found.target);
+    if (found.changed) fail(`${id} is what the agent said that changed. It leaves when the user sees it.`);
+    const file = commentsFile(root, found.board);
+    const data = readJson(file);
+    const at = data.comments.findIndex((c) => c.id === id);
+    const comment = data.comments[at];
+    if (restore) {
+      if (!kept || !comment) fail("It cannot come back any more: the canvas was closed after it was deleted.");
+      if (kept.reply) comment.replies = (comment.replies || []).toSpliced(kept.message - 1, 0, kept.reply);
+      else data.comments[at] = { ...kept.comment, ...(comment.screen ? { screen: comment.screen } : {}) };
+    } else if (drop && message === undefined) {
+      erased.set(key, { found, comment });
+      data.comments[at] = placeLeft(comment);
+    } else {
+      const one = correct(comment, { edit, message, drop });
+      if (drop) erased.set(key, { found, reply: one, message });
+    }
+    writeJson(root, file, data);
+    if (restore) erased.delete(key);
+    return data.comments[at];
   });
 }
 
@@ -118,7 +168,7 @@ export function changeComment(root, id, { reply, resolve, reopen, width, by: who
   if (reply === undefined && !resolve && !reopen) fail("Say what to do with the comment: --reply, --resolve or --reopen.");
   return locked(root, () => {
     const project = load(root);
-    const found = talks(project).find((c) => c.id === id) || fail(`There is no comment "${id}". See them with: muza status <board>`);
+    const found = talks(project).find((c) => c.id === id) || fail(project.deleted.includes(id) ? `The user deleted the comment "${id}": there is nothing to answer.` : `There is no comment "${id}". See them with: muza status <board>`);
     // A decision closed it before the agent answered: the answer still goes in, and the comment stays closed.
     if (!(found.pending && who === "agent" && !resolve && !reopen)) {
       refuseClosed(project, found.board, project.items.find((i) => i.target === found.target));
@@ -153,7 +203,7 @@ function eachTalk(root, project, change) {
     const file = commentsFile(root, board);
     const data = readJson(file, { comments: [] });
     if (!Array.isArray(data.comments)) continue;
-    const own = data.comments.filter((c) => c && change(c, board));
+    const own = data.comments.filter((c) => c && !c.deleted && change(c, board));
     if (own.length) writeJson(root, file, data);
     count += own.filter((c) => !c.changed).length;
   }

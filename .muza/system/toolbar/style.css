@@ -12,3 +12,5 @@
 @container (max-width:720px){.bar kbd{display:none}}
 @container (max-width:560px){#bar .text span{display:none}}
 .bar [data-mode]:disabled{opacity:.35;cursor:default}
+#resolved{display:inline-flex;align-items:center;gap:4px;width:auto;padding:0 6px;font-size:12px;font-variant-numeric:tabular-nums}
+#resolved[hidden]{display:none}

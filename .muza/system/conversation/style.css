@@ -8,7 +8,11 @@
 .msg :is(.muza,.you){width:16px;height:16px;flex:none;stroke:none;align-self:center;margin-right:-2px}
 .msg .you rect{fill:var(--line2)}
 .msg .you path{fill:var(--ink2)}
-.msg time{color:var(--ink3);font-size:11px}
+.msg time{color:var(--ink3);font-size:11px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* O que dá para fazer com uma mensagem fica na linha do nome, sem mudar a altura dela. */
+.msg .own{margin:-6px -8px -6px auto;display:flex;align-self:center}
+.msg textarea{margin-top:4px}
+.msg .act{margin:8px 0 4px;align-items:center}
 .msg p{margin:0;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
 .turn{margin:0;padding:4px 16px 0;font-size:12px}
 .lost{color:var(--pin)}
