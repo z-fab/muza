@@ -33,8 +33,9 @@ export const day = (at, T) => date(at, T, { day: "numeric", month: "short" });
 export const moment = (at, T) => date(at, T, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /* comments */
-// The logo with the name of who answers, and its eye in the pins of what changed.
+// Beside each name in a conversation: the logo for Muza, a person for the user. EYE is the eye of the logo, for the pins of what changed.
 const MUZA = '<svg class="muza" aria-hidden="true" viewBox="0 0 160 160"><rect width="160" height="160" rx="36" fill="#e9c65f"/><path fill-rule="evenodd" d="M31 129V80A49 49 0 1 1 80 129ZM53 78A29 29 0 1 0 111 78A29 29 0 1 0 53 78Z" fill="#171614"/><circle cx="91" cy="69" r="13" fill="#171614"/></svg>';
+const YOU = '<svg class="you" aria-hidden="true" viewBox="0 0 16 16"><rect width="16" height="16" rx="3.6"/><path d="M8 3.2a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8ZM3.4 12.8c0-2.2 2-3.6 4.6-3.6s4.6 1.4 4.6 3.6Z"/></svg>';
 export const EYE = '<svg aria-hidden="true" viewBox="31 31 98 98"><circle class="eye" cx="82" cy="78" r="31"/><circle class="pupil" cx="82" cy="78" r="15"/></svg>';
 const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export function filtered(comments, filter, search = "") {
@@ -58,7 +59,7 @@ export function thread(c, T, hidden = false, readOnly = false) {
   const name = c.changed ? T.whatChanged : c.frameName;
   const button = c.changed ? `<button class="btn" data-seen>${icon("ok")}${T.seen}</button>` : `<button class="btn" data-resolve>${done ? T.reopen : icon("ok") + T.resolve}</button>`;
   return `<header><span class="where" title="${esc(c.whole ? c.frameName : c.anchor || T.whole)}">${esc(name)}</span>${readOnly ? "" : button}<button class="icon" data-close aria-label="${T.close}">${icon("close")}</button></header>${place ? `<p class="turn lost">${place}</p>` : ""}${steps(c.steps, T)}
-  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div>${m.by === "agent" ? MUZA : ""}<b>${m.by === "agent" ? T.agent : T.you}</b><time>${m.saving ? T.saving : moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${done && c.closed ? `<p class="turn kept">${T.closedBy[c.closed]}${c.pending ? ` ${T.stillHeard}` : ""}</p>` : ""}${readOnly ? "" : `
+  <div class="talk">${said.map((m) => `<div class="msg ${m.by}"><div>${m.by === "agent" ? MUZA : YOU}<b>${m.by === "agent" ? T.agent : T.you}</b><time>${m.saving ? T.saving : moment(m.at, T)}</time></div><p>${esc(m.text)}</p></div>`).join("")}</div>${done && c.closed ? `<p class="turn kept">${T.closedBy[c.closed]}${c.pending ? ` ${T.stillHeard}` : ""}</p>` : ""}${readOnly ? "" : `
   <footer><textarea placeholder="${T.reply}" aria-label="${T.reply}"></textarea>${send(T, T.reply)}</footer>`}`;
 }
 export function hint(c, T, hidden = false) {

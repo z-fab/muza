@@ -99,6 +99,7 @@ test("who answers is Muza, with the logo; what changed is seen, and not resolved
   const T = WORDS.en;
   const talk = thread(c({ replies: [{ by: "agent", at: "2027-01-01T10:00:00Z", text: "Done" }] }), T);
   assert.equal(talk.split('class="muza"').length, 2, "only beside Muza");
+  assert.match(talk, /class="you".*?<b>You<\/b>.*class="muza".*?<b>Muza<\/b>/s);
   assert.match(talk, /<b>Muza<\/b>/);
   const told = thread(c({ by: "agent", changed: true }), T);
   assert.match(told, /What changed<\/span><button class="btn" data-seen>/);

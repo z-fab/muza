@@ -5,7 +5,9 @@
 .msg{padding:8px 0}
 .msg div{display:flex;gap:8px;align-items:baseline;margin-bottom:2px;font-size:12px}
 .msg b{font-weight:600}
-.msg .muza{width:16px;height:16px;stroke:none;align-self:center;margin-right:-2px}
+.msg :is(.muza,.you){width:16px;height:16px;flex:none;stroke:none;align-self:center;margin-right:-2px}
+.msg .you rect{fill:var(--line2)}
+.msg .you path{fill:var(--ink2)}
 .msg time{color:var(--ink3);font-size:11px}
 .msg p{margin:0;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
 .turn{margin:0;padding:4px 16px 0;font-size:12px}
