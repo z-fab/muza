@@ -21,11 +21,11 @@ const boards = [
   { id: "tokens", kind: "system", name: "Fundamentos", state: "approved" }, { id: "button", kind: "system", name: "Botão", state: "approved" },
   { id: "old", kind: "screens", name: "Home de 2025", archived: true, state: "filed", title: "Arquivado" },
 ];
-const part = (more) => sidebar({ name: "halden", boards, at: "home", ...more });
+const part = (more) => (dark) => sidebar({ name: "halden", boards, at: "home", dark, ...more });
 sheet([["Seções, grupos e Arquivo",
   { mk: "sidebar.open", html: part({ groups: [{ name: "Conta", boards: ["home", "send"] }], unfolded: ["decided", "archive"] }), say: "Com grupos, decididas e Arquivo abertos" },
   { mk: "sidebar.plain", html: part({ groups: [{ name: "Conta", boards: ["home", "send"], closed: true }] }), say: "Fechado, o grupo soma o que pede atenção" },
-  { mk: "sidebar.empty", html: sidebar({ name: "halden", boards: [] }), say: "Sem nenhum board" }]],
+  { mk: "sidebar.empty", html: part({ boards: [] }), say: "Sem nenhum board" }]],
 ["Propostas primeiro, depois as Telas e o Design System.", "Marca só para o que pede atenção."], ["Para listar cada tela: elas estão no canvas."]);
 </script>
 </body>

@@ -61,7 +61,7 @@
   --shine: rgba(255,255,255,.95);
 }
 
-:root[data-theme=dark] {
+[data-theme=dark] {
   color-scheme: dark;
 
   /* Superfícies */

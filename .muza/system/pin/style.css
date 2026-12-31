@@ -5,8 +5,8 @@
 .target s.in{bottom:auto;top:0;border-radius:0 0 4px}
 .pin{width:26px;height:26px;margin:-26px 0 0;border-radius:50% 50% 50% 4px;background:var(--pin);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;box-shadow:0 0 0 1.5px #fff,0 2px 6px rgba(0,0,0,.3);font-variant-numeric:tabular-nums}
 .pin:hover,.pin.on{box-shadow:0 0 0 1.5px #fff,0 0 0 5px color-mix(in srgb,var(--pin) 40%,transparent),0 2px 6px rgba(0,0,0,.3);z-index:1}
-.pin.done,:root[data-theme=dark] .pin.done{background:var(--bg);color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--line2),0 1px 3px rgba(0,0,0,.15)}
-.label .pin.loose,:root[data-theme=dark] .label .pin.loose{flex:none;margin:0;width:20px;height:20px;font-size:11px;background:var(--bg);color:var(--pin);box-shadow:none;border:1.5px dashed var(--pin)}
+.pin.done,[data-theme=dark] .pin.done{background:var(--bg);color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--line2),0 1px 3px rgba(0,0,0,.15)}
+.label .pin.loose,[data-theme=dark] .label .pin.loose{flex:none;margin:0;width:20px;height:20px;font-size:11px;background:var(--bg);color:var(--pin);box-shadow:none;border:1.5px dashed var(--pin)}
 .label .pin.loose:is(.on,.used){border-style:solid}
 /* On the whole: next to the name of what it is about. */
 .pin.whole{flex:none;margin:0;width:20px;height:20px;font-size:11px}
@@ -14,7 +14,7 @@
 #marks .pin.new{pointer-events:none}
 /* What changed: the pin is the logo, and its eye follows the mouse. */
 .target.tell{border-color:#8f6a00;box-shadow:0 0 0 1.5px #e9c65f;background:color-mix(in srgb,#e9c65f 18%,transparent)}
-.pin.tell,.label .pin.loose.tell,:root[data-theme=dark] .label .pin.loose.tell{background:#e9c65f}
+.pin.tell,.label .pin.loose.tell,[data-theme=dark] .label .pin.loose.tell{background:#e9c65f}
 .pin.tell svg{width:100%;height:100%;stroke:none}
 .pin.tell:hover,.pin.tell.on{box-shadow:0 0 0 1.5px #fff,0 0 0 5px color-mix(in srgb,#e9c65f 60%,transparent),0 2px 6px rgba(0,0,0,.3)}
 .label .pin.loose.tell{border:0}
@@ -22,8 +22,8 @@
 .pupil{fill:#e9c65f;transform:translate(9px,-9px)}
 @media(prefers-reduced-motion:no-preference){.pupil{transition:transform 90ms ease-out}}
 .mark{width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:4px;background:var(--warn);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;box-shadow:0 0 0 1.5px #fff,0 2px 6px rgba(0,0,0,.3)}
-:root[data-theme=dark] .mark{color:#1d1d20}
-.mark.notes,:root[data-theme=dark] .mark.notes{border-radius:50%;background:var(--bg);color:var(--focus);box-shadow:inset 0 0 0 1.5px var(--focus),0 2px 6px rgba(0,0,0,.25)}
+[data-theme=dark] .mark{color:#1d1d20}
+.mark.notes,[data-theme=dark] .mark.notes{border-radius:50%;background:var(--bg);color:var(--focus);box-shadow:inset 0 0 0 1.5px var(--focus),0 2px 6px rgba(0,0,0,.25)}
 .mark.on{outline:3px solid color-mix(in srgb,var(--warn) 40%,transparent);z-index:1}
 .mark.notes.on{outline-color:color-mix(in srgb,var(--focus) 40%,transparent)}
 #hint{width:max-content;max-width:250px;background:var(--ink);color:var(--bg);border-radius:6px;padding:8px 12px;font-size:12px;pointer-events:none!important;z-index:6;box-shadow:var(--shadow);overflow-wrap:anywhere}

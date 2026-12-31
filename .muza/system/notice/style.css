@@ -12,5 +12,5 @@
 /* What needs attention is yellow and what went wrong is red. The notice is dark on the light theme, and light on the dark one. */
 :is(#toast,#outdated).warn{color:#f6d06f}
 #toast.error{color:#ff9a90}
-:root[data-theme=dark] :is(#toast,#outdated).warn{color:#765600}
-:root[data-theme=dark] #toast.error{color:#b3261e}
+[data-theme=dark] :is(#toast,#outdated).warn{color:#765600}
+[data-theme=dark] #toast.error{color:#b3261e}

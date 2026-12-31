@@ -27,7 +27,7 @@ test("each component has the style that the canvas has", () => {
 });
 
 test("the tokens have the values that the canvas has", () => {
-  const values = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").split(":root[data-theme=dark]").map((s) => Object.fromEntries([...s.matchAll(/(--[\w-]+):\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()])));
+  const values = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").split("[data-theme=dark]").map((s) => Object.fromEntries([...s.matchAll(/(--[\w-]+):\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()])));
   const own = values(read(".muza/system/tokens.css"));
   values(css.split("/* Text has")[0]).forEach((theme, n) => {
     assert.ok(Object.keys(theme).length > 10);
