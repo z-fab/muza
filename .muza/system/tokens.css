@@ -50,8 +50,15 @@
   /* Altura dos controles */
   --control: 28px;
 
-  /* Área de alternativas */
+  /* Seções da lateral e áreas do canvas */
   --area: #6f55c4;
+  --screens: #0b7285;
+  --system: #8f6a00;
+
+  /* Canvas: pontos do fundo e tela que ainda carrega */
+  --dots: #c9c9d0;
+  --sheet: #eeeef1;
+  --shine: rgba(255,255,255,.95);
 }
 
 :root[data-theme=dark] {
@@ -82,6 +89,13 @@
   /* Elevação */
   --shadow: 0 1px 2px rgba(0,0,0,.4),0 10px 32px rgba(0,0,0,.55);
 
-  /* Área de alternativas */
+  /* Seções da lateral e áreas do canvas */
   --area: #ab98f2;
+  --screens: #5cc4d6;
+  --system: #e9c65f;
+
+  /* Canvas: pontos do fundo e tela que ainda carrega */
+  --dots: #2c2c31;
+  --sheet: #232327;
+  --shine: rgba(255,255,255,.09);
 }

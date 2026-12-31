@@ -1,15 +1,25 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Botões</title>
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="../status/style.css">
 <link rel="stylesheet" href="../sheet.css">
 </head>
-<body class="sheet">
-<section><h2 class="title">Com texto</h2><div class="row"><div><button aria-label="Aprovar: Desktop, horários primeiro" class="btn main" data-approve="desktop-b" data-mk="button.main"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>Aprovar</button><p class="say">Principal</p></div><div><button class="btn" data-mk="button.plain">Cancelar</button><p class="say">Simples</p></div><div><button aria-pressed="false" class="text" data-mk="button.text" id="toggle-list" title="Lista de comentários  L"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6"/></svg><span>Comentários</span><span class="count">3</span></button><p class="say">Texto</p></div><div><button class="link" data-mk="button.link">Reserva, Desktop</button><p class="say">Link</p></div></div></section><section><h2 class="title">Só ícone</h2><div class="row"><div><button aria-label="Barra lateral" class="icon" data-mk="button.icon" id="toggle-side" title="Barra lateral  \"><svg aria-hidden="true" viewbox="0 0 16 16"><rect height="10" rx="1.5" width="11" x="2.5" y="3"/><path d="M6.5 3v10"/></svg></button><p class="say">28 × 28</p></div></div></section><section><h2 class="title">Escolha entre lados</h2><div class="row"><div><div style="width:300px"><div aria-label="Filtro" class="seg" data-mk="button.seg" role="group"><button aria-pressed="true" data-filter="open">Abertos 3</button><button aria-pressed="false" data-filter="resolved">Resolvidos 1</button><button aria-pressed="false" data-filter="all">Todos 4</button></div></div><p class="say">Um lado marcado por vez</p></div></div></section>
-<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Um principal por tela ou por caixa, para o que grava uma decisão.</li><li>Aprovar fica sempre na barra da tela, em cima, à direita.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Principal para navegar.</li><li>Ícone sozinho quando a ação não é comum.</li></ul></div></section>
+<body>
+<script type="module">
+import { sheet } from "../sheet.mjs";
+import { icon } from "../icon/part.mjs";
+
+const main = `<button class="btn main">${icon("ok")}Aprovar</button>`;
+sheet([
+  ["Com texto", { mk: "button.main", html: main, say: "Principal: grava uma decisão" }, { mk: "button.border", html: '<button class="btn">Cancelar</button>', say: "Com borda" }, { mk: "button.text", html: `<button class="text">${icon("notes")}<span>Notas</span></button>`, say: "Na barra" }, { mk: "button.pressed", html: `<button class="text" aria-pressed="true">${icon("notes")}<span>Notas</span></button>`, say: "Ligado" }, { mk: "button.link", html: '<button class="link">Home, Início</button>', say: "Link" }],
+  ["Só ícone", { mk: "button.icon", html: `<button class="icon" aria-label="Mais ações">${icon("more")}</button>`, say: "28 por 28" }],
+  ["Enquanto espera", { mk: "button.busy", html: '<button class="btn main" aria-busy="true">Escolher</button>', say: "O que foi clicado, sem mudar de tamanho" }, { mk: "button.waiting", html: '<button class="btn main" aria-disabled="true">Escolher</button>', say: "Os outros" }],
+  ["Escolha entre lados", { mk: "button.seg", html: '<div class="seg" role="group" aria-label="Filtro"><button aria-pressed="true">Abertos 3</button><button aria-pressed="false">Resolvidos 2</button><button aria-pressed="false">Todos 5</button></div>', style: "width:300px" }],
+], ["Um principal por barra ou por caixa, para o que grava uma decisão.", "Todo controle tem 28 de altura."], ["Principal para navegar.", "Ícone sozinho quando a ação não é comum."]);
+</script>
 </body>
 </html>

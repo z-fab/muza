@@ -1,0 +1,8 @@
+{
+  "name": "Ícones e logo",
+  "purpose": "O logo e todos os ícones da interface, pelo nome",
+  "implemented": {
+    "path": "app/views.mjs",
+    "class": "ICONS, MUZA, YOU, EYE"
+  }
+}

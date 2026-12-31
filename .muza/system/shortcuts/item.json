@@ -3,6 +3,6 @@
   "purpose": "A janela com todos os atalhos de teclado",
   "implemented": {
     "path": "app/app.css",
-    "class": "key, legend"
+    "class": "key, columns"
   }
 }

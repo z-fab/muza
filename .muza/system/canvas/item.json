@@ -1,0 +1,16 @@
+{
+  "name": "Canvas",
+  "purpose": "O canvas montado: as telas nos seus lugares, com o nome, as ações e as barras",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "main, stage, frame"
+  },
+  "notes": [
+    {
+      "anchor": "canvas",
+      "title": "Mover e aproximar",
+      "trigger": "Roda, arrastar ou pinça",
+      "effect": "A vista e os pontos do fundo seguem a mão, sem atraso"
+    }
+  ]
+}

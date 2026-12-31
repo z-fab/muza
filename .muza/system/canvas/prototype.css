@@ -1,0 +1,8 @@
+.proto .stage{background-image:none}
+body.proto{grid-template-columns:minmax(0,1fr)}
+.proto .main{grid-template-rows:minmax(0,1fr)}
+.proto :is(.side,.top,#bar,#areas){display:none}
+.proto .frame:not(.on){visibility:hidden}
+.m-use{touch-action:auto}
+.m-use .frame.on iframe{pointer-events:auto}
+@media(max-width:860px){body{grid-template-columns:190px minmax(0,1fr)}.lists .text>span:first-of-type{display:none}}

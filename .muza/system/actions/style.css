@@ -6,5 +6,8 @@
 .acts .bad:hover{color:var(--warn);background:var(--warn-bg)}
 .acts .bad svg{width:14px;height:14px}
 .acts .btn{border-color:transparent}
+.acts .btn:not(.main){padding:0 8px}
+.acts.short .open span{display:none}
+.acts [aria-expanded=true]{background:var(--bg3);color:var(--ink)}
 .acts .btn:hover{background:var(--bg2)}
 .acts .btn.main:hover{background:var(--ink)}

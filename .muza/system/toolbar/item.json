@@ -1,22 +1,18 @@
 {
-  "name": "Barra de modos",
-  "purpose": "Trocar o modo e o zoom, embaixo do canvas",
+  "name": "Barras",
+  "purpose": "A barra superior, a do canvas e a do protótipo, com os seus menus",
   "implemented": {
     "path": "app/app.css",
-    "class": "bar"
+    "class": "top, bar, menu"
   },
   "notes": [
     {
-      "anchor": "toolbar.main",
-      "title": "Trocar de modo",
-      "trigger": "Clique, ou V, C e I",
-      "effect": "O modo fica marcado e o cursor do canvas muda"
-    },
-    {
-      "anchor": "toolbar.resolved",
-      "title": "Mostrar resolvidos",
-      "trigger": "Clique",
-      "effect": "Os pinos resolvidos aparecem apagados no canvas, e o botão fica marcado. Só existe quando há algum"
+      "anchor": "toolbar.prototype",
+      "title": "Sair de vista",
+      "trigger": "3 segundos no modo Usar, sem o ponteiro embaixo",
+      "effect": "A barra desce e some; volta com o ponteiro no fim da janela",
+      "duration": "240ms",
+      "curve": "cubic-bezier(.2,.8,.2,1)"
     }
   ]
 }

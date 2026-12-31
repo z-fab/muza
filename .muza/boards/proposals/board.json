@@ -4,66 +4,84 @@
     {
       "id": "open",
       "name": "Proposta em aberto",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
-          "anchor": "side.proposals",
-          "title": "Seções que fecham",
-          "trigger": "Clique no título de uma seção",
-          "effect": "Os itens dela aparecem ou somem. Fechada, a linha mostra a soma dos comentários e das diferenças, e a bolinha se houver algo novo. Sem proposta, a seção Propostas não existe"
+          "anchor": "canvas",
+          "title": "Escolher",
+          "trigger": "Clique em Escolher ou Aprovar",
+          "effect": "A opção fica com a borda verde e as outras perdem força. O aviso traz Desfazer"
         },
         {
-          "anchor": "choose.paradas",
-          "title": "Escolher",
-          "trigger": "Clique em Escolher",
-          "effect": "A opção ganha a marca escolhida, as outras ficam mais claras e a proposta desce para Decididas. Nenhuma tela é aprovada"
-        },
+          "anchor": "canvas",
+          "title": "Longe",
+          "trigger": "Zoom pequeno demais para os nomes",
+          "effect": "Só a letra fica, sobre a área de cada opção"
+        }
+      ]
+    },
+    {
+      "id": "rounds",
+      "name": "Segunda rodada",
+      "height": "window",
+      "notes": [
         {
           "anchor": "top.rounds",
           "title": "Rodadas",
           "trigger": "Clique em Rodada 2",
-          "effect": "A lista de rodadas abre, da mais nova para a mais antiga. Escolher uma troca as opções do canvas. A proposta abre na última; com uma rodada só, o seletor não aparece"
+          "effect": "A lista abre com a mais nova em cima. Uma rodada antiga abre só para ler"
+        }
+      ]
+    },
+    {
+      "id": "replace",
+      "name": "Aprovar uma mudança",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "box",
+          "title": "Aprovar e substituir",
+          "trigger": "A opção muda algo que outras telas usam",
+          "effect": "A caixa diz o que mais muda antes de gravar. A versão anterior fica guardada"
         }
       ]
     },
     {
       "id": "decided",
       "name": "Proposta decidida",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
-          "anchor": "top.reopen",
-          "title": "Reabrir",
-          "trigger": "Clique em Reabrir",
-          "effect": "A proposta volta para as abertas e os botões Escolher reaparecem. O que já foi feito a partir dela não muda"
-        },
-        {
-          "anchor": "group.decided",
-          "title": "Decididas",
-          "trigger": "Clique em Decididas",
-          "effect": "A lista abre ou fecha. Uma proposta decidida é só para leitura: Comentar fica desativado"
+          "anchor": "notice",
+          "title": "Desfazer",
+          "trigger": "Clique em Desfazer",
+          "effect": "A proposta volta a ficar em aberto, e os comentários que ela resolveu reabrem"
         }
       ]
     },
     {
-      "id": "change",
-      "name": "Mudar uma tela aprovada",
-      "width": 1440,
-      "height": 900,
+      "id": "file",
+      "name": "Arquivar",
+      "height": "window",
       "notes": [
         {
-          "anchor": "option.home",
-          "title": "Versão atual",
-          "trigger": "A proposta muda uma tela ou um componente que já existe",
-          "effect": "A versão atual aparece antes das opções, sem letra e sem Aprovar, para comparar"
-        },
+          "anchor": "box",
+          "title": "Motivo",
+          "trigger": "O campo é opcional",
+          "effect": "O agente lê o motivo antes de propor algo parecido"
+        }
+      ]
+    },
+    {
+      "id": "archived",
+      "name": "Proposta arquivada",
+      "height": "window",
+      "notes": [
         {
-          "anchor": "choose.home-b",
-          "title": "Aprovar",
-          "trigger": "Clique em Aprovar",
-          "effect": "A opção entra no lugar da tela atual, em Telas, já aprovada. A proposta vai para Decididas"
+          "anchor": "box",
+          "title": "Trazer de volta",
+          "trigger": "Clique no menu",
+          "effect": "A proposta sai do Arquivo e volta para Propostas, em aberto"
         }
       ]
     }

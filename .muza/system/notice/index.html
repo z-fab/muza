@@ -1,17 +1,23 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Avisos e vazios</title>
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="../button/style.css">
-<link rel="stylesheet" href="../status/style.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="../sheet.css">
 </head>
-<body class="sheet">
-<section><h2 class="title">Aviso</h2><div class="stand row"><div data-mk="notice.toast" id="toast" role="status">A alternativa tomou o lugar de Desktop. A versão anterior está em .muza/.cache/previous/2026-12-26T02-00-54-000Z-home-desktop.</div><div data-mk="notice.offline" id="toast" role="status">Sem conexão. Para voltar, rode: muza open</div></div></section><section><h2 class="title">Vazio</h2><div class="stand row"><div data-mk="notice.empty" id="empty"><div aria-hidden="true" class="ghost"></div>
-<h2>Nada desenhado por aqui ainda</h2><p>Envie este pedido ao seu agente e comece pela tela principal.</p><div class="request"><span>Crie com o Muza um board da Home, desktop e mobile.</span><button class="btn" data-copy><svg aria-hidden="true" viewbox="0 0 16 16"><rect height="7.5" rx="1.5" width="7.5" x="5.5" y="5.5"/><path d="M10.5 3H4.5A1.5 1.5 0 0 0 3 4.5v6"/></svg>Copiar pedido</button></div></div></div></section>
-<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Aviso só quando a tela não mostra o que aconteceu.</li><li>Vazio sempre com o pedido pronto para copiar.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Aviso para erro que precisa ficar na tela, a não ser a conexão perdida.</li></ul></div></section>
+<body>
+<script type="module">
+import { sheet } from "../sheet.mjs";
+import { empty, outdated, toast } from "./part.mjs";
+
+sheet([
+  ["Avisos", { mk: "notice.undo", stand: true, html: toast("Aprovado: Formulário.", true), say: "Com Desfazer, por 8 segundos" }, { mk: "notice.plain", stand: true, html: toast("Pedido copiado"), say: "Sem ação" }, { mk: "notice.offline", stand: true, html: toast("Sem conexão. Para voltar, rode: muza open"), say: "Fica até a conexão voltar" }, { mk: "notice.version", stand: true, html: outdated(), say: "No alto, até recarregar" }],
+  ["Vazios", { mk: "notice.empty", stand: true, style: "width:480px;max-width:100%", html: empty({ title: "Este board ainda está vazio", text: "Envie este pedido ao seu agente para criar as primeiras telas.", request: "Desenhe com o Muza as telas do board Cartões." }) }],
+], ["Tudo que o usuário decide ou apaga tem Desfazer no aviso.", "Um vazio traz o pedido pronto para o agente."], ["Para um erro dentro de uma tela: ele fica no nome dela."]);
+</script>
 </body>
 </html>

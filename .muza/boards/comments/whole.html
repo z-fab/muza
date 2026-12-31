@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Comentar o todo</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/pin/style.css">
+<link rel="stylesheet" href="../../system/conversation/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { whole } from "../../system/pin/part.mjs";
+import { thread } from "../../system/conversation/part.mjs";
+import { project, send } from "../example.mjs";
+
+const pins = whole({ n: 2, on: true });
+canvas({ project: project({ send: { open: 2 } }), board: send({ pins }), notes: 2,
+  box: { under: "[data-of=form] .pin", html: thread({ where: "Formulário, a tela inteira", said: [{ by: "user", at: "28 de dez., 14:10", text: "Gostei do ritmo. Falta dizer em quanto tempo o dinheiro chega." }] }) } });
+</script>
+</body>
+</html>

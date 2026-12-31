@@ -1,17 +1,31 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ações da tela</title>
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="../button/style.css">
 <link rel="stylesheet" href="../status/style.css">
-<link rel="stylesheet" href="../label/style.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../conversation/style.css">
 <link rel="stylesheet" href="../sheet.css">
 </head>
-<body class="sheet">
-<section><h2 class="title">Aprovar</h2><div class="stand row"><div aria-label="Botão arredondado" class="acts" data-mk="actions.plain" role="group"><b>Botão arredondado</b><button aria-label="Aprovar: Botão arredondado" class="btn main" data-approve="button-b"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>Aprovar</button></div><div aria-label="Contador de lugares" class="acts" data-mk="actions.uses" role="group"><b>Contador de lugares</b><button aria-expanded="true" class="text" data-uses="seats">Usado em 3 telas</button><button aria-label="Aprovar: Contador de lugares" class="btn main" data-approve="seats"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>Aprovar</button></div></div></section><section><h2 class="title">Com auditoria ou problema</h2><div class="stand row"><div aria-label="Desktop" class="acts" data-mk="actions.audit" role="group"><b>Desktop</b><button class="text bad" data-audit="desktop" title="Auditada em 20 de dez."><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/></svg>Não conforme 2</button></div><div aria-label="Desktop" class="acts" data-mk="actions.problem" role="group"><b>Desktop</b><button class="text bad" title="The file boards/bilhetes/desktop.html does not exist."><svg aria-hidden="true" viewbox="0 0 16 16"><rect height="7.5" rx="1.5" width="7.5" x="5.5" y="5.5"/><path d="M10.5 3H4.5A1.5 1.5 0 0 0 3 4.5v6"/></svg>Copiar problema</button></div></div></section><section><h2 class="title">Com o nome fora da vista</h2><div class="stand row"><div aria-label="Contador de lugares" class="over acts" data-mk="actions.over" role="group"><b>Contador de lugares</b><button aria-expanded="true" class="text" data-uses="seats">Usado em 3 telas</button><button aria-label="Aprovar: Contador de lugares" class="btn main" data-approve="seats"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>Aprovar</button></div></div></section><section><h2 class="title">Área da alternativa</h2><div class="stand row"><div class="area" style="position:relative;padding:24px" data-mk="actions.area"><b>1 alternativa para Botão</b><div style="display:flex;gap:24px;padding-top:26px"><div style="--width:300px"><div class="label"><button aria-label="Botão, Aprovada" data-select="button" title="Botão, Aprovada"><i class="dot approved"></i><b>Botão</b><span>1080 × 527</span></button><span class="tag">atual</span></div><div style="height:120px;margin-top:3px;background:var(--bg)"></div></div><div style="--width:300px"><div class="label"><button aria-label="Botão arredondado, Rascunho" data-select="button-b" title="Botão arredondado, Rascunho"><i class="dot draft"></i><b>Botão arredondado</b><span>1080 × 527</span></button><span class="tag">alternativa</span></div><div style="height:120px;margin-top:3px;background:var(--bg)"></div></div></div></div></div></section>
-<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Ao lado de cada tela, em cima, à direita.</li><li>Só aparece o que se pode fazer com aquela tela.</li><li>A mesma barra serve para aprovar, ver a auditoria e copiar um problema.</li><li>A área junta a versão atual e todas as alternativas dela, com a mesma distância nos quatro lados.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Para ações do board inteiro.</li><li>Para mostrar a situação: ela fica ao lado do nome.</li></ul></div></section>
+<body>
+<script type="module">
+import { sheet } from "../sheet.mjs";
+import { actions, entry, option } from "./part.mjs";
+import { menu } from "../conversation/part.mjs";
+
+const s = { id: "form", name: "Formulário", state: "draft" };
+const o = { letter: "A", name: "Contas primeiro", first: "bills" };
+const as = (html, cls) => html.replace('class="acts"', `class="acts ${cls}"`);
+sheet([
+  ["Por situação", { mk: "actions.draft", stand: true, html: actions(s), say: "Rascunho" }, { mk: "actions.approved", stand: true, html: actions({ ...s, state: "approved" }), say: "Aprovada: o que é raro fica em ⋯" }, { mk: "actions.changed", stand: true, html: actions({ ...s, state: "changed" }), say: "Mudou depois da aprovação" }, { mk: "actions.audit", stand: true, html: actions({ ...s, state: "approved", audit: 2 }), say: "Não conforme" }, { mk: "actions.bad", stand: true, html: actions({ ...s, broken: true, problems: 1, why: "O arquivo não existe." }), say: "Não abriu" }],
+  ["Opção de uma proposta", { mk: "actions.option", stand: true, html: option(o), say: "Escolher" }, { mk: "actions.replace", stand: true, html: option({ ...o, change: true }), say: "Aprovar, quando muda algo aprovado" }],
+  ["Com menos espaço", { mk: "actions.short", stand: true, html: as(actions(s), "short"), say: "Abrir fica só com o ícone" }, { mk: "actions.over", stand: true, html: as(actions(s), "over"), say: "Com o nome, quando ele saiu da janela" }],
+  ["Mais ações", { mk: "actions.menu", stand: true, html: `<div id="pop" class="more" role="menu">${menu([entry("copy", "Copiar pedido de auditoria"), entry("screens", "Usado em 5 telas")], entry("undo", "Desfazer aprovação"))}</div>` }],
+], ["Da esquerda para a direita: usar, o que há para saber, decidir.", "O que volta atrás fica no fim do menu, depois de uma linha."], ["Para mostrar a situação: ela está ao lado do nome."]);
+</script>
 </body>
 </html>

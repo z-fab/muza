@@ -1,20 +1,28 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Proposta</title>
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="../button/style.css">
 <link rel="stylesheet" href="../status/style.css">
 <link rel="stylesheet" href="../label/style.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../pin/style.css">
 <link rel="stylesheet" href="../sheet.css">
 </head>
-<body class="sheet">
-<section><h2 class="title">Em aberto</h2><div class="row"><div class="area option" data-mk="option.a" style="position:relative;width:330px;height:150px;padding:16px"><header><i class="letter">A</i><b>Mapa com as paradas</b><button class="btn quiet"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Abrir</span></button><button class="btn main">Escolher</button></header></div><div class="area option" data-mk="option.b" style="position:relative;width:330px;height:150px;padding:16px"><header><i class="letter">B</i><b>Linha do tempo</b><button class="btn quiet"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Abrir</span></button><button class="btn main">Escolher</button></header></div></div></section>
-<section><h2 class="title">Mudança em algo aprovado</h2><div class="row"><div class="area now" data-mk="option.now" style="position:relative;width:330px;height:150px;padding:16px"><header><b>Atual</b><button class="btn quiet"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Abrir</span></button></header></div><div class="area option" data-mk="option.change" style="position:relative;width:330px;height:150px;padding:16px"><header><i class="letter">A</i><b>Horários primeiro</b><button class="btn quiet"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Abrir</span></button><button class="btn main"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>Aprovar</button></header></div></div></section>
-<section><h2 class="title">Decidida</h2><div class="row"><div class="area option chosen" data-mk="option.chosen" style="position:relative;width:330px;height:150px;padding:16px"><header><i class="letter">A</i><b>Mapa com as paradas</b><span class="tag won"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>escolhida</span><button class="btn quiet"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Abrir</span></button></header></div><div class="area option" data-mk="option.other" style="position:relative;width:330px;height:150px;padding:16px"><header><i class="letter">B</i><b>Linha do tempo</b><button class="btn quiet"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Abrir</span></button></header></div></div></section>
-<section><h2 class="title">Rodadas</h2><div class="row"><div style="height:112px"><div class="rounds" data-mk="rounds"><button class="text" aria-expanded="true"><span>Rodada 2</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></button><div class="menu trail" style="display:block"><button aria-checked="true" role="menuitemradio"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg><b>Rodada 2</b><span>3 opções</span></button><button aria-checked="false" role="menuitemradio"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg><b>Rodada 1</b><span>2 opções</span></button></div></div></div></div></section>
-<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Para o usuário decidir entre caminhos, antes de desenhar tudo.</li><li>Para mudar algo que já foi aprovado.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Para um ajuste em um rascunho: muda-se a tela.</li></ul></div></section>
+<body>
+<script type="module">
+import { sheet } from "../sheet.mjs";
+import { head, kindOf } from "./part.mjs";
+import { whole } from "../pin/part.mjs";
+
+const a = { letter: "A", name: "Contas primeiro", first: "bills" };
+const show = (o, more) => `${head(o, more)}<div class="area ${kindOf(o)}"></div>`;
+sheet([["Opções", { mk: "proposal.now", stand: true, html: show({ current: true, name: "Atual", first: "home" }), say: "O que existe hoje" }, { mk: "proposal.option", stand: true, html: show(a, { pins: whole({ n: 1 }) }), say: "Uma opção, com um comentário sobre o todo" }, { mk: "proposal.chosen", stand: true, html: show({ ...a, won: true }), say: "A escolhida" }, { mk: "proposal.approved", stand: true, html: show({ ...a, won: true, change: true }), say: "A que tomou o lugar da tela" }],
+  ["De longe", { mk: "proposal.far", stand: true, html: '<i class="letter far" style="width:18px;height:18px;font-size:12px">A</i>', say: "Só a letra, sobre a área" }]],
+["A letra serve para falar da opção no chat.", "Roxo é proposta; verde é a escolhida."], ["Para telas que já estão aprovadas."]);
+</script>
 </body>
 </html>

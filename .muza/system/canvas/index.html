@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canvas</title>
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../button/style.css">
+<link rel="stylesheet" href="../status/style.css">
+<link rel="stylesheet" href="../sidebar/style.css">
+<link rel="stylesheet" href="../label/style.css">
+<link rel="stylesheet" href="../actions/style.css">
+<link rel="stylesheet" href="../toolbar/style.css">
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body style="height:100vh">
+<script type="module">
+import { canvas } from "./part.mjs";
+
+const port = (name, width, height, src) => ({ name, width, height, src });
+canvas({
+  project: { name: "halden", boards: [{ id: "home", kind: "screens", name: "Home", state: "approved" }] },
+  board: { id: "home", screens: [{ id: "overview", name: "Início", state: "approved", ports: [port("Desktop", 1440, 984, "../../boards/photo-overview-1440.jpg"), port("Mobile", 390, 1173, "../../boards/photo-overview-390.jpg")] }] },
+});
+</script>
+</body>
+</html>

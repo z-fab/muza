@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Segunda rodada</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/proposal/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { BILLS, OVERVIEW, project } from "../example.mjs";
+
+const options = [
+  { letter: "A", name: "Contas primeiro", first: "bills", screens: ["bills"] },
+  { letter: "B", name: "Saldo primeiro", first: "overview", screens: ["overview"] },
+];
+canvas({ project: project({ "new-home": { open: 0 } }), board: { id: "new-home", options, screens: [{ ...BILLS, name: "Início" }, { ...OVERVIEW, name: "Início" }] }, rounds: { at: 1, options: [3, 2], open: true } });
+</script>
+</body>
+</html>

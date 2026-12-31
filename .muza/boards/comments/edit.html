@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Corrigir um comentário</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/pin/style.css">
+<link rel="stylesheet" href="../../system/conversation/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { pin } from "../../system/pin/part.mjs";
+import { thread } from "../../system/conversation/part.mjs";
+import { AT, TALK, point, project, send } from "../example.mjs";
+
+const at = point(AT.summary, 0.7, 0.8);
+canvas({ project: project(), board: send(), notes: 2, resolved: 1, pins: [{ ...at, html: pin({ n: 1, on: true }) }],
+  box: { kind: "writing", beside: at, html: thread({ where: "Formulário, Desktop", anchor: "summary", said: TALK.slice(0, 1), editing: 0 }) } });
+</script>
+</body>
+</html>

@@ -1,9 +1,17 @@
 .label{width:max-content;height:24px;display:flex;align-items:center;gap:8px;min-width:26px;overflow:hidden;font-size:12px}
-.label button[data-select]{display:flex;align-items:center;gap:8px;min-width:0;height:22px;padding:0 4px;color:var(--ink2)}
+.label button:is([data-select],[data-head]){display:flex;align-items:center;gap:8px;min-width:0;height:22px;padding:0 4px;color:var(--ink2)}
 .label button:focus-visible{outline-offset:-2px}
 .label b{font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.label span{color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums}
-.label.small [data-select] span{display:none}
+.label b{font-weight:600}
+.label button:is([data-select],[data-head])>svg{width:14px;height:14px;margin-right:-4px}
+.label :is(.state,.px,.only){color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.label .px{color:var(--ink3)}
+.label .end{display:flex;gap:8px;align-items:center;margin-left:auto;padding-right:4px}
+.label .end:empty{display:none}
+.label .uses{color:var(--ink2);white-space:nowrap;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+.label .uses:hover{color:var(--ink)}
+/* With less room the size leaves first, then the state, and then what is at the end. */
+.label:is([data-cut="1"],[data-cut="2"],[data-cut="3"]) .px,.label:is([data-cut="2"],[data-cut="3"]) .state,.label[data-cut="3"] :is(.only,.uses,.tag){display:none}
 .label.tall{height:40px;align-items:flex-end}
 .label.tall button[data-select]{height:auto;min-height:22px;align-items:flex-end;padding:0 4px 3px;text-align:left}
 .label.tall b{white-space:normal;line-height:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
@@ -11,10 +19,20 @@
 .label.tall .tag{line-height:22px}
 .label.selected b{color:var(--focus)}
 #marks .outline{border:2px solid var(--focus);pointer-events:none}
-.area{--area:#6f55c4;position:absolute;left:0;top:0;border:1.5px dashed color-mix(in srgb,var(--area) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--area) 5%,transparent)}
-:root[data-theme=dark] .area{--area:#ab98f2}
-.area>b{display:block;margin-top:-2px;font-size:12px;line-height:18px;font-weight:500;color:var(--area);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.area{position:absolute;left:0;top:0;border:1.5px dashed color-mix(in srgb,var(--area) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--area) 5%,transparent)}
+/* No room for the names between two areas: only what asks for attention stays, over the screen. */
+.label.bare{gap:0}
+.label.bare :is([data-select]>:not(.dot),.tag,.end),.label.bare.calm [data-select]{display:none}
 .label .tag{color:var(--ink2)}
-.label.tiny .tag{display:none}
-#marks .broken{display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;text-align:center;color:#1a1a1e;overflow:hidden;pointer-events:none}
+/* The same screen in each width, and the name of each one. */
+.region{position:absolute;left:0;top:0;border:1.5px dashed color-mix(in srgb,var(--screens) 50%,transparent);border-radius:10px;background:color-mix(in srgb,var(--screens) 5%,transparent)}
+.region.system{border-color:color-mix(in srgb,var(--system) 50%,transparent);background:color-mix(in srgb,var(--system) 5%,transparent)}
+#marks .outline.round{border-radius:10px}
+#marks .port{pointer-events:none}
+.port{display:inline-flex;align-items:center;gap:4px;width:max-content;height:22px;padding:0 8px;border-radius:11px;background:var(--bg);box-shadow:0 0 0 1px var(--line2);font-size:12px;white-space:nowrap}
+.port b{font-weight:500}
+.port svg{width:14px;height:14px;color:var(--ink2)}
+.port span{color:var(--ink2);font-variant-numeric:tabular-nums}
+.port:not([data-cut="0"]) span,.port:is([data-cut="2"],[data-cut="3"]) b{display:none}
+#marks .broken{display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;text-align:center;color:var(--ink);overflow:hidden;pointer-events:none}
 .broken b{font-weight:600}

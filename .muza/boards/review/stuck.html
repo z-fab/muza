@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Quando não dá para desfazer</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/conversation/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { stuck } from "../../system/conversation/part.mjs";
+import { DONE, FORM, project } from "../example.mjs";
+
+canvas({ project: project({ send: { state: "changed", open: 0 } }), board: { id: "send", screens: [{ ...FORM, state: "changed" }, { ...DONE, state: "approved" }] }, notes: 2, selected: "form", box: { kind: "confirm", under: "[data-of=form]", html: stuck() } });
+</script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 {
-  "name": "Caixa do comentário",
-  "purpose": "Escrever, ler e responder um comentário, ao lado do pino",
+  "name": "Caixas do canvas",
+  "purpose": "Escrever, ler, corrigir e responder um comentário, e confirmar o que pede cuidado",
   "implemented": {
     "path": "app/app.css",
-    "class": "msg, turn, act"
+    "class": "msg, turn, act, reached"
   }
 }

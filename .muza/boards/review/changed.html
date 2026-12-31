@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Mudou depois da aprovação</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { DONE, FORM, project } from "../example.mjs";
+
+canvas({ project: project({ send: { state: "changed", open: 0, news: true } }), board: { id: "send", screens: [{ ...FORM, state: "changed", news: true }, { ...DONE, state: "approved" }] }, notes: 2, selected: "form" });
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+#page{position:absolute;inset:0;overflow:auto;padding:24px calc(24px + var(--covered,0px)) 96px 24px;background:var(--bg);user-select:text;-webkit-user-select:text;touch-action:auto;cursor:default;container-type:inline-size;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+#page :is(ol,ul){list-style:none;margin:0;padding:0}
+#page>:is(ol,section,div){max-width:760px;margin:0 auto}
+.rule{display:grid;grid-template-columns:13px minmax(0,1fr) auto;column-gap:12px;padding:20px 0}
+.rule+.rule{border-top:1px solid var(--line)}
+.rule>.dot{margin-top:4px}
+.rule h2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;font-size:15px;line-height:20px;font-weight:600;overflow-wrap:anywhere}
+.rule p{margin:4px 0 0;max-width:62ch;line-height:1.5;overflow-wrap:anywhere}
+.facts{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:8px;font-size:12px;color:var(--ink2)}
+.facts .link{color:inherit}
+.facts .link:hover{color:var(--ink)}
+.does{display:flex;align-items:center;gap:4px;height:28px;margin-top:-4px}
+.does [aria-expanded=true]{background:var(--bg3);color:var(--ink)}
+.said{margin-top:12px!important;display:grid;gap:8px}
+.said li{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;line-height:1.45;overflow-wrap:anywhere}
+.said .link{justify-self:start}
+.gone{padding-top:24px}
+.gone>.fold{width:auto;gap:4px;margin-left:-4px;padding:0 8px 0 4px;color:var(--ink2)}
+.gone .rule{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px 0}
+.gone h2{font-size:13px;font-weight:500;line-height:18px}
+.gone p{margin:0;font-size:12px;color:var(--ink2)}
+.gone .does{margin:0}
+.wrong{display:flex;gap:12px;padding-bottom:12px;color:var(--ink2);line-height:1.45;overflow-wrap:anywhere}
+.rule.out{opacity:0;transform:translateX(12px)}
+@container (max-width:620px){.rule{grid-template-columns:13px minmax(0,1fr)}.rule .does{grid-column:2;margin:8px 0 0 -6px}.gone .rule{grid-template-columns:minmax(0,1fr) auto}.gone .does{grid-column:auto;margin:0}.said li{grid-template-columns:minmax(0,1fr);gap:0}}
+@media(prefers-reduced-motion:no-preference){.rule{transition:opacity 180ms ease-out,transform 180ms ease-out}}

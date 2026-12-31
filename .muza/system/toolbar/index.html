@@ -1,37 +1,31 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>Barra de modos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Barras</title>
 <link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../canvas/style.css">
 <link rel="stylesheet" href="../button/style.css">
 <link rel="stylesheet" href="../status/style.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../proposal/style.css">
 <link rel="stylesheet" href="../sheet.css">
 </head>
-<body class="sheet">
-<section><h2 class="title">Modos e zoom</h2><div class="stand row"><div aria-label="Canvas" class="bar" data-mk="toolbar.main" id="bar" role="toolbar">
-<button aria-label="Mover" aria-pressed="true" class="text" data-mode="move"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3.5 2.5l9 4.2-3.9 1.3-1.4 3.9z"/></svg><span>Mover</span><kbd>V</kbd></button>
-<button aria-label="Comentar" aria-pressed="false" class="text" data-mode="comment"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/></svg><span>Comentar</span><kbd>C</kbd></button>
-<button aria-label="Mostrar comentários resolvidos: 3" aria-pressed="false" class="icon" data-mk="toolbar.resolved" id="resolved" title="Mostrar comentários resolvidos"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/><path d="M5.9 7l1.5 1.5 2.8-3"/></svg><span>3</span></button>
-<i class="gap"></i>
-<button aria-label="Diminuir zoom" class="icon" id="zoom-out" title="Diminuir zoom  −"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 8h8"/></svg></button>
-<button class="text" id="zoom" title="Ir para 100%  0">27%</button>
-<button aria-label="Aumentar zoom" class="icon" id="zoom-in" title="Aumentar zoom  +"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 8h8M8 4v8"/></svg></button>
-<button aria-label="Ajustar à janela" class="icon" id="fit" title="Ajustar à janela  1"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3"/></svg></button>
-</div></div></section><section><h2 class="title">No protótipo</h2><div class="stand row"><div aria-label="Protótipo" class="bar" data-mk="toolbar.prototype" id="proto" role="toolbar">
-<button aria-label="Sair do protótipo" class="icon" id="exit" title="Sair do protótipo  Esc"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-<button aria-label="Voltar à tela anterior" class="icon" id="back" title="Voltar à tela anterior" disabled><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></button>
-<button aria-expanded="false" aria-label="Trocar de tela" class="text" id="where"><span>Desktop</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button>
-<i class="gap"></i>
-<button aria-label="Usar" aria-pressed="true" class="text" data-mode="use"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5.5 3.5l6.5 4.5-6.5 4.5z"/></svg><span>Usar</span></button>
-<button aria-label="Comentar" aria-pressed="false" class="text" data-mode="comment"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 3.5h10v7H8l-3 2.5v-2.5H3z"/></svg><span>Comentar</span><kbd>C</kbd></button>
-<i class="gap"></i>
-<button aria-label="Notas de comportamento" aria-pressed="false" class="icon" id="notes" title="Notas de comportamento  B"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/></svg></button>
-<button aria-label="Repetir animação" class="icon" id="repeat" title="Repetir animação  R"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.2M12.6 2.6v2.6H10"/></svg></button>
-<button aria-label="Câmera lenta" aria-pressed="false" class="icon" id="slow" title="Câmera lenta  S"><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></button>
-<button aria-label="Ocupar o monitor" class="icon" id="full" title="Ocupar o monitor  F"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3"/></svg></button>
-</div></div></section>
-<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Um modo por vez, no centro de baixo. No protótipo, some enquanto a tela é usada e volta com o ponteiro embaixo.</li><li>Sem painel por cima: a barra anda para o centro do espaço livre.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Para ações que gravam.</li></ul></div></section>
+<body>
+<script type="module">
+import { sheet } from "../sheet.mjs";
+import { bar, portList, protoBar, screenList, topbar } from "./part.mjs";
+
+const board = { id: "send", kind: "screens", name: "Enviar dinheiro" };
+const mark = { shape: "draft", title: "Rascunho" };
+const proto = { name: "Início", port: "Desktop", width: 1440 };
+sheet([
+  ["Barra superior", { mk: "toolbar.top", style: "width:900px;max-width:100%", html: topbar({ board, mark, state: "Rascunho", notes: 2, open: 3 }), say: "O board, o que dá para fazer com ele e as listas" }, { mk: "toolbar.rounds", style: "width:900px;max-width:100%", html: topbar({ board: { ...board, name: "Contas primeiro", kind: "proposal" }, mark: { shape: "draft", title: "Em aberto" }, state: "Em aberto", rounds: { at: 1, options: [3, 2] }, open: 3, side: "comments" }), say: "Uma proposta com rodadas, e a lista de comentários aberta" }],
+  ["Canvas", { mk: "toolbar.canvas", stand: true, html: bar({ zoom: 44 }) }, { mk: "toolbar.resolved", stand: true, html: bar({ mode: "comment", zoom: 44, resolved: 2, showing: true }), say: "O balão com o visto só aparece quando há comentários resolvidos" }],
+  ["Protótipo", { mk: "toolbar.prototype", stand: true, html: protoBar(proto) }, { mk: "toolbar.notes", stand: true, html: protoBar({ ...proto, mode: "comment", notes: true, back: true }), say: "Comentando, com as notas abertas" }],
+  ["Menus do protótipo", { mk: "toolbar.screens", stand: true, html: `<div id="menu">${screenList([{ id: "a", name: "Início", state: "approved", audit: 2 }, { id: "b", name: "Menu aberto", state: "approved", only: "Mobile" }], "a")}</div>` }, { mk: "toolbar.ports", stand: true, html: `<div id="menu" data-kind="ports">${portList([{ id: "a", port: "Desktop", width: 1440 }, { id: "b", port: "Mobile", width: 390 }], "a")}</div>` }],
+], ["O modo ligado é o único com fundo escuro.", "Com menos espaço saem primeiro as teclas, depois os textos."], ["Para ações de uma tela: elas ficam sobre o nome dela."]);
+</script>
 </body>
 </html>

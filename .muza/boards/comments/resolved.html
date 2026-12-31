@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Resolvidos à vista</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/pin/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { pin } from "../../system/pin/part.mjs";
+import { AT, point, project, send } from "../example.mjs";
+
+canvas({ project: project(), board: send(), notes: 2, resolved: 1, showing: true, pins: [
+  { ...point(AT.summary, 0.7, 0.8), html: pin({ n: 1 }) }, { ...point(AT.message, 0.5, 0.2), html: pin({ n: 2, done: true }) }] });
+</script>
+</body>
+</html>

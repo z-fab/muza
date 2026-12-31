@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Notas de comportamento</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/pin/style.css">
+<link rel="stylesheet" href="../../system/panel/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { mark, target } from "../../system/pin/part.mjs";
+import { notes } from "../../system/panel/part.mjs";
+import { AT, home, project } from "../example.mjs";
+
+const list = [
+  { of: "Início", title: "Saldo", trigger: "A página abre", effect: "A linha é desenhada do primeiro dia até hoje", duration: "900ms (--time-slow)", curve: "--ease-out" },
+  { of: "Início", title: "Pagamentos", trigger: "A página abre", effect: "Cada linha sobe 10px, 60ms depois da anterior", duration: "420ms", curve: "--ease-out" },
+  { of: "Início", title: "Menu", trigger: "Toque no botão do menu", effect: "Os links descem 10px, e a página se move embaixo deles", duration: "240ms (--time-base)", curve: "--ease-out" },
+];
+canvas({ project: project(), board: home(), notes: 3, side: "notes", panel: notes(list, 1), targets: [{ ...AT.payments, html: target({ kind: "notes" }) }],
+  marks: [{ ...AT.chart, html: mark({ n: 1, kind: "notes" }) }, { ...AT.payments, html: mark({ n: 2, kind: "notes", on: true }) }, { ...AT.menuButton, html: mark({ n: 3, kind: "notes" }) }] });
+</script>
+</body>
+</html>

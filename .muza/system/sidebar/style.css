@@ -1,24 +1,34 @@
 .side{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
-.project{display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;flex:none}
-.project svg{width:28px;height:28px;stroke:none;color:#8f6a00}
-:root[data-theme=dark] .project svg{color:#e9c65f}
-.project b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.side nav{overflow:auto;padding:0 8px 12px;flex:1;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
-.side h2{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--ink3);margin:24px 8px 4px}
-.side h2:first-child{margin-top:8px}
-.side h2 svg{width:14px;height:14px}
-.item{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;text-align:left}
-.item:hover{background:var(--bg2)}
+.project{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 16px;flex:none;border-bottom:1px solid var(--line)}
+.project>svg{width:28px;height:28px;stroke:none;color:var(--system)}
+.project b{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.project .icon+.icon{margin-left:-8px}
+.side nav{overflow:auto;padding:8px 8px 12px;flex:1;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.side h2{margin:0;font-size:inherit}
+.side h2:not(:first-child){margin-top:16px}
+.item,.fold{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;text-align:left}
+.item:hover,.fold:hover{background:var(--bg2)}
 .item[aria-current=true]{background:var(--bg3)}
-.item .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.foot{display:flex;align-items:center;justify-content:space-between;padding:8px}
-.fold{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;text-align:left}
-.fold:hover{background:var(--bg2)}
-.fold>svg:first-child{width:12px;height:12px;margin-right:1px;color:var(--ink3);transition:transform .12s ease-out}
+:is(.item,.fold) .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .name:has(+.unread){flex:0 1 auto}
+.side .unread{margin-right:auto}
+.fold>svg:first-child{width:12px;height:12px;color:var(--ink3);transition:transform .12s ease-out}
 .fold[aria-expanded=true]>svg:first-child{transform:rotate(90deg)}
-.fold .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fold[aria-expanded=true] :is(.count,.bad){display:none}
-.within .item{padding-left:24px}
-.archive{flex:none;max-height:40%;overflow:auto;padding:8px;border:solid var(--line);border-width:1px 0;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
-.archive .fold{color:var(--ink2)}
+.fold[aria-expanded=true] :is(.count,.bad,.unread){display:none}
+/* A section: its color, and the arrow at the end of the line. */
+.sec{font-size:12px;font-weight:600}
+.sec.proposals{color:var(--area)}
+.sec.screens{color:var(--screens)}
+.sec.system{color:var(--system)}
+.sec>svg:first-child{order:9}
+.side .sec[aria-expanded=true] .name{flex:1}
+/* A group: a folder, and a line that holds what is inside. */
+.group{font-weight:600}
+.group>svg:not(:first-child){color:var(--ink3);margin:0 -1px 0 -4px}
+.group:not(.past)[aria-expanded=true]>svg:nth-child(2),.group:not(.past)[aria-expanded=false]>svg:nth-child(3){display:none}
+.group.past{font-weight:400;color:var(--ink2)}
+.within{position:relative}
+.within::before{content:"";position:absolute;left:13px;top:2px;bottom:2px;width:1px;background:var(--line2)}
+.within .item{padding-left:26px}
+.archive{flex:none;max-height:40%;overflow:auto;padding:8px;border-top:1px solid var(--line);scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 @media(prefers-reduced-motion:reduce){.fold>svg:first-child{transition:none}}

@@ -1,0 +1,8 @@
+{
+  "name": "Princípios",
+  "purpose": "O que o usuário ensinou sobre o design, para aprovar ou descartar",
+  "implemented": {
+    "path": "app/app.css",
+    "class": "rule, facts, does"
+  }
+}

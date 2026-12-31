@@ -6,17 +6,16 @@
       "name": "Canvas",
       "boards": [
         "canvas",
-        "groups",
-        "prototype",
-        "proposals"
+        "comments",
+        "prototype"
       ]
     },
     {
-      "name": "Revisão",
+      "name": "Decisões",
       "boards": [
-        "comments",
-        "approval",
-        "news"
+        "proposals",
+        "principles",
+        "review"
       ]
     },
     {
@@ -25,6 +24,16 @@
         "design-system",
         "edges"
       ]
+    }
+  ],
+  "widths": [
+    {
+      "name": "Janela inteira",
+      "width": 1440
+    },
+    {
+      "name": "Janela estreita",
+      "width": 800
     }
   ]
 }

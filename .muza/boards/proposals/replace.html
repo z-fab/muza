@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Aprovar uma mudança</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/proposal/style.css">
+<link rel="stylesheet" href="../../system/conversation/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { replace } from "../../system/conversation/part.mjs";
+import { BILLS, OVERVIEW, project } from "../example.mjs";
+
+const options = [
+  { current: true, name: "Atual", first: "overview", screens: ["overview"] },
+  { letter: "A", name: "Contas primeiro", first: "bills", screens: ["bills"], change: true },
+];
+const board = { id: "new-home", options, screens: [{ ...OVERVIEW, name: "Início" }, { ...BILLS, name: "Início" }] };
+
+canvas({ project: project(), board, box: { kind: "confirm", under: "[data-choose]", right: true, html: replace("Contas primeiro", "Início", ["Home, Menu aberto"]) }, go: { "[data-confirm]": "decided", "[data-close]": "open" } });
+</script>
+</body>
+</html>

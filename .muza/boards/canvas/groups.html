@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Grupos e Arquivo</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { home, project } from "../example.mjs";
+
+const others = [
+  { id: "cards", kind: "screens", name: "Cartões", state: "approved" },
+  { id: "limits", kind: "screens", name: "Limites", state: "draft", news: true, open: 1 },
+  { id: "invoices", kind: "screens", name: "Notas fiscais", state: "changed" },
+  { id: "tone", kind: "proposal", name: "Tom das mensagens", state: "approved", title: "Decidida", decided: true },
+  { id: "old-home", kind: "screens", name: "Home de 2025", archived: true, state: "filed", title: "Arquivado" },
+  { id: "dark", kind: "proposal", name: "Gráfico escuro", archived: true, state: "filed", title: "Arquivada" },
+];
+canvas({ project: project({}, others, { unfolded: ["decided", "archive"], groups: [{ name: "Conta", boards: ["home", "send"] }, { name: "Cartões", boards: ["cards", "limits"] }, { name: "Cobrança", boards: ["invoices"], closed: true }] }), board: home(), notes: 3 });
+</script>
+</body>
+</html>

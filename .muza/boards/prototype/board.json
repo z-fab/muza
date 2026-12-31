@@ -2,104 +2,67 @@
   "name": "Protótipo",
   "screens": [
     {
-      "id": "canvas",
-      "name": "Entrada pelo canvas",
-      "width": 1440,
-      "height": 900,
-      "notes": [
-        {
-          "anchor": "open.desktop",
-          "title": "Abrir",
-          "trigger": "Clique em Abrir, ou tecla I com a tela selecionada",
-          "effect": "O protótipo ocupa a janela inteira, com a tela em tamanho real"
-        },
-        {
-          "anchor": "notes.desktop",
-          "title": "Notas da tela",
-          "trigger": "Clique, ou tecla B com a tela selecionada",
-          "effect": "O protótipo abre com o painel de notas"
-        },
-        {
-          "anchor": "pin.2",
-          "title": "Comentário em uso",
-          "trigger": "Clique no pino",
-          "effect": "O protótipo abre no modo Comentar, com a conversa e os passos"
-        }
-      ]
-    },
-    {
       "id": "use",
       "name": "Usar",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
-          "anchor": "bar",
-          "title": "Barra",
-          "trigger": "3 segundos sem o ponteiro na borda de baixo, no modo Usar",
-          "effect": "A barra desce e some; volta com o ponteiro a 80px da borda de baixo ou com o foco do teclado",
+          "anchor": "proto",
+          "title": "Sair de vista",
+          "trigger": "3 segundos no modo Usar, sem o ponteiro embaixo",
+          "effect": "A barra desce e some; volta com o ponteiro no fim da janela",
           "duration": "240ms",
-          "curve": "desacelera no fim"
+          "curve": "cubic-bezier(.2,.8,.2,1)"
         },
         {
-          "anchor": "prototype.screen",
-          "title": "Link para outra tela",
-          "trigger": "Clique num link ligado a uma tela do board",
-          "effect": "A outra tela abre no lugar, do começo; Voltar fica disponível"
+          "anchor": "proto.slow",
+          "title": "Câmera lenta",
+          "trigger": "Clique, ou tecla S",
+          "effect": "As animações da tela ficam mais lentas, para ver o movimento"
         },
         {
-          "anchor": "bar.back",
-          "title": "Voltar",
-          "trigger": "Clique",
-          "effect": "A tela anterior abre, do começo"
-        },
-        {
-          "anchor": "bar.exit",
+          "anchor": "proto.exit",
           "title": "Sair",
-          "trigger": "Clique, ou Esc sem nada aberto",
-          "effect": "Volta ao canvas, na última tela vista"
+          "trigger": "Esc, ou o botão",
+          "effect": "Volta ao canvas no mesmo lugar de antes"
         }
       ]
     },
     {
       "id": "comment",
-      "name": "Comentar",
-      "width": 1440,
-      "height": 900,
+      "name": "Comentar usando",
+      "height": "window",
       "notes": [
         {
-          "anchor": "bar.comment",
-          "title": "Usar e Comentar",
-          "trigger": "Clique, ou tecla C",
-          "effect": "Troca o modo; a tela fica no estado em que está"
+          "anchor": "box",
+          "title": "Os passos até aqui",
+          "trigger": "Comentar depois de usar a tela",
+          "effect": "A caixa guarda onde você clicou, para o agente chegar ao mesmo estado"
         }
       ]
     },
     {
       "id": "notes",
       "name": "Notas abertas",
-      "width": 1440,
-      "height": 900,
-      "notes": [
-        {
-          "anchor": "panel.item-2",
-          "title": "Escolher uma nota",
-          "trigger": "Clique na nota ou no número",
-          "effect": "O lugar dela ganha contorno e rola até aparecer; a tela continua respondendo"
-        },
-        {
-          "anchor": "bar.notes",
-          "title": "Abrir as notas",
-          "trigger": "Clique, ou tecla B",
-          "effect": "A tela vai para o centro do espaço livre e diminui só se não couber"
-        }
-      ]
+      "height": "window"
     },
     {
       "id": "screens",
       "name": "Trocar de tela",
-      "width": 1440,
-      "height": 900
+      "height": "window"
+    },
+    {
+      "id": "widths",
+      "name": "Trocar a largura",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "proto.port",
+          "title": "Trocar a largura",
+          "trigger": "Clique no nome da largura",
+          "effect": "A tela recomeça na outra largura. A escolhida vale para as próximas telas"
+        }
+      ]
     }
   ]
 }

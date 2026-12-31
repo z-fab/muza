@@ -2,36 +2,26 @@
 <html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Muza: Board vazio</title>
 <link rel="stylesheet" href="../../system/base.css">
-<link rel="stylesheet" href="../stage.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
 <link rel="stylesheet" href="../../system/button/style.css">
 <link rel="stylesheet" href="../../system/status/style.css">
-<link rel="stylesheet" href="../../system/sidebar/side.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
 <link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
 <link rel="stylesheet" href="../../system/toolbar/style.css">
 <link rel="stylesheet" href="../../system/notice/style.css">
 </head>
 <body>
-<aside class="side" data-mk="side">
-  <div class="project" data-mk="side.project"><svg aria-hidden="true" viewBox="0 0 120 120"><mask id="muza-stars" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><rect width="120" height="120" fill="#fff"></rect><circle cx="18.4" cy="69.6" r="4.3" fill="#000"></circle><circle cx="33.3" cy="64.3" r="3" fill="#000"></circle><circle cx="31.1" cy="80.3" r="5.3" fill="#000"></circle><circle cx="21.6" cy="87.7" r="3" fill="#000"></circle><circle cx="42.8" cy="76" r="3" fill="#000"></circle><circle cx="85.7" cy="33.4" r="3.6" fill="#000"></circle><circle cx="99.5" cy="37.6" r="4.7" fill="#000"></circle><circle cx="81.4" cy="47.2" r="3" fill="#000"></circle><circle cx="94.2" cy="50.4" r="3.8" fill="#000"></circle><circle cx="103.8" cy="52.5" r="2.8" fill="#000"></circle></mask><g mask="url(#muza-stars)"><circle cx="29" cy="76" r="25" fill="currentColor"></circle><circle cx="91" cy="44" r="25" fill="currentColor"></circle></g><path d="M42.4 58.4 68.9 44.7M51.1 75.3 77.6 61.6" stroke="currentColor" stroke-width="6" stroke-linecap="round"></path><circle cx="60" cy="60" r="8.5" fill="currentColor"></circle></svg><b>balsas</b>
-    <button class="icon" id="show-keys" title="Atalhos  ?" aria-label="Atalhos" data-mk="top.keys"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"></rect><path d="M4 6.8h.1M6.7 6.8h.1M9.3 6.8h.1M12 6.8h.1M5 9.8h6"></path></svg></button><button class="icon" id="toggle-theme" title="Tema claro ou escuro  T" aria-label="Tema claro ou escuro" data-mk="top.theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 9.5A5 5 0 0 1 6.5 3.5a5 5 0 1 0 6 6z"></path></svg></button></div>
-  <nav id="boards" aria-label="Propostas, telas e Design System"><h2><button class="fold sec proposals" data-fold="proposals" aria-expanded="true" aria-controls="in-proposals" data-mk="side.proposals"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5"></path></svg><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.8 11.2C5.6 9.6 3.8 8.9 3.8 6.2a4.2 4.2 0 0 1 8.4 0c0 2.7-1.8 3.4-2 5zM6.3 13.8h3.4"></path></svg><span class="name">Propostas</span><span class="count" title="1 comentário aberto">1</span></button></h2><div id="in-proposals"><button class="item" data-board="horarios" aria-current="false" data-mk="side.horarios"><i class="dot draft" title="Em aberto"></i><span class="name" title="Horários primeiro">Horários primeiro</span><span class="count" title="1 comentário aberto">1</span></button><button class="item" data-board="~system/button" aria-current="false" data-mk="side.proposal-system-button"><i class="dot draft" title="Em aberto"></i><span class="name" title="Botão">Botão</span></button></div><h2><button class="fold sec screens" data-fold="screens" aria-expanded="true" aria-controls="in-screens" data-mk="side.screens"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5"></path></svg><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="8" height="10" rx="1.5"></rect><rect x="12" y="6" width="2.5" height="7" rx="1"></rect></svg><span class="name">Telas</span><span class="bad">problema</span><span class="bad" title="Não conforme: 2 diferenças">2</span><span class="count" title="3 comentários abertos">3</span></button></h2><div id="in-screens"><button class="item" data-board="bilhetes" aria-current="false" data-mk="side.bilhetes"><i class="dot failed" title="Rascunho, problema"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg></i><span class="name" title="Bilhetes">Bilhetes</span><span class="bad">problema</span></button><button class="item" data-board="booking" aria-current="false" data-mk="side.booking"><i class="dot draft" title="Rascunho"></i><span class="name" title="Reserva">Reserva</span><span class="count" title="2 comentários abertos">2</span></button><button class="item" data-board="home" aria-current="false" data-mk="side.home"><i class="dot differs" title="Mudou depois da aprovação, Não conforme: 2 diferenças"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3l5.5 9.5h-11z"></path><path d="M8 7v2.5M8 11v.2"></path></svg></i><span class="name" title="Home">Home</span><span class="bad" title="Não conforme: 2 diferenças">2</span><span class="count" title="1 comentário aberto">1</span></button><button class="item" data-board="perfil" aria-current="true" data-mk="side.perfil"><i class="dot draft" title="Rascunho"></i><span class="name" title="Perfil">Perfil</span></button></div><h2><button class="fold sec system" data-fold="system" aria-expanded="true" aria-controls="in-system" data-mk="side.system"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5"></path></svg><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"></rect><circle cx="11.2" cy="4.8" r="2.3"></circle><path d="M4.8 9.3l2.4 4.2H2.4z"></path><rect x="9" y="9.2" width="4.5" height="4.3" rx="1"></rect></svg><span class="name">Design System</span></button></h2><div id="in-system"><button class="item" data-board="system/tokens" aria-current="false" data-mk="side.system-tokens"><i class="dot approved" title="Aprovada"></i><span class="name" title="Fundamentos">Fundamentos</span></button><button class="item" data-board="system/button" aria-current="false" data-mk="side.system-button"><i class="dot approved" title="Aprovada"></i><span class="name" title="Botão">Botão</span></button><button class="item" data-board="system/field" aria-current="false" data-mk="side.system-field"><i class="dot approved" title="Aprovada"></i><span class="name" title="Campo de texto">Campo de texto</span></button><button class="item" data-board="system/sailing" aria-current="false" data-mk="side.system-sailing"><i class="dot changed" title="Mudou depois da aprovação"></i><span class="name" title="Saída">Saída</span></button><button class="item" data-board="system/seats" aria-current="false" data-mk="side.system-seats"><i class="dot draft" title="Rascunho"></i><span class="name" title="Contador de lugares">Contador de lugares</span></button></div></nav>
-</aside>
-<div class="main">
-  <header class="top" aria-label="Interface" data-mk="top">
-    <button class="icon" id="toggle-side" title="Barra lateral  \" aria-label="Barra lateral" data-mk="top.side"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5"></rect><path d="M6.5 3v10"></path></svg></button>
-    <div class="trail" id="trail" data-mk="top.path"><b>Perfil</b></div>
-    <button class="text" id="toggle-list" aria-pressed="false" title="Lista de comentários  L" data-mk="top.comments"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h6"></path></svg><span>Comentários</span><span class="count">4</span></button>
-  </header>
-  <main class="stage m-move bare" id="stage" aria-label="Canvas" data-mk="canvas" style="--covered: 0px; background-position: 0px 0px;">
-    <div id="areas"></div>
-    <div id="world" style="transform: translate(0px, 0px) scale(1);"></div>
-    <div id="over"><div id="marks"></div></div>
-    <div id="empty" data-mk="empty"><div class="ghost" aria-hidden="true"></div><h2>Este board ainda está vazio</h2><p>Envie este pedido ao seu agente para criar as primeiras telas.</p><div class="request" data-mk="empty.request"><span>Desenhe com o Muza as telas do board Perfil, desktop e mobile.</span><button class="btn" data-copy=""><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.5"></rect><path d="M10.5 3H4.5A1.5 1.5 0 0 0 3 4.5v6"></path></svg>Copiar pedido</button></div></div>
-  </main>
-</div>
-<script src="../canvas.js"></script>
-<script src="../groups/groups.js"></script>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { empty } from "../../system/notice/part.mjs";
+import { project } from "../example.mjs";
+
+canvas({ project: project({}, [{ id: "cards", kind: "screens", name: "Cartões", state: "draft" }]), board: { id: "cards", screens: [] }, extra: empty({ title: "Este board ainda está vazio", text: "Envie este pedido ao seu agente para criar as primeiras telas.", request: "Desenhe com o Muza as telas do board Cartões." }) });
+</script>
 </body>
 </html>

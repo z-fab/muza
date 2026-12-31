@@ -7,11 +7,10 @@
   },
   "notes": [
     {
-      "anchor": "notice.toast",
-      "title": "Aviso",
-      "trigger": "Uma ação termina",
-      "effect": "Aparece acima da barra de modos e sai sozinho",
-      "duration": "3,6s"
+      "anchor": "notice.undo",
+      "title": "Sair",
+      "trigger": "8 segundos com Desfazer, 3,6 sem",
+      "effect": "O aviso some. Com o ponteiro em cima, ele espera"
     }
   ]
 }

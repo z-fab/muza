@@ -3,11 +3,11 @@
   "purpose": "Ir de uma proposta, tela ou item do Design System a outro",
   "implemented": {
     "path": "app/app.css",
-    "class": "side, project, item"
+    "class": "side, project, item, fold"
   },
   "notes": [
     {
-      "anchor": "sidebar",
+      "anchor": "sidebar.open",
       "title": "Passar o ponteiro",
       "trigger": "Ponteiro sobre um item",
       "effect": "O fundo do item escurece, na hora"

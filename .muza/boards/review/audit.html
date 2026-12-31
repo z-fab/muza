@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Relatório da auditoria</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/pin/style.css">
+<link rel="stylesheet" href="../../system/panel/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { mark, target } from "../../system/pin/part.mjs";
+import { audit } from "../../system/panel/part.mjs";
+import { AT, home, project } from "../example.mjs";
+
+const report = { at: "28 de dez., 14:00", app: "localhost:3000", differences: [
+  { title: "Altura do botão", expected: "48px, com canto de 12px", found: "40px, com canto de 6px", anchor: "hero.send", width: 1440, decision: "app" },
+  { title: "Entrada dos pagamentos", expected: "Uma linha depois da outra, 420ms", found: "Todas de uma vez, sem animação", anchor: "payments.list" },
+] };
+canvas({ project: project(), board: home(), notes: 3, side: "audit", panel: audit("Início", report, 0), targets: [{ ...AT.sendButton, html: target({ kind: "audit" }) }],
+  marks: [{ ...AT.sendButton, html: mark({ n: 1, on: true }) }, { ...AT.payments, html: mark({ n: 2 }) }] });
+</script>
+</body>
+</html>

@@ -4,8 +4,7 @@
     {
       "id": "open",
       "name": "Board aberto",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
           "anchor": "bar.fit",
@@ -19,55 +18,77 @@
           "anchor": "canvas",
           "title": "Mover e aproximar",
           "trigger": "Roda, arrastar ou pinça",
-          "effect": "A vista segue a mão, sem atraso; parada por 160ms, as telas voltam a ficar nítidas"
+          "effect": "A vista e os pontos do fundo seguem a mão, sem atraso. De longe cada tela é uma foto; de perto, a página de verdade"
+        },
+        {
+          "anchor": "side.boards",
+          "title": "Seções e grupos",
+          "trigger": "Clique no nome",
+          "effect": "A seção abre ou fecha e a seta gira. Fechada, ela mostra a soma do que pede atenção",
+          "duration": "120ms",
+          "curve": "ease-out"
         }
       ]
     },
     {
       "id": "selected",
       "name": "Tela selecionada",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
-          "anchor": "label.desktop",
+          "anchor": "canvas",
           "title": "Selecionar",
           "trigger": "Clique no nome ou na tela",
-          "effect": "O contorno azul aparece; a barra dela não muda"
+          "effect": "O contorno azul aparece em volta de todas as larguras, e a barra dela fica à vista em qualquer zoom"
         },
         {
-          "anchor": "actions.desktop",
-          "title": "Barra de ações",
-          "trigger": "Há espaço ao lado do nome, ou o zoom passa de 60%, ou ela está selecionada",
-          "effect": "A barra aparece em cima, à direita; se o topo da tela sai da vista, ela fica na borda da janela com o nome"
+          "anchor": "box",
+          "title": "Mais ações",
+          "trigger": "Clique em ⋯",
+          "effect": "O menu abre embaixo do botão com o que é raro. O que volta atrás fica no fim, depois de uma linha",
+          "duration": "140ms",
+          "curve": "ease-out"
+        }
+      ]
+    },
+    {
+      "id": "groups",
+      "name": "Grupos e Arquivo",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "side.boards",
+          "title": "Grupo",
+          "trigger": "Clique no nome do grupo",
+          "effect": "Os boards abrem embaixo, com uma linha à esquerda. Fechado, o grupo mostra a soma do que pede atenção",
+          "duration": "120ms",
+          "curve": "ease-out"
+        },
+        {
+          "anchor": "side.archive",
+          "title": "Arquivo",
+          "trigger": "Clique em Arquivo",
+          "effect": "O que foi arquivado abre no pé da lateral, só para ler"
         }
       ]
     },
     {
       "id": "dark",
       "name": "Tema escuro",
-      "width": 1440,
-      "height": 900,
-      "notes": [
-        {
-          "anchor": "top.theme",
-          "title": "Trocar o tema",
-          "trigger": "Clique, ou tecla T",
-          "effect": "A interface inteira muda; as telas do projeto não mudam"
-        }
-      ]
-    },
-    {
-      "id": "narrow",
-      "name": "Janela estreita",
-      "width": 800,
-      "height": 700
+      "height": "window"
     },
     {
       "id": "shortcuts",
       "name": "Atalhos",
-      "width": 1440,
-      "height": 900
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "keys",
+          "title": "Atalhos",
+          "trigger": "Tecla ?, ou o botão da lateral",
+          "effect": "A janela abre por cima. Esc fecha"
+        }
+      ]
     }
   ]
 }

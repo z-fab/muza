@@ -1,0 +1,37 @@
+html,body{height:100%}
+body{display:grid;grid-template-columns:236px minmax(0,1fr);overflow:hidden}
+body.no-side{grid-template-columns:minmax(0,1fr)}
+body.no-side .side{display:none}
+.main{display:grid;grid-template-rows:44px minmax(0,1fr);min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--line);min-width:0}
+.trail{display:flex;align-items:center;gap:4px;min-width:0;flex:1;white-space:nowrap}
+.trail>b{font-weight:600;overflow:hidden;text-overflow:ellipsis;margin-left:4px}
+.trail>.state{flex:none;margin:0 4px;font-size:12px;color:var(--ink2)}
+.gap{flex:none;width:1px;height:16px;background:var(--line2);margin:0 4px}
+.lists{display:flex;gap:4px;flex:none}
+.many{color:var(--ink3);font-variant-numeric:tabular-nums}
+.stage{position:relative;container-type:inline-size;overflow:hidden;background:var(--canvas) radial-gradient(var(--dots) 1px,transparent 1.5px) 0 0/24px 24px;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage.space,.stage.space *{cursor:grab!important}
+.stage.drag,.stage.drag *{cursor:grabbing!important}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+.frame{position:absolute;left:0;top:0;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 10px rgba(0,0,0,.06);overflow:hidden;color-scheme:light}
+.frame iframe{position:absolute;inset:0;display:block;background:#fff;transition:opacity .2s ease-out;width:100%;height:100%;border:0;pointer-events:none;color-scheme:light}
+/* Safari gives the wheel to the screen under the pointer, even with no pointer events: this stays over it. */
+.stage:not(.m-use) .frame::after{content:"";position:absolute;inset:0}
+/* Until its page is ready a screen is a sheet with a soft shine, and the page comes in over it. */
+.frame iframe.coming{opacity:0}
+.frame .photo{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;user-select:none}
+.proto .frame .photo{display:none}
+.proto .frame iframe{transition:none}
+.frame:is(.off,.loading){background:var(--sheet)}
+.frame.loading::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,var(--shine) 50%,transparent 70%);animation:shine 1.6s ease-in-out infinite}
+@keyframes shine{from{transform:translateX(-80%)}to{transform:translateX(80%)}}
+#starting{position:absolute;left:calc(50% - 10px);top:calc(50% - 10px);width:20px;height:20px;border:2px solid var(--line2);border-top-color:var(--ink2);border-radius:50%;animation:turn .8s linear infinite,late .2s .15s both}
+@keyframes turn{to{transform:rotate(1turn)}}
+@keyframes late{from{opacity:0}}
+#areas{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#over>*{position:absolute;left:0;top:0;pointer-events:auto}
+#over>#marks{inset:0;pointer-events:none}
+#marks>*{position:absolute;left:0;top:0;pointer-events:auto}
+.m-comment{cursor:crosshair}

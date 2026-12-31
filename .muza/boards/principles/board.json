@@ -4,34 +4,21 @@
     {
       "id": "list",
       "name": "Princípios",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
-          "anchor": "summary.approve",
-          "title": "Aprovar",
-          "trigger": "Clique em Aprovar",
-          "effect": "O estado muda para Aprovado no mesmo lugar, e o aviso traz Desfazer. Se ele toma o lugar de outro, o antigo vai para Descartados"
+          "anchor": "page",
+          "title": "De onde veio",
+          "trigger": "Clique em “1 comentário”",
+          "effect": "O comentário de origem abre embaixo, com o caminho até ele"
         },
         {
-          "anchor": "summary.more",
+          "anchor": "page",
           "title": "Descartar",
-          "trigger": "Mais ações, Descartar",
-          "effect": "Sai da lista e vai para Descartados, em rascunho ou aprovado. O aviso traz Desfazer",
+          "trigger": "⋯, Descartar",
+          "effect": "A linha sai para a direita e o princípio vai para Descartados, com Desfazer no aviso",
           "duration": "180ms",
           "curve": "ease-out"
-        },
-        {
-          "anchor": "summary.origin",
-          "title": "Ver a origem",
-          "trigger": "Clique nos comentários de origem",
-          "effect": "Os comentários abrem embaixo do princípio, com a tela onde foram feitos"
-        },
-        {
-          "anchor": "summary.comment",
-          "title": "Pedir uma mudança",
-          "trigger": "Clique em comentar",
-          "effect": "Abre a caixa de comentário ao lado do princípio. O agente escreve a versão nova como rascunho"
         }
       ]
     }

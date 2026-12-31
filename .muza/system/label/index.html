@@ -1,16 +1,31 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>Nome da tela no canvas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nome da tela</title>
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="../button/style.css">
 <link rel="stylesheet" href="../status/style.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../pin/style.css">
 <link rel="stylesheet" href="../sheet.css">
 </head>
-<body class="sheet">
-<section><h2 class="title">Situações</h2><div class="stand row" style="flex-direction:column;gap:14px"><div class="label small" data-mk="label.audit"><button aria-label="Desktop, Aprovada, Não conforme: 2 diferenças" data-select="desktop" title="Desktop, Aprovada, Não conforme: 2 diferenças"><i class="dot differs"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/></svg></i><b>Desktop</b><span>1440 × 1169</span></button><span class="tag">atual</span></div><div class="label small" data-mk="label.alternative"><button aria-label="Desktop, horários primeiro, Rascunho" data-select="desktop-b" title="Desktop, horários primeiro, Rascunho"><i class="dot draft"></i><b>Desktop, horários primeiro</b><span>1440 × 800</span></button><span class="tag">alternativa</span></div><div class="label selected" data-mk="label.selected"><button aria-label="Desktop, horários primeiro, Rascunho" data-select="desktop-b" title="Desktop, horários primeiro, Rascunho"><i class="dot draft"></i><b>Desktop, horários primeiro</b><span>1440 × 800</span></button><span class="tag">alternativa</span></div><div class="label" data-mk="label.new"><button aria-label="Desktop, Rascunho" data-select="desktop" title="Desktop, Rascunho"><i class="dot draft"></i><b>Desktop</b><span>1280 × 800</span></button></div></div></section><section><h2 class="title">Quando falta espaço</h2><div class="stand row"><div style="--width:180px"><div class="small label small" data-mk="label.small"><button aria-label="Desktop, Aprovada" data-select="desktop" title="Desktop, Aprovada"><i class="dot approved"></i><b>Desktop</b><span>1440 × 1169</span></button><span class="tag">atual</span></div></div><div style="--width:134px"><div class="label small tall" data-mk="label.tall"><button aria-label="Mobile, menu aberto, Rascunho" data-select="mobile-menu" title="Mobile, menu aberto, Rascunho"><i class="dot draft"></i><b>Mobile, menu aberto</b></button></div></div><div style="--width:110px"><div class="tiny small label small tiny" data-mk="label.tiny"><button aria-label="Mobile, Aprovada" data-select="mobile" title="Mobile, Aprovada"><i class="dot approved"></i><b>Mobile</b><span>390 × 1294</span></button></div></div></div></section>
-<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>Acima da tela, na largura dela, sempre no mesmo tamanho de letra em qualquer zoom.</li><li>Abaixo de 330px, ou quando o nome não cabe com ela, sai a medida.</li><li>O nome que não cabe usa uma segunda linha, para cima, antes de ser cortado.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Para ações: elas ficam na barra da tela.</li></ul></div></section>
+<body>
+<script type="module">
+import { sheet } from "../sheet.mjs";
+import { area, label, port } from "./part.mjs";
+import { loose, whole } from "../pin/part.mjs";
+
+const s = { id: "form", name: "Formulário", state: "draft" };
+const wide = "width:420px;max-width:100%";
+const at = (html, cut) => html.replace('class="label', `data-cut="${cut}" style="width:100%" class="label`);
+sheet([
+  ["Situações", { mk: "label.draft", stand: true, style: wide, html: at(label({ ...s, uses: "Usa 1 item em rascunho" }), 0), say: "Rascunho, com o que ela usa" }, { mk: "label.selected", stand: true, style: wide, html: at(label({ ...s, state: "approved" }, { selected: true }), 0), say: "Selecionada" }, { mk: "label.audit", stand: true, style: wide, html: at(label({ ...s, state: "approved", audit: 2, news: true }), 0), say: "Não conforme, e mudou desde que você abriu" }, { mk: "label.only", stand: true, style: wide, html: at(label({ ...s, name: "Menu aberto", state: "approved", only: "Mobile" }), 0), say: "Só em uma largura" }],
+  ["Comentários ao lado do nome", { mk: "label.whole", stand: true, html: label(s, { pins: whole({ n: 2 }) }), say: "Sobre a tela inteira" }, { mk: "label.lost", stand: true, html: label(s, { pins: loose({ n: 1 }) }), say: "Sem lugar na tela" }],
+  ["Com menos espaço", { mk: "label.short", stand: true, html: label({ ...s, uses: "Usado em 5 telas" }).replace('class="label', 'data-cut="3" class="label'), say: "Sai a situação, depois o que está no fim" }],
+  ["Larguras e áreas", { mk: "label.desktop", stand: true, html: port("Desktop", 1440).replace("<div", '<div data-cut="0"') }, { mk: "label.mobile", stand: true, html: port("Mobile", 390).replace("<div", '<div data-cut="0"') }, { mk: "label.region", stand: true, html: '<div class="region"></div>', say: "A mesma tela em todas as larguras" }, { mk: "label.system", stand: true, html: '<div class="region system"></div>', say: "Um item do Design System" }, { mk: "label.area", stand: true, html: `${area("1 alternativa para Botão")}<div class="area"></div>`, say: "Alternativas" }],
+], ["Acima da linha tracejada, sempre no mesmo tamanho de letra em qualquer zoom.", "Uma aprovação vale para todas as larguras da área."], ["Para ações: elas ficam na barra, acima do nome."]);
+</script>
 </body>
 </html>

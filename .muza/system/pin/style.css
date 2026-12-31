@@ -7,9 +7,12 @@
 .pin:hover,.pin.on{box-shadow:0 0 0 1.5px #fff,0 0 0 5px color-mix(in srgb,var(--pin) 40%,transparent),0 2px 6px rgba(0,0,0,.3);z-index:1}
 .pin.done,:root[data-theme=dark] .pin.done{background:var(--bg);color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--line2),0 1px 3px rgba(0,0,0,.15)}
 .label .pin.loose,:root[data-theme=dark] .label .pin.loose{flex:none;margin:0;width:20px;height:20px;font-size:11px;background:var(--bg);color:var(--pin);box-shadow:none;border:1.5px dashed var(--pin)}
-.label .pin.loose.on{border-style:solid}
+.label .pin.loose:is(.on,.used){border-style:solid}
+/* On the whole: next to the name of what it is about. */
+.pin.whole{flex:none;margin:0;width:20px;height:20px;font-size:11px}
+.pin.whole:not(.done,.on){box-shadow:none}
 #marks .pin.new{pointer-events:none}
-/* O que mudou: o pino é o logo, e o olho segue o mouse. */
+/* What changed: the pin is the logo, and its eye follows the mouse. */
 .target.tell{border-color:#8f6a00;box-shadow:0 0 0 1.5px #e9c65f;background:color-mix(in srgb,#e9c65f 18%,transparent)}
 .pin.tell,.label .pin.loose.tell,:root[data-theme=dark] .label .pin.loose.tell{background:#e9c65f}
 .pin.tell svg{width:100%;height:100%;stroke:none}

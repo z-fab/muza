@@ -1,15 +1,23 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Marcas de situação</title>
 <link rel="stylesheet" href="../base.css">
-<link rel="stylesheet" href="../button/style.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="../sheet.css">
 </head>
-<body class="sheet">
-<section><h2 class="title">Situação</h2><div class="row"><span style="display:inline-flex;gap:8px;align-items:center" data-mk="status.draft"><i class="dot draft"></i>Rascunho</span><span style="display:inline-flex;gap:8px;align-items:center" data-mk="status.approved"><i class="dot approved"></i>Aprovada</span><span style="display:inline-flex;gap:8px;align-items:center" data-mk="status.changed"><i class="dot changed"></i>Mudou depois da aprovação</span><span style="display:inline-flex;gap:8px;align-items:center" data-mk="status.differs-dot"><i class="dot differs"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/></svg></i>Não conforme</span><span style="display:inline-flex;gap:8px;align-items:center" data-mk="status.failed-dot"><i class="dot failed"><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></i>Problema</span></div></section><section><h2 class="title">Ao lado do nome</h2><div class="row"><div><span class="tag" data-mk="status.tag">alternativa</span><p class="say">Há outra versão</p></div><div><button class="text bad" data-audit="desktop" data-mk="status.differs" title="Auditada em 20 de dez."><svg aria-hidden="true" viewbox="0 0 16 16"><path d="M8 3l5.5 9.5h-11z"/><path d="M8 7v2.5M8 11v.2"/></svg>Não conforme 2</button><p class="say">Auditoria com diferenças</p></div><div><span class="bad" data-mk="status.problem">problema</span><p class="say">Erro nos arquivos ou no script</p></div><div><span class="count" data-mk="status.count">3</span><p class="say">Comentários abertos</p></div></div></section>
-<section class="use"><div><h2 class="title">Quando usar</h2><ul><li>A forma muda junto com a cor: tracejado, visto, traço, triângulo e quadrado.</li><li>Rosa só para comentário; laranja só para o que pede atenção.</li></ul></div><div><h2 class="title">Quando não usar</h2><ul><li>Para dar ênfase a um texto.</li><li>Para o que é igual em todas as linhas.</li></ul></div></section>
+<body>
+<script type="module">
+import { sheet } from "../sheet.mjs";
+import { count, dot, unread } from "./part.mjs";
+
+const one = (shape, title) => ({ mk: `status.${shape}`, html: `<span style="display:inline-flex;gap:8px;align-items:center">${dot({ shape, title })}${title}</span>` });
+sheet([
+  ["Situação", one("draft", "Rascunho"), one("approved", "Aprovada"), one("changed", "Mudou depois da aprovação"), one("differs", "Não conforme"), one("failed", "Problema"), one("filed", "Arquivada")],
+  ["Contagens e avisos", { mk: "status.count", html: count(3), say: "Comentários abertos" }, { mk: "status.bad", html: '<span class="bad">2 problemas</span>', say: "Pede atenção" }, { mk: "status.unread", html: `<span style="display:flex;height:18px;align-items:center">${unread()}</span>`, say: "Mudou desde que você abriu" }],
+], ["A forma muda junto com a cor, para não depender só dela.", "Rosa só para comentário; laranja só para o que pede atenção."], ["Para dar ênfase a um texto.", "Para o que é igual em todas as linhas."]);
+</script>
 </body>
 </html>

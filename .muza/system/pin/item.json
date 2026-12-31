@@ -7,10 +7,12 @@
   },
   "notes": [
     {
-      "anchor": "pin.open",
-      "title": "Passar o ponteiro",
-      "trigger": "Ponteiro sobre o pino",
-      "effect": "Um halo cresce em volta e uma dica mostra o começo do comentário"
+      "anchor": "pin.tell",
+      "title": "Olho",
+      "trigger": "O mouse se move",
+      "effect": "O olho segue o mouse. Sem mouse, ou com menos movimento, fica como no logo",
+      "duration": "90ms",
+      "curve": "ease-out"
     }
   ]
 }

@@ -8,9 +8,11 @@
   "notes": [
     {
       "anchor": "panel.comments",
-      "title": "Buscar",
-      "trigger": "Digitar no campo",
-      "effect": "A lista filtra a cada letra, em todos os boards"
+      "title": "Ir a um comentário",
+      "trigger": "Clique em um item",
+      "effect": "A vista desliza até o pino e a conversa abre",
+      "duration": "300ms",
+      "curve": "desacelera no fim (cúbica)"
     }
   ]
 }

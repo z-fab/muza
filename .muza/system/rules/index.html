@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Princípios</title>
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../button/style.css">
+<link rel="stylesheet" href="../status/style.css">
+<link rel="stylesheet" href="../sidebar/style.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../sheet.css">
+</head>
+<body>
+<script type="module">
+import { sheet } from "../sheet.mjs";
+import { principles } from "./part.mjs";
+
+const p = { id: "a", state: "draft", name: "O que precisa da pessoa se destaca", text: "Um pagamento devolvido ou uma conta atrasada tem cor própria e diz o que fazer.", from: [{ id: "x", board: "Contas primeiro", text: "Um pagamento devolvido tem de se destacar mais." }] };
+const page = (...a) => `<div id="page">${principles(...a)}</div>`;
+sheet([["Lista", { mk: "rules.list", stand: true, style: "width:900px;max-width:100%", html: page([p, { ...p, id: "b", state: "changed", where: "Formulários", name: "O campo diz quem lê", text: "O nome do campo avisa quando outra pessoa vai ler.", open: true }, { ...p, id: "c", state: "approved", from: null, name: "O dinheiro vem com o que sobra", text: "Mostre o saldo depois das contas." }]), say: "Primeiro o que espera o usuário" }],
+  ["Descartados", { mk: "rules.gone", stand: true, style: "width:900px;max-width:100%", html: page([], [{ id: "d", name: "Todo título tem um ícone", why: "Não diz nada que o título já não diga." }], true) }]],
+["Uma ideia por princípio, com de onde ela veio."], ["Para o que vale em uma tela só: isso é uma nota."]);
+</script>
+</body>
+</html>

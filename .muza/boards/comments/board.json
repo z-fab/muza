@@ -4,54 +4,130 @@
     {
       "id": "new",
       "name": "Comentário novo",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
-          "anchor": "screen.desktop",
-          "title": "Escolher o ponto",
-          "trigger": "Modo Comentar, ponteiro sobre a tela",
-          "effect": "O elemento ganha contorno rosa e o nome dele aparece em cima"
+          "anchor": "canvas",
+          "title": "Escolher o elemento",
+          "trigger": "Ponteiro sobre a tela, no modo Comentar",
+          "effect": "O contorno rosa mostra o elemento e o nome dele. O clique marca o ponto"
         },
         {
-          "anchor": "box.send",
-          "title": "Gravar",
-          "trigger": "Botão Comentar, ou ⌘ Enter",
-          "effect": "O pino + vira o número do comentário e a conversa abre"
+          "anchor": "box",
+          "title": "Enviar",
+          "trigger": "⌘ ↵, ou o botão",
+          "effect": "A caixa fecha e o pino fica no lugar, na hora. A gravação segue por trás; se falhar, o texto volta para a caixa"
         }
       ]
     },
     {
       "id": "conversation",
       "name": "Conversa no pino",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
-          "anchor": "box.text",
-          "title": "Responder",
-          "trigger": "Clique no campo",
-          "effect": "O campo cresce de 34 para 72px e o botão de enviar aparece"
+          "anchor": "box",
+          "title": "Resolver",
+          "trigger": "Clique em Resolver",
+          "effect": "A caixa fecha, o pino some do canvas e o aviso traz Desfazer"
         },
         {
-          "anchor": "box.resolve",
-          "title": "Resolver",
-          "trigger": "Clique",
-          "effect": "O pino fica apagado na tela e o botão vira Reabrir"
+          "anchor": "box",
+          "title": "Responder",
+          "trigger": "Clique no campo",
+          "effect": "O campo cresce e o botão aparece quando há texto"
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "name": "Corrigir um comentário",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "box",
+          "title": "Editar",
+          "trigger": "Clique no lápis",
+          "effect": "O texto vira um campo no mesmo lugar. O lápis só existe enquanto a Muza não respondeu"
+        },
+        {
+          "anchor": "box",
+          "title": "Cancelar",
+          "trigger": "Esc, ou Cancelar",
+          "effect": "O texto volta como estava"
+        }
+      ]
+    },
+    {
+      "id": "erased",
+      "name": "Comentário apagado",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "notice",
+          "title": "Desfazer",
+          "trigger": "Clique em Desfazer, em até 8 segundos",
+          "effect": "A conversa volta ao lugar. O aviso não sai com o ponteiro em cima"
+        }
+      ]
+    },
+    {
+      "id": "resolved",
+      "name": "Resolvidos à vista",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "bar.resolved",
+          "title": "Mostrar os resolvidos",
+          "trigger": "Clique no balão com o visto",
+          "effect": "Os pinos resolvidos aparecem em cinza, neste e nos outros boards. Outro clique esconde"
+        }
+      ]
+    },
+    {
+      "id": "whole",
+      "name": "Comentar o todo",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "box",
+          "title": "Comentar a tela inteira",
+          "trigger": "Clique no balão da barra da tela",
+          "effect": "A caixa abre embaixo do nome. O pino fica ao lado do nome, e não sobre a tela"
+        }
+      ]
+    },
+    {
+      "id": "changed",
+      "name": "O que mudou",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "canvas",
+          "title": "Pino da Muza",
+          "trigger": "A Muza explica uma mudança",
+          "effect": "O pino é o logo, e o olho segue o mouse. Com menos movimento, ou sem mouse, ele fica como no logo",
+          "duration": "90ms",
+          "curve": "ease-out"
+        },
+        {
+          "anchor": "box",
+          "title": "Visto",
+          "trigger": "Clique em Visto",
+          "effect": "O pino sai, e o aviso traz Desfazer. Responder também conta como visto"
         }
       ]
     },
     {
       "id": "list",
       "name": "Lista de comentários",
-      "width": 1440,
-      "height": 900,
+      "height": "window",
       "notes": [
         {
-          "anchor": "panel.comment-2",
-          "title": "Ir até o comentário",
-          "trigger": "Clique na linha",
-          "effect": "O canvas vai até o pino, em qualquer board, e abre a conversa",
+          "anchor": "panel",
+          "title": "Ir a um comentário",
+          "trigger": "Clique em um item",
+          "effect": "O canvas abre o board dele, leva a vista até o pino e abre a conversa",
           "duration": "300ms",
           "curve": "desacelera no fim (cúbica)"
         }
@@ -60,8 +136,15 @@
     {
       "id": "lost",
       "name": "Comentário sem lugar",
-      "width": 1440,
-      "height": 900
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "box",
+          "title": "Sem lugar",
+          "trigger": "O elemento saiu da tela",
+          "effect": "O pino vai para o lado do nome, tracejado, e a caixa diz por quê"
+        }
+      ]
     }
   ]
 }

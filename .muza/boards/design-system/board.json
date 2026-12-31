@@ -4,36 +4,33 @@
     {
       "id": "foundations",
       "name": "Fundamentos",
-      "width": 1440,
-      "height": 900
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "canvas",
+          "title": "Abrir um item alto",
+          "trigger": "Clique na lateral",
+          "effect": "Ele abre pelo topo, num tamanho que dá para ler, em vez de inteiro"
+        }
+      ]
     },
     {
       "id": "component",
-      "name": "Componente novo",
-      "width": 1440,
-      "height": 900,
+      "name": "Componente em rascunho",
+      "height": "window",
       "notes": [
         {
-          "anchor": "item",
-          "title": "Ver onde é usado",
-          "trigger": "Clique em Usado em 3 telas",
-          "effect": "A lista abre embaixo; cada linha leva até a tela"
+          "anchor": "box",
+          "title": "Onde é usado",
+          "trigger": "Clique em “Usado em 5 telas”",
+          "effect": "A lista abre embaixo; cada nome leva à tela"
         }
       ]
     },
     {
       "id": "alternative",
-      "name": "Mudança em um componente",
-      "width": 1440,
-      "height": 900,
-      "notes": [
-        {
-          "anchor": "item.approve",
-          "title": "Aprovar",
-          "trigger": "Clique em Aprovar",
-          "effect": "A caixa abre embaixo do botão, com as telas que também mudam"
-        }
-      ]
+      "name": "Alternativa de um componente",
+      "height": "window"
     }
   ]
 }

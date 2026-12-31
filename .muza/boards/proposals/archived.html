@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Proposta arquivada</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/proposal/style.css">
+<link rel="stylesheet" href="../../system/conversation/style.css">
+</head>
+<body>
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { ago, menu } from "../../system/conversation/part.mjs";
+import { entry } from "../../system/actions/part.mjs";
+import { BILLS, OVERVIEW, project } from "../example.mjs";
+
+const options = [
+  { current: true, name: "Atual", first: "overview", screens: ["overview"] },
+  { letter: "A", name: "Contas primeiro", first: "bills", screens: ["bills"], change: true },
+];
+const board = { id: "new-home", options, screens: [{ ...OVERVIEW, name: "Início" }, { ...BILLS, name: "Início" }] };
+
+canvas({ project: project({ "new-home": { archived: true, state: "filed", title: "Arquivada", open: 0 } }, [], { unfolded: ["archive"] }), board, closed: true, moreOpen: ":board",
+  box: { kind: "more", under: "[data-more=':board']", html: ago("O saldo precisa continuar em primeiro lugar.", "Arquivada em 29 de dez.") + menu([""], entry("undo", "Trazer de volta")) }, go: { "[role=menuitem]": "open" } });
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+{
+  "name": "Aprovação, auditoria e notas",
+  "screens": [
+    {
+      "id": "approved",
+      "name": "Tela aprovada",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "notice",
+          "title": "Aprovar",
+          "trigger": "Clique em Aprovar",
+          "effect": "A marca fica verde e o botão sai, na hora. Vale para todas as larguras. Desfazer volta tudo"
+        }
+      ]
+    },
+    {
+      "id": "changed",
+      "name": "Mudou depois da aprovação",
+      "height": "window"
+    },
+    {
+      "id": "stuck",
+      "name": "Quando não dá para desfazer",
+      "height": "window"
+    },
+    {
+      "id": "audit",
+      "name": "Relatório da auditoria",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "panel",
+          "title": "Ver uma diferença",
+          "trigger": "Clique em um item",
+          "effect": "A vista vai até o ponto e o contorno laranja mostra o elemento",
+          "duration": "300ms",
+          "curve": "desacelera no fim (cúbica)"
+        },
+        {
+          "anchor": "panel",
+          "title": "Decidir",
+          "trigger": "Corrigir o app, ou Mudar o design",
+          "effect": "A escolha fica marcada, e Copiar decisões aparece para mandar ao agente"
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "name": "Notas de comportamento",
+      "height": "window"
+    }
+  ]
+}
