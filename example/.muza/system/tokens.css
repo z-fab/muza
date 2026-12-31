@@ -39,3 +39,17 @@
   --time-slow: 900ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
+
+[data-theme="dark"] {
+  --color-bg: #111513;
+  --color-surface: #1a201d;
+  --color-text: #eef2f0;
+  --color-text-soft: #9ba79f;
+  --color-border: #2e3833;
+  --color-accent: #57c39b;
+  --color-accent-deep: #8fdcbf;
+  --color-accent-soft: #19342b;
+  --color-on-accent: #06231a;
+  --color-danger: #ff9188;
+  --shadow-m: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
+}

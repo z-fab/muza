@@ -24,9 +24,9 @@ import { comments } from "../../system/panel/part.mjs";
 import { AT, point, project, send } from "../example.mjs";
 
 const list = [
-  { n: 1, board: "Início, contas primeiro", screen: "Contas primeiro, Desktop", text: "Gosto das contas aqui em cima. O que aparece quando não há nenhuma?", when: "Muza respondeu 28 de dez., 13:05" },
-  { n: 2, board: "Início, contas primeiro", screen: "Contas primeiro, Mobile", text: "Um pagamento devolvido tem de se destacar mais do que isso.", when: "28 de dez., 13:00" },
-  { n: 1, on: true, board: "Enviar dinheiro", screen: "Formulário, Desktop", text: "Mostre também quanto sobra depois das contas.", when: "28 de dez., 13:00" },
+  { n: 1, board: "Início, contas primeiro", screen: "Contas primeiro, Desktop, claro", text: "Gosto das contas aqui em cima. O que aparece quando não há nenhuma?", when: "Muza respondeu 28 de dez., 13:05" },
+  { n: 2, board: "Início, contas primeiro", screen: "Contas primeiro, Mobile, escuro", text: "Um pagamento devolvido tem de se destacar mais do que isso.", when: "28 de dez., 13:00" },
+  { n: 1, on: true, board: "Enviar dinheiro", screen: "Formulário, Desktop, claro", text: "Mostre também quanto sobra depois das contas.", when: "28 de dez., 13:00" },
 ];
 canvas({ project: project(), board: send(), notes: 2, resolved: 1, side: "comments", panel: comments(list, { counts: [3, 2] }), pins: [{ ...point(AT.summary, 0.7, 0.8), html: pin({ n: 1, on: true }) }] });
 </script>

@@ -3,6 +3,18 @@
 (() => {
   const say = (type, data) => parent.postMessage({ muza: type, ...data }, "*");
   const every = (type, run) => addEventListener(type, run, true);
+  // The theme of this screen. The CSS already comes in it, and here are the scripts and what the browser draws by itself.
+  const theme = document.currentScript?.dataset.theme;
+  if (theme) {
+    const html = document.documentElement;
+    const paint = () => html.style.setProperty("color-scheme", ["light", "dark"].includes(html.dataset.theme) ? html.dataset.theme : theme);
+    html.dataset.theme = theme;
+    paint();
+    // A screen can have its own button of the theme.
+    new MutationObserver(paint).observe(html, { attributeFilter: ["data-theme"] });
+    const match = window.matchMedia.bind(window);
+    window.matchMedia = (query) => match(String(query).replace(/\(\s*prefers-color-scheme\s*(?::\s*([\w-]+)\s*)?\)/gi, (_, asked) => (!asked || asked.toLowerCase() === theme ? "(min-width:0px)" : "(max-width:0px)")));
+  }
   let live = window.name.includes("live");
   let slow = window.name.includes("slow");
 

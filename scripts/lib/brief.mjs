@@ -13,6 +13,7 @@ const T = { dark: "dark", light: "light" };
 const GUIDE = fileURLToPath(new URL("../../references/design.md", import.meta.url));
 const FORMAT = fileURLToPath(new URL("../../references/format.md", import.meta.url));
 export const sizes = (widths) => widths.map((w) => `${w.name} ${w.width}`.trim()).join(", ");
+export const themesOf = (themes) => (themes.length > 1 ? "light and dark" : `only ${themes[0]}`);
 const short = (s, most = 200) => (s.length > most ? `${s.slice(0, most - 1)}…` : s).replace(/\s+/g, " ");
 
 function placeOf(project, name) {
@@ -61,13 +62,13 @@ export function brief(root, name = "") {
   const words = (p) => ({ target: p.target, name: p.name, text: p.text, where: p.where || null });
   const data = {
     principles: { approved: principles.filter((p) => p.situation === "approved").map(words), waiting: principles.filter((p) => ["draft", "changed"].includes(p.situation)).map((p) => ({ ...words(p), situation: p.situation })), discarded: principles.filter((p) => p.filed && !p.filed.instead).map((p) => ({ ...words(p), why: p.filed.why || null })) },
-    widths: project.widths, foundations: { file: rel(official.file), situation: official.situation, groups: foundations }, components, refused, place,
+    widths: project.widths, ...(project.themes.length ? { themes: project.themes } : {}), foundations: { file: rel(official.file), situation: official.situation, groups: foundations }, components, refused, place,
   };
   return { data, text: textOf(data, name) };
 }
 
 const MARK = { draft: "draft", approved: "approved", changed: "changed after the approval" };
-function textOf({ principles, widths, foundations, components, refused, place }, name) {
+function textOf({ principles, widths, themes, foundations, components, refused, place }, name) {
   const out = [];
   const part = (title, lines) => { if (lines.length) out.push(...(out.length ? [""] : []), title, ...lines); };
   const rule = (p) => `  ${p.name}${p.where ? ` (${p.where})` : ""}: ${p.text}`;
@@ -75,6 +76,7 @@ function textOf({ principles, widths, foundations, components, refused, place },
   part("Principles that wait for the user: they do not hold yet", principles.waiting.map((p) => `${rule(p)} [${p.target}${p.situation === "changed" ? ", changed after the approval" : ""}]`));
   part("Principles the user discarded: do not write them again", principles.discarded.map((p) => `${rule(p)}${p.why ? ` Why: ${short(p.why)}` : ""}`));
   part("Widths", [`  ${sizes(widths)}. A screen is one page that works in all of them.`]);
+  if (themes) part("Themes", [themes.length > 1 ? `  ${themesOf(themes)}. A screen is one page that works in both, with the colors of the tokens.` : `  ${themesOf(themes)}.`]);
   const value = (t) => `${t.name} ${t.values.map((v) => `${v.in ? `${v.in} ` : ""}${v.value}`).join(" / ")}`;
   part(`Foundations: .muza/${foundations.file} (${MARK[foundations.situation]}). Use the names`, foundations.groups.length ? foundations.groups.map((g) => `  ${g.group}: ${g.tokens.map(value).join("; ")}`) : ["  empty"]);
   const component = (c) => `  ${c.name}: ${c.purpose || "it does not say what it is for"} · .muza/${c.page}${c.files.length ? `; link ${c.files.map((f) => f.split("/").slice(2).join("/")).join(", ")}` : ""}${c.situation === "changed" ? " (changed after the approval)" : ""}`;
@@ -100,7 +102,7 @@ function textOf({ principles, widths, foundations, components, refused, place },
   const steps = [
     ...(name ? [] : [["Start with a proposal", "what is new, and the user did not choose yet, is two or three options in a proposal; the screens come after the choice"]]),
     [`Read ${GUIDE}`, "how to decide what to draw; the files are as in " + FORMAT],
-    [`muza shot ${target.startsWith("~") ? target.slice(1) : target}`, "look at it in every width before the user does; --hover, --focus and --click show the states"],
+    [`muza shot ${target.startsWith("~") ? target.slice(1) : target}`, `look at it in every width${themes?.length > 1 ? " and in both themes" : ""} before the user does; --hover, --focus and --click show the states`],
     ["muza check", "what is wrong in the files"],
     ['muza comment <id> --reply "…"', "answer each comment you worked on"],
     [`.muza/${PRINCIPLES}.json`, "a request that holds for the whole project becomes a principle here, as a draft; tell the user"],

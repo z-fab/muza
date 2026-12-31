@@ -1,0 +1,14 @@
+/* O botão do tema das telas. Ele diz em que tema elas estão, e o texto guarda o lugar do mais comprido. */
+.product b{font-weight:500;min-width:44px;text-align:left}
+.product svg{flex:none}
+.lists .seg{width:148px;margin-right:var(--space-2)}
+.bar .seg{width:132px;margin:0 var(--space-1)}
+.bar .seg button{color:var(--ink2)}
+/* Junto das larguras: a etiqueta tem o tema ao lado do tamanho. */
+#marks .port:has(.product){pointer-events:auto;padding-right:2px}
+.port .product{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;margin-left:2px;border-radius:9px;color:var(--ink);background:var(--bg2)}
+.port .product:hover{background:var(--bg3)}
+.port .product b{min-width:40px}
+/* No menu da largura, o tema é um segundo grupo. */
+#menu .line{height:1px;margin:4px 8px;background:var(--line)}
+.frame.dark{background:#111513}

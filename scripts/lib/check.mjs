@@ -2,8 +2,9 @@ import path from "node:path";
 import fs from "node:fs";
 import { load } from "./project.mjs";
 import { together } from "./memo.mjs";
+import { split } from "./specimen.mjs";
 import { inside } from "./store.mjs";
-import { definedTokens, hasAnchor, namesByScript, neededTokens } from "./scan.mjs";
+import { definedTokens, hasAnchor, namesByScript, neededTokens, tokenValues } from "./scan.mjs";
 
 // What a screen can load and no item loads. A board or a component with an error hides what it uses, so nothing is said then.
 const LOADED = /\.(css|m?js|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm|mp3)$/i;
@@ -19,10 +20,12 @@ export const check = (root, project) => together(() => judge(root, project || lo
 function judge(root, project) {
   const { items, comments, deleted, approvals, choices } = project;
   const problems = [...project.problems];
-  const add = (level, code, target, message) => problems.push({ level, code, target, message });
+  const add = (level, code, target, message, more = {}) => problems.push({ level, code, target, message, ...more });
 
   for (const i of items) {
-    if (i.situation === "changed") add("error", "changed_after_approval", i.target, `${i.target} changed after it was approved${i.sharedChanged.length ? `: it uses ${i.sharedChanged.join(", ")}, which changed` : ""}. Put the approved version back and make the change in an alternative, or ask the user to approve it again.`);
+    // Only the theme is new: what was approved is still there.
+    const byTheme = i.newThemes.length > 0 && approvals[i.target].hash === i.hash && !i.sharedChanged.length;
+    if (i.situation === "changed") add("error", "changed_after_approval", i.target, `${i.target} changed after it was approved${i.sharedChanged.length ? `: it uses ${i.sharedChanged.join(", ")}, which changed` : ""}${byTheme ? `: it was approved without the ${i.newThemes.join(" and ")} theme, which the project has now` : ""}. ${byTheme ? "Ask the user to look at it there and to approve it again." : "Put the approved version back and make the change in an alternative, or ask the user to approve it again."}`, byTheme ? { newThemes: i.newThemes } : {});
     if (i.kind === "tokens" || !i.scan.files.length) continue;
     const { anchors } = i.scan;
     for (const a of new Set(anchors.filter((x, n) => anchors.indexOf(x) !== n))) add("error", "repeated_anchor", i.target, `${i.target} has data-mk="${a}" more than once.`);
@@ -42,6 +45,14 @@ function judge(root, project) {
     if (p.situation === "changed") add("error", "changed_after_approval", p.target, `The principle "${p.name}" (${p.target}) changed after it was approved. Put the approved words back and write the change as another principle, with "replaces": ["${p.id}"], or ask the user to approve it again.`);
     const lost = p.from.filter((id) => !comments.some((c) => c.id === id) && !deleted.includes(id));
     if (lost.length) add("warning", "principle_without_comment", p.target, `The principle "${p.name}" came from ${lost.join(", ")}, which is not a comment of this project.`);
+  }
+  if (project.themes.length > 1) {
+    const official = items.find((i) => i.target === "system/tokens");
+    const values = [...tokenValues(official.scan.css)].map(([name, list]) => [name, list.map(split)]);
+    const isDark = ([where, what]) => /dark/i.test(where) || /light-dark\(/i.test(what);
+    const alone = values.filter(([, list]) => list.every(([where]) => /dark/i.test(where))).map(([name]) => name);
+    if (values.length && !values.some(([, list]) => list.some(isDark))) add("warning", "no_dark", "system", 'The project has a dark theme, and no token has a dark value. Write the dark values in tokens.css, in [data-theme="dark"], with the same names.');
+    if (alone.length) add("warning", "one_theme", "system", `${alone.join(", ")} ${alone.length > 1 ? "have" : "has"} a value only in the dark theme. Give ${alone.length > 1 ? "them" : "it"} one in :root too.`);
   }
   const silent = items.filter((i) => i.kind === "component" && !i.alternativeOf && i.meta.name && i.meta.purpose === undefined);
   if (silent.length) add("warning", "no_purpose", "system", `${silent.map((i) => i.target).join(", ")} ${silent.length > 1 ? "do" : "does"} not say what ${silent.length > 1 ? "they are" : "it is"} for. Write "purpose" in item.json, in one line: "muza brief" gives it to who draws.`);

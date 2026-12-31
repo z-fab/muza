@@ -59,6 +59,7 @@ Then ask your agent, in your language:
 - **Comment on the screen itself.** Click a point and write. The pin follows the element when the agent redraws the screen. Correct what you wrote until the agent answers, or delete it.
 - **Compare before you choose.** Ideas come side by side, next to the version you have now. Ask for a mix, get another round, choose one.
 - **See every size at once.** Each screen is one responsive page, shown side by side in the widths of your project, and approved once.
+- **See light and dark.** One click, or the D key, changes the theme of all the screens. Each component shows both, side by side.
 - **Try it before it is built.** Each screen is a real page, with its states and its motion.
 - **Keep one Design System.** The screens use its tokens and components. Before you approve a change, you see which screens it reaches.
 - **Say it once.** What your comments teach about the product becomes a principle. You approve it, and the agent reads it before each new screen.
@@ -68,7 +69,7 @@ Then ask your agent, in your language:
 ## How it works
 
 1. You ask for a screen. The agent writes it in `.muza/`, with the tokens and components of the Design System.
-2. You open the canvas and look. **Open** shows a screen as a prototype, in the whole window: use it, change its width, follow its links to the other screens, play its animations again or see them in slow motion.
+2. You open the canvas and look. **Open** shows a screen as a prototype, in the whole window: use it, change its width or its theme, follow its links to the other screens, play its animations again or see them in slow motion.
 3. You choose **Comment** and click where something should change, on the canvas or in the prototype, with the menu open or the form filled. The canvas does not talk to the agent: go back to your session and ask for the changes.
 4. The agent redraws, looks at the result with `muza shot` in the Chrome, Edge, Brave or Chromium that you already have, and answers each comment. The canvas updates by itself.
 5. You approve. That screen is now the reference of the project.
@@ -76,6 +77,8 @@ Then ask your agent, in your language:
 **The project already has an interface?** The agent proposes the main screens, rebuilds them and the Design System as the app is today, and compares the pictures of both before it shows you. What is inconsistent comes as a list, and each improvement you want becomes a proposal.
 
 The widths are in `.muza/config.json`: desktop and mobile, unless you tell the agent others. The Design System appears in every width too, and says when the CSS of a component has no rule for width. Each comment stays in the size where you made it.
+
+The themes are there too: light, dark or both. An approval is for both, and Muza tells you when you approve a screen that you saw in only one. **Is your project from before the themes?** Nothing changes by itself. Tell the agent that Muza was updated and ask it to adapt the project to the light and dark themes.
 
 What you do less often is in the `⋯` of each screen and of the top bar: undo an approval, see where a component is used, archive, bring back.
 

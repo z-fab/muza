@@ -29,7 +29,7 @@ const proto = { frame, name: "Início", port: phone ? "Mobile" : "Desktop", widt
 const go = { "#proto [data-mode=use]": "use", "#proto [data-mode=comment]": "comment", "#proto #notes": "notes", "#where": "screens", "#port": "widths" };
 const at = phone ? { frame, x: 120, y: 260 } : { frame, x: 1166, y: 249 };
 canvas({ project: project(), board: home(), mode: "comment", proto: { ...proto, mode: "comment" }, go, pins: [{ ...at, html: fresh() }],
-  box: { kind: "writing", beside: at, html: compose(`Início, ${proto.port}`, { after: [{ label: "Menu" }] }) } });
+  box: { kind: "writing", beside: at, html: compose(`Início, ${proto.port}, claro`, { after: [{ label: "Menu" }] }) } });
 </script>
 </body>
 </html>

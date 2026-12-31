@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: Na barra de baixo</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+<link rel="stylesheet" href="themes.css">
+</head>
+<body style="height:100vh">
+<script type="module">
+import { themes } from "./themes.mjs";
+
+themes({ where: "bar", start: "light", proto: "overview@Desktop", go: { "#exit": "bar" } });
+</script>
+</body>
+</html>

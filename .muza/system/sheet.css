@@ -1,10 +1,7 @@
 /* A folha de cada componente. As telas não usam este arquivo. */
 .sheet{padding:44px 52px 56px;font-size:13px;line-height:1.5;height:auto;display:block;overflow:visible}
 html:has(.sheet){height:auto}
-.sheet>section,.night>section{margin-bottom:36px}.sheet>.guide,.night>section:last-child{margin:0}
-/* O tema escuro vai até as bordas da folha. */
-.night{margin:56px -52px -56px;padding:40px 52px 56px;color:var(--ink);background:var(--bg)}
-.night .theme{margin:0 0 28px;font-size:22px;font-weight:650}
+.sheet>section{margin-bottom:36px}.sheet>.guide{margin:0}
 .sheet .title{font-size:17px;font-weight:650;margin:0 0 14px}
 .sheet .row{display:flex;flex-wrap:wrap;gap:22px 30px;align-items:flex-start}
 .sheet .row>div{min-width:0;max-width:100%}

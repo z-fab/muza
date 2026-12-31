@@ -52,6 +52,7 @@ let opened = null; // The box on the canvas: { kind: "new", frame, anchor, at },
 let side = { kind: "", frame: "", item: -1 }; // The panel: "comments", "audit" or "notes", and the item chosen in it.
 let filter = "open";
 let search = "";
+let shade = "light"; // The theme of the screens, for a project with both. The one of the canvas is another thing.
 let showDone = stored("muza-resolved") === "yes"; // The faded pins of what was resolved.
 let erased = null; // The conversation as it was before the last thing deleted, for its Undo.
 let flyTo = ""; // The comment that waits for its screen to say where the element is.
@@ -78,20 +79,55 @@ const groupsOf = (b) => {
 };
 const framesOf = (b) => {
   if (!b) return [];
-  if (!b.rounds) return b.frames;
-  return groupsOf(b).flatMap((g) => g.frames.map((id) => ({ ...b.frames.find((f) => f.id === id), letter: g.letter || "" })));
+  if (!b.rounds) return b.frames.map(inShade);
+  return groupsOf(b).flatMap((g) => g.frames.map((id) => ({ ...inShade(b.frames.find((f) => f.id === id)), letter: g.letter || "" })));
 };
+/* the two themes: a screen has one frame that shows either, and an item of the Design System has one for each */
+const THEMES = ["light", "dark"];
+const hasBoth = () => data.themes?.length > 1;
+const otherShade = (t = shade) => THEMES.find((x) => x !== t);
+const inShade = (f) => (f.dark && shade === "dark" ? { ...f, ...f.dark, theme: "dark", key: `${f.key}~dark`, place: f.key } : f);
+const placeOfFrame = (f) => f.place || f.key; // The same in both themes of a screen.
+// In the prototype there is only one frame, so the ones of the other theme are out.
+const ofShade = (list) => list.filter((f) => !hasBoth() || !f.theme || f.theme === shade);
+const twin = (f) => [...frames.values()].find((o) => o.info.set === f.set && o.info.width === f.width && o.info.theme === otherShade(f.theme))?.info;
+// A comment is seen in the theme where it was made. What is about the whole has none.
+const isHere = (c) => !c.theme || !hasBoth() || !frames.get(c.frame)?.info.theme || frames.get(c.frame).info.theme === c.theme;
+const looked = new Map(); // By screen, width and theme: the version that was on the screen.
+// The other theme, when some of these were not seen in it as they are now.
+const notSeen = (ids) => {
+  const missed = !hasBoth() ? null : ids.map((id) => frames.get(id)?.info).find((f) => f?.dark && looked.get(f.theme === "dark" ? f.place : `${f.key}~dark`) !== f.seen);
+  return missed ? T.notSeenIn[otherShade(missed.theme)] : "";
+};
+function keepShade(next) {
+  shade = next;
+  store(`muza-shade ${data.root}`, next);
+}
+function turnShade(next = otherShade()) {
+  if (!hasBoth() || next === shade) return;
+  const other = proto && !frames.get(proto.id).info.dark && twin(frames.get(proto.id).info);
+  keepShade(next);
+  if (other) return visit(other.id, true);
+  if (!board) return;
+  sync();
+  if (untouched && !proto) fitAll(false, layout.size && opening());
+  mount();
+  draw();
+}
+const shadeButton = () => `<button class="shade" data-shade title="${T.seeIn[otherShade()]}  D" aria-label="${T.shadeOf(T.shades[shade].toLowerCase())}">${icon("shade")}<b>${T.shades[shade]}</b></button>`;
 // The screens that go along with this one: in a proposal, the ones of its option.
 const siblings = (id) => {
   const group = groupsOf(board).find((g) => g.frames.includes(id));
-  return group ? framesOf(board).filter((f) => group.frames.includes(f.id)) : framesOf(board);
+  return ofShade(group ? framesOf(board).filter((f) => group.frames.includes(f.id)) : framesOf(board));
 };
 // A screen has a frame for each of its widths, one after the other, and what is about all of it goes with the first.
 const firsts = (list) => list.filter((f) => f.set === f.id);
 const ofSet = (id) => [...frames.values()].filter((f) => f.info.set === id);
 const isClosed = (b) => Boolean(b?.archived || b?.choice);
 const whyClosed = (b) => (b?.archived ? T.readOnly : T.decidedOnly);
-const heightOf = (f) => (f.fixed || !f.src ? f.view : Math.max(f.kind === "screen" ? f.view : 0, heights.get(f.key) || f.view));
+// Until a theme says how tall it is, it is as tall as in the other one: the screens stay where they are.
+const tallOf = (f) => heights.get(f.key) || (f.dark && heights.get(f.place || `${f.key}~dark`)) || f.view;
+const heightOf = (f) => (f.fixed || !f.src ? f.view : Math.max(f.kind === "screen" ? f.view : 0, tallOf(f)));
 
 function arrange() {
   if (proto) return arrangeProto();
@@ -140,7 +176,7 @@ function mount() {
       if (shown.has(id)) retire(f);
       else unmount(f);
     }
-    if (isShown(f)) f.saw = f.info.seen;
+    if (isShown(f)) looked.set(f.info.key, f.saw = f.info.seen);
     living += Boolean(f.iframe);
     coming += isComing(f);
     if (isShown(f)) [, most] = COMING;
@@ -518,7 +554,8 @@ function goTo(id, whole = false) {
 // An error of the script is only known when the screen runs. It is kept by version, for the sidebar to show it after the board closes.
 const failures = new Map();
 const failure = (i) => (failures.get(i.key)?.src === i.src ? failures.get(i.key).text : "");
-const troublesOf = (i, all = board.frames) => [...new Set([...i.problems, ...all.filter((o) => o.set === i.set && o.src).map(failure).filter(Boolean)])];
+const failureIn = (i) => failure(i) || (i.dark && !i.place && failure({ key: `${i.key}~dark`, src: i.dark.src })) || "";
+const troublesOf = (i, all = board.frames) => [...new Set([...i.problems, ...all.filter((o) => o.set === i.set && o.src).map(failureIn).filter(Boolean)])];
 const spotsOf = (id) => (frames.get(id)?.info.src === null ? [] : spots.get(frames.get(id)?.info.key));
 const onScreen = (o) => ({ x: cam.x + o.x * cam.z, y: cam.y + o.y * cam.z, ...(o.width === undefined ? {} : { width: o.width * cam.z, height: o.height * cam.z }) });
 const inView = (o) => o.x < bounds.width && o.x + (o.width || 0) > 0 && o.y - 27 < bounds.height && o.y + (o.height || 0) > 0;
@@ -533,9 +570,9 @@ const pinPoint = (c) => {
 };
 // The element is not there, or is not visible in this state of the screen: the pin stays next to the name.
 // Only the screen knows if the element is there: a script may have made it.
-const isLoose = (c) => isMissing(spotsOf(c.frame), c.anchor, entering.has(frames.get(c.frame)?.info.key));
+const isLoose = (c) => isHere(c) && isMissing(spotsOf(c.frame), c.anchor, entering.has(frames.get(c.frame)?.info.key));
 // The words about the place of a comment, for a board that is on the canvas.
-const asSeen = (c) => (c.placed || c.board !== board?.id || !frames.has(c.frame) ? c : { ...c, placed: !isLoose(c) });
+const asSeen = (c) => (c.placed || c.board !== board?.id || !frames.has(c.frame) || !isHere(c) ? c : { ...c, placed: !isLoose(c) });
 const isKnown = (c) => isLoose(c) || !c.anchor || !!spotsOf(c.frame)?.some((o) => o[0] === c.anchor);
 const ownComments = () => (board ? data.comments.filter((c) => c.board === board.id) : []);
 // What the agent said that changed, and the user did not see yet. Its pin goes to the first width that shows the element.
@@ -578,7 +615,7 @@ const nameOfWhole = (c, b) => {
 };
 const ruleOf = (id, b = board) => b?.principles?.find((p) => p.id === id);
 const isGone = (c) => ruleOf(wholeOf(c).split(" ")[1])?.situation === "discarded";
-const portName = (f) => (f.ports > 1 ? `${f.name}, ${f.port || f.width}` : f.name);
+const portName = (f, theme = hasBoth() && f.theme) => [f.name, f.ports > 1 && (f.port || f.width), theme && T.shades[theme].toLowerCase()].filter(Boolean).join(", ");
 const wholePins = (place) => ownComments().filter((c) => wholeOf(c) === place && (c.status === "open" || showDone || opened?.id === c.id))
   .map((c) => `<button class="pin whole${c.status === "resolved" ? " done" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" title="${esc(c.text.slice(0, 90))}" aria-label="${T.commentNumber(c.n)}${c.status === "resolved" ? `, ${T.resolvedOne}` : ""}">${c.n}</button>`).join("");
 const talkButton = (place, name, title = T.talkAbout(name)) => (isClosed(board) ? "" : `<button class="icon" data-talk="${esc(place)}" title="${esc(title)}" aria-label="${esc(T.talkAbout(name))}">${icon("talk")}</button>`);
@@ -620,10 +657,11 @@ function moreOf(i) {
   ], !i.deciding && i.situation !== "draft" && !board.archived && entry(`data-undo="${esc(i.target)}" data-decision="${esc(i.decision || "")}"`, "undo", T.undoApproval));
 }
 function moreOfBoard() {
-  if (board.archived) return [`<div class="why"><b>${T.filedOn(board.filed ? day(board.filed.at, T) : "", Boolean(board.rounds))}</b>${board.filed?.why ? `<span>${esc(board.filed.why)}</span>` : ""}</div><hr>`, entry('id="bring"', "undo", T.bring)];
+  const turn = hasBoth() && board.frames.some((f) => f.dark) ? entry("data-shade", "shade", T.seeIn[otherShade()]) : "";
+  if (board.archived) return [`<div class="why"><b>${T.filedOn(board.filed ? day(board.filed.at, T) : "", Boolean(board.rounds))}</b>${board.filed?.why ? `<span>${esc(board.filed.why)}</span>` : ""}</div><hr>`, ...(turn ? [turn] : []), entry('id="bring"', "undo", T.bring)];
   const decided = lastChoice();
   const file = board.rounds || board.group === "screens" ? entry('id="file"', "archive", T.file) : "";
-  return withLast([decided && entry('id="reopen"', "undo", board.rounds[decided.round]?.options[decided.option]?.change ? T.undoApproval : T.undoChoice)], file);
+  return withLast([turn, decided && entry('id="reopen"', "undo", board.rounds[decided.round]?.options[decided.option]?.change ? T.undoApproval : T.undoChoice)], file);
 }
 const waits = (name) => (working === name ? ' aria-busy="true"' : working ? ' aria-disabled="true"' : "");
 // An option of a proposal has the same as a screen: its name over the line, and over it the bar, to use it and to decide.
@@ -750,7 +788,7 @@ function labels() {
       return { x: at.x + at.side, y: at.y + at.side, width: side, height: side };
     });
   }
-  const own = ownComments();
+  const own = ownComments().filter(isHere);
   const told = ownChanges();
   if (proto && !frames.get(proto.id).info.src) add(`<div class="broken"><b>${T.noScreen}</b></div>`, () => onScreen(layout.boxes[proto.id]));
   for (const i of proto ? [] : [...frames.values()].map((f) => f.info)) {
@@ -781,7 +819,7 @@ function labels() {
     const m = mark(i.situation, { problems: bads.length, differences: i.audit?.differences.length }, T);
     const bad = m.shape === "failed" || (!board.rounds && m.shape === "differs");
     const drafts = !board.rounds && !i.affects ? usesLabel(i) : "";
-    const label = add(`<div class="label${bad ? "" : " calm"}${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${board.rounds && m.shape !== "failed" ? "" : dot(m)}${icon(i.kind === "screen" ? "screen" : "system")}<b>${esc(i.replaces || i.name)}</b>${isNew(board, i) ? unread() : ""}${board.rounds ? "" : `<span class="state">${T.states[i.situation]}</span>`}${i.region ? "" : `<span class="px">${i.width} × ${heightOf(i)}</span>`}</button>${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.changed ? " tell" : ""}${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${c.changed ? T.whatChanged : T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.changed ? EYE : c.n}</button>`).join("")}${about}<span class="end">${i.same ? `<span class="only" title="${T.sameCssHow}">${T.sameCss}</span>` : ""}${i.only.length ? `<span class="only">${esc(T.only(i.only))}</span>` : ""}${drafts ? `<button class="uses" data-uses="${esc(id)}" aria-expanded="${opened?.kind === "uses" && opened.frame === id}">${drafts}</button>` : ""}${board.rounds && bads.length ? `<button class="bad" data-request="${esc(T.askFix(i.target, bads.join(" ")))}" title="${esc(`${T.copyProblem}: ${bads.join(" ")}`)}">${icon("copy")}${T.badOne}</button>` : ""}</span></div>`, () => name.spot);
+    const label = add(`<div class="label${bad ? "" : " calm"}${id === selected ? " selected" : ""}"><button data-select="${esc(id)}" title="${esc(`${i.name}, ${m.title}`)}" aria-label="${esc(`${i.name}, ${m.title}`)}">${board.rounds && m.shape !== "failed" ? "" : dot(m)}${icon(i.kind === "screen" ? "screen" : "system")}<b>${esc(i.replaces || i.name)}</b>${isNew(board, i) ? unread() : ""}${board.rounds ? "" : `<span class="state">${T.states[i.situation]}</span>`}${i.region ? "" : `<span class="px">${i.width} × ${heightOf(i)}</span>`}</button>${i.dark && !i.region ? shadeButton() : ""}${role ? `<span class="tag">${role}</span>` : ""}${loose.map((c) => `<button class="pin loose${c.changed ? " tell" : ""}${c.steps.length ? " used" : ""}${opened?.id === c.id ? " on" : ""}" data-pin="${esc(c.id)}" aria-label="${c.changed ? T.whatChanged : T.commentNumber(c.n)}, ${c.steps.length ? T.inUse : asSeen(c).placed ? T.notShown : T.noPlace}">${c.changed ? EYE : c.n}</button>`).join("")}${about}<span class="end">${i.same ? `<span class="only" title="${T.sameCssHow}">${T.sameCss}</span>` : ""}${i.only.length ? `<span class="only">${esc(T.only(i.only))}</span>` : ""}${drafts ? `<button class="uses" data-uses="${esc(id)}" aria-expanded="${opened?.kind === "uses" && opened.frame === id}">${drafts}</button>` : ""}${board.rounds && bads.length ? `<button class="bad" data-request="${esc(T.askFix(i.target, bads.join(" ")))}" title="${esc(`${T.copyProblem}: ${bads.join(" ")}`)}">${icon("copy")}${T.badOne}</button>` : ""}</span></div>`, () => name.spot);
     const name = { element: label, sizes: null, spot: null, at: () => {
       const { o, level } = edge();
       if (!inView({ ...o, height: Math.max(o.height, 1) })) return null;
@@ -798,7 +836,7 @@ function labels() {
     } };
     names.push(name);
     if (i.region) for (const f of set) {
-      const element = add(`<div class="port">${icon(deviceOf(f.width))}<b>${esc(f.port || f.width)}</b>${f.port ? `<span>${f.width}</span>` : ""}</div>`, () => port.spot);
+      const element = add(`<div class="port">${icon(deviceOf(f.width))}<b>${esc(f.port || f.width)}${hasBoth() && f.theme && !f.dark ? `, ${T.shades[f.theme].toLowerCase()}` : ""}</b>${f.port ? `<span>${f.width}</span>` : ""}${f.dark ? shadeButton() : ""}</div>`, () => port.spot);
       const port = { element, sizes: null, spot: null, at: () => {
         const o = onScreen(layout.boxes[f.id]);
         if (!inView(o) || !edge().ports) return null;
@@ -854,7 +892,7 @@ function labels() {
     });
   }
   eyes = [...marks.querySelectorAll(".pupil")];
-  points = shown.flatMap((d, n) => d.frames.map((frame) => ({ n, frame, anchor: d.anchor, spot: null })));
+  points = shown.flatMap((d, n) => d.frames.filter((id) => isHere({ frame: id, theme: d.theme })).map((frame) => ({ n, frame, anchor: d.anchor, spot: null })));
   for (const p of points) add(`<button class="mark ${side.kind}${side.item === p.n ? " on" : ""}" data-mark="${p.n}" aria-label="${side.kind === "audit" ? T.point : T.note} ${p.n + 1}">${p.n + 1}</button>`, () => p.spot);
   if (key) stage.querySelector(`#over [data-${key}="${CSS.escape(value)}"]`)?.focus();
 }
@@ -898,8 +936,8 @@ const boxKey = () => (isEditing() ? editKey(opened.id, opened.edit) : opened?.ki
 function box(focus = false) {
   // The widths of the project can change while the user writes: the box follows the width where it opened, or closes with it.
   if (opened?.kind === "new" && !opened.whole && opened.frame) {
-    opened.key ||= frames.get(opened.frame)?.info.key;
-    const same = [...frames.values()].find((f) => f.info.key === opened.key);
+    opened.key ||= frames.has(opened.frame) && placeOfFrame(frames.get(opened.frame).info);
+    const same = [...frames.values()].find((f) => placeOfFrame(f.info) === opened.key);
     if (same) opened.frame = same.info.id;
     else {
       opened = null;
@@ -1004,7 +1042,7 @@ function putBox() {
   if (opened.kind === "new") point = pinPoint(opened);
   else if (opened.kind === "thread") {
     const c = talkOf(opened.id);
-    point = c && c.board === board?.id && !isLoose(c) ? pinPoint(c) : null;
+    point = c && c.board === board?.id && isHere(c) && !isLoose(c) ? pinPoint(c) : null;
     const pin = !point && marks.querySelector(`[data-pin="${CSS.escape(opened.id)}"]`);
     if (pin) {
       const r = pin.getBoundingClientRect();
@@ -1142,6 +1180,7 @@ function choose(n, fromPanel) {
   labels();
   draw();
   const d = items()[n];
+  if (d.theme && frames.get(d.frames[0])?.info.dark) turnShade(d.theme);
   if (proto) frames.get(proto.id).iframe?.contentWindow.postMessage({ muza: "show", name: d.anchor || "" }, "*");
   if (!fromPanel) return panel.querySelector(`[data-item="${n}"]`)?.scrollIntoView({ block: "nearest" });
   if (narrow() || proto) return undefined;
@@ -1173,6 +1212,11 @@ function toPin(c) {
 function goComment(id) {
   const c = data.comments.find((x) => x.id === id);
   if (!c) return;
+  // It opens in the theme where it was made.
+  if (c.theme && hasBoth() && c.theme !== shade && data.boards.find((b) => b.id === c.board)?.frames.find((f) => f.id === c.frame)?.dark) {
+    if (board?.id === c.board) turnShade(c.theme);
+    else keepShade(c.theme);
+  }
   if (narrow() && side.kind) openPanel("");
   const home = data.boards.find((b) => b.id === c.board);
   if (home?.rounds && wholeOf(c, home) !== "top") {
@@ -1291,7 +1335,7 @@ function undo(p, error) {
   if (p.action === "comment") {
     drafts.set("new", joined(left.text, drafts.get(p.id), drafts.get("new")));
     drafts.delete(p.id);
-    if (opened?.id === p.id) opened = p.board === board?.id && p.again ? p.again : p.board === board?.id && frames.has(p.frame) ? { kind: "new", frame: p.frame, key: p.body.width && `${p.body.target}@${p.body.width}`, anchor: p.body.anchor, at: p.body.at, steps: p.body.steps } : null;
+    if (opened?.id === p.id) opened = p.board === board?.id && p.again ? p.again : p.board === board?.id && frames.has(p.frame) ? { kind: "new", frame: p.frame, key: p.place, anchor: p.body.anchor, at: p.body.at, steps: p.body.steps } : null;
   } else if (p.action === "edit" && left.text && !["answered", "stale"].includes(error.code)) {
     drafts.set(editKey(p.on, p.body.message), left.text); // It can still be corrected: the field opens again.
     if (opened?.id === p.on) opened = { kind: "thread", id: p.on, edit: p.body.message };
@@ -1317,7 +1361,7 @@ function sendText() {
       return openBox({ kind: "thread", id });
     }
     const { info } = frames.get(from.frame); // box() keeps it in the width where the user clicked.
-    act("comment", { target: info.target, anchor: from.anchor, at: from.at, text, steps: from.steps, ...(info.ports > 1 ? { width: info.width } : {}) }, { id, board: board.id, frame: from.frame, frameName: portName(info) });
+    act("comment", { target: info.target, anchor: from.anchor, at: from.at, text, steps: from.steps, ...(info.ports > 1 ? { width: info.width } : {}), ...(hasBoth() && info.theme ? { theme: info.theme } : {}) }, { id, board: board.id, frame: from.frame, place: info.ports > 1 || info.theme ? placeOfFrame(info) : "", frameName: portName(info) });
     return openBox({ kind: "thread", id });
   }
   const talk = talkOf(from.id);
@@ -1325,7 +1369,7 @@ function sendText() {
   // It becomes a comment in the width where the user read it.
   const info = talk?.changed && frames.get(talk.frame)?.info;
   pop.querySelector("textarea").value = "";
-  act("change", { reply: text, reopen: done, ...(info?.ports > 1 ? { width: info.width } : {}) }, { on: from.id, ...(info ? { frame: info.id, frameName: portName(info) } : {}) });
+  act("change", { reply: text, reopen: done, ...(info?.ports > 1 ? { width: info.width } : {}), ...(hasBoth() && info?.theme ? { theme: info.theme } : {}) }, { on: from.id, ...(info ? { frame: info.id, frameName: portName(info) } : {}) });
   return box(true);
 }
 // Each width has to have been on the canvas as it is now. The first one that was not comes to the front.
@@ -1338,8 +1382,9 @@ function isUnseen(ids) {
 async function approve(id, seen) {
   if (isUnseen(ofSet(id).map((f) => f.info.id))) return toast(T.notShown, false, "warn");
   const { info } = frames.get(id);
+  const missed = notSeen(ofSet(id).map((f) => f.info.id));
   const done = await act("approve", { target: info.target, seen });
-  if (done) toast([T.approvedNow(info.name), done.closed && T.resolvedNow(done.closed)].filter(Boolean).join(" "), { undo: info.target, decision: done.id });
+  if (done) toast([T.approvedNow(info.name), missed, done.closed && T.resolvedNow(done.closed)].filter(Boolean).join(" "), { undo: info.target, decision: done.id });
 }
 // What was on the screen when the user clicked is what they decide about.
 function askOption(n) {
@@ -1353,6 +1398,7 @@ function askOption(n) {
 }
 async function decideOption(wish) {
   const names = groupsOf(board).flatMap((g) => g.frames).map((id) => frames.get(id)?.info).filter((i) => i?.replaces && wish.seen[i.target]).map((i) => i.replaces);
+  const missed = notSeen([...frames.values()].filter((f) => wish.seen[f.info.target]).map((f) => f.info.id));
   const done = await write("choose", wish, opened?.kind === "confirm" ? "confirm" : `choose ${wish.option}`);
   if (!done) return;
   if (opened?.kind === "confirm") openBox(null);
@@ -1361,7 +1407,7 @@ async function decideOption(wish) {
   save();
   if (!board && done.approved.length) open(done.approved[0].target); // The proposal ended: go to where the option is now.
   else sync();
-  toast([done.approved.length ? T.replaced([...new Set(names)].join(", ")) : T.chosenNow(done.name), ...done.approved.filter((a) => a.kept && !data.boards.some((b) => b.id === wish.proposal)).map((a) => T.kept(a.kept)), done.closed && T.resolvedNow(done.closed)].filter(Boolean).join(" "), { undo: wish.proposal.startsWith("~") ? done.approved[0].target : wish.proposal, decision: done.id });
+  toast([done.approved.length ? T.replaced([...new Set(names)].join(", ")) : T.chosenNow(done.name), missed, ...done.approved.filter((a) => a.kept && !data.boards.some((b) => b.id === wish.proposal)).map((a) => T.kept(a.kept)), done.closed && T.resolvedNow(done.closed)].filter(Boolean).join(" "), { undo: wish.proposal.startsWith("~") ? done.approved[0].target : wish.proposal, decision: done.id });
 }
 
 // A round drawn after a choice opens the proposal again. The choice is still there, in its own round.
@@ -1431,6 +1477,12 @@ function restart(f) {
 }
 function enter(id, { comment = "" } = {}) {
   if (!frames.has(id)) return;
+  // An item of the Design System has a frame for each theme: it opens in the one that the user chose, or in the one of the comment.
+  const { info } = frames.get(id);
+  if (hasBoth() && info.theme && info.theme !== shade) {
+    if (comment) keepShade(info.theme);
+    else ({ id } = twin(info) || info);
+  }
   if (!proto) {
     cancelAnimationFrame(flying);
     proto = { id, width: frames.get(id).info.width, first: id, cam, untouched, past: [], steps: [] };
@@ -1471,11 +1523,11 @@ const goBack = () => {
   // A screen that left the board while the prototype was open is skipped.
   let id = proto.past.pop();
   while (id && !frames.has(id)) id = proto.past.pop();
-  if (id) visit(inWidth(framesOf(board), id, proto).id, true);
+  if (id) visit(inWidth(ofShade(framesOf(board)), id, proto).id, true);
 };
 // The width that the user chose stays from one screen to the next, and a screen that does not have it shows what it has.
 function visitScreen(id) {
-  const f = inWidth(framesOf(board), id, proto);
+  const f = inWidth(ofShade(framesOf(board)), id, proto);
   if (!f.region) proto.width = f.width;
   else if (proto.chosen) proto.width = proto.chosen;
   visit(f.id);
@@ -1524,13 +1576,17 @@ function drawProtoBar() {
   $("#port").hidden = info.ports < 2;
   $("#port").innerHTML = `${icon(deviceOf(info.width))}<span>${esc(info.port || info.width)}</span>${icon("down")}`;
   $("#port").title = T.changePort;
+  $("#shade").hidden = !hasBoth() || !info.theme;
+  $("#shade").innerHTML = `${icon("shade")}<span>${T.shades[shade]}</span>`;
+  $("#shade").title = `${T.seeIn[otherShade()]}  D`;
+  $("#shade").setAttribute("aria-label", T.shadeOf(T.shades[shade].toLowerCase()));
   $("#back").disabled = !proto.past.some((id) => frames.has(id));
   $("#notes").disabled = !info.notes.length;
   drawMenu();
 }
 function drawMenu() {
   const had = menu.contains(document.activeElement) && document.activeElement.dataset;
-  menu.innerHTML = menu.dataset.kind === "ports" ? ports(ofSet(frames.get(proto.id).info.set).map((f) => f.info), proto.id) : screens(firsts(framesOf(board)), frames.get(proto.id).info.set, T);
+  menu.innerHTML = menu.dataset.kind === "ports" ? ports(ofShade(ofSet(frames.get(proto.id).info.set).map((f) => f.info)), proto.id) : screens(firsts(framesOf(board)), frames.get(proto.id).info.set, T);
   const again = had && (had.screen ? `[data-screen="${CSS.escape(had.screen)}"]` : had.port ? `[data-port="${CSS.escape(had.port)}"]` : "");
   if (again) menu.querySelector(again)?.focus();
 }
@@ -1865,7 +1921,7 @@ async function pull() {
     const b = fresh.boards.find((x) => x.id === c.board);
     c.boardName = b?.name || c.board;
     const f = b?.frames.find((x) => x.id === c.frame);
-    c.frameName = c.whole && b ? nameOfWhole(c, b) : !f ? c.frame : c.width ? portName(f) : f.name;
+    c.frameName = c.whole && b ? nameOfWhole(c, b) : !f ? c.frame : portName(c.width ? f : { ...f, ports: 1 }, c.theme);
   }
   // Newer words about the same element take the place of the ones the user is reading or answering.
   for (const c of truth?.changes || []) {
@@ -1878,7 +1934,9 @@ async function pull() {
   if (first) {
     data = withPending(truth, pending);
     remembered();
+    if (hasBoth() && stored(`muza-shade ${data.root}`) === "dark") shade = "dark";
     start();
+    measure(); // The answer may come before the window is measured, and the view is worked out from its size.
     // The address alone opens the list, with no board on the canvas.
     const [id, screen] = decodeURIComponent(location.hash.slice(1)).split(":");
     return show(data.boards.find((b) => b.id === id) || null, screen);
@@ -2052,6 +2110,10 @@ const ACTIONS = {
   reopen: () => takeBack(board.id, board.name, lastChoice()?.id),
   bring: () => takeBack(board.id, board.name, board.filed?.id),
   file: () => openBox({ kind: "file", board: board.id }),
+  shade: () => {
+    turnShade();
+    $("#shade").focus({ preventScroll: true });
+  },
   full: fill,
   repeat: () => visit(proto.id),
   slow: () => {
@@ -2110,6 +2172,11 @@ document.addEventListener("click", (e) => {
   if (d.screen) return visitScreen(d.screen);
   if (d.port) return visitWidth(d.port);
   if (d.more) return openBox(opened?.kind === "more" && opened.place === d.more ? null : { kind: "more", place: d.more, frame: d.more === ":board" || d.more.startsWith("principle ") ? "" : d.more });
+  if ("shade" in d) {
+    const at = t.closest(".port") && [...marks.querySelectorAll(".port [data-shade]")].indexOf(t);
+    turnShade();
+    return e.detail || !Number.isInteger(at) ? undefined : marks.querySelectorAll(".port [data-shade]")[at]?.focus();
+  }
   if (d.use) return enter(d.use);
   if (d.open) return open(d.open);
   if (d.approve) return approve(d.approve, frames.get(d.approve).info.seen);
@@ -2271,7 +2338,8 @@ function pressProto(key) {
     else if (opened) openBox(null);
     else if (side.kind) openPanel("");
     else leave();
-  } else if (k === "c") setMode(mode === "comment" ? "use" : "comment");
+  } else if (k === "d" && hasBoth()) turnShade();
+  else if (k === "c") setMode(mode === "comment" ? "use" : "comment");
   else if (k === "v") setMode("use"); // As in the canvas: V leaves the comments.
   else if (PROTO_KEYS[k]) $(`#${PROTO_KEYS[k]}`).disabled || ACTIONS[PROTO_KEYS[k]]();
   else return false;
@@ -2292,6 +2360,7 @@ function press(key, big = false) {
     if (from) $(`[data-more="${CSS.escape(from)}"]`)?.focus({ preventScroll: true });
   } else if (ACTIONS[KEYS[k]]) ACTIONS[KEYS[k]]();
   else if (MODES[k] && frames.size) setMode(MODES[k]);
+  else if (k === "d" && hasBoth()) turnShade();
   else if (k === "n") nextComment();
   else if (k === "l") ACTIONS["toggle-list"]();
   else if (k === "i" && frames.size) enter(selected || [...frames.keys()][0]);
@@ -2370,7 +2439,7 @@ function start() {
   $("#keys").innerHTML = `<header><h2 id="keys-title">${T.keys}</h2><button class="icon" id="close-keys" aria-label="${T.close}">${icon("close")}</button></header><div class="columns">
     <section><h3>${T.canvas}</h3>${key(T.move, T.moveHow)}${key(T.moveKeys, "←", "↑", "↓", "→")}${key(T.anyMode, T.space, T.spaceDrag)}${key(T.zoomCursor, COMMAND, T.zoomHow)}${key(T.zoomKeys, "+", "−")}${key(T.zoomTo, "0")}${key(T.fit, "1")}${key(T.selected, "2")}
     <h3>${T.comments}</h3>${key(T.list, "L")}${key(T.next, "N")}${key(T.sendKeys, COMMAND, "↵")}</section>
-    <section><h3>${T.modeKeys}</h3>${key(T.modes.move, "V")}${key(T.modes.comment, "C")}${key(T.openHow, "I")}${key(T.notesTitle, "B")}
+    <section><h3>${T.modeKeys}</h3>${key(T.modes.move, "V")}${key(T.modes.comment, "C")}${key(T.openHow, "I")}${key(T.notesTitle, "B")}${hasBoth() ? key(T.shadeKey, "D") : ""}
     <h3>${T.prototype}</h3>${key(T.use, "V")}${key(T.modes.comment, "C")}${key(T.repeat, "R")}${key(T.slow, "S")}${key(T.full, "F")}${key(T.exit, "Esc")}
     <h3>${T.view}</h3>${key(T.sidebar, "\\")}${key(T.theme, "T")}${key(T.dismiss, "Esc")}${key(T.keys, "?")}</section></div>`;
   setMode("move");

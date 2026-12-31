@@ -1,5 +1,14 @@
 # muza plugin changelog
 
+## 0.17.0 - 2026-12-31
+
+- **Light and dark.** A project says its themes when it starts, as it does with the widths: `muza init --themes light,dark`. On the canvas, a button beside each width, or the D key, changes the theme of all the screens in the same place and zoom. The prototype has it in its bar. Each component shows the two, side by side. The theme of the canvas is another thing, and stays as it is.
+- **One approval for both.** If you approve a screen that you saw in only one theme, Muza says so. A comment keeps the theme where it was made, and opening it from the list goes back there.
+- `muza shot` takes a picture of each theme, and `--dark` only the dark one. `muza check` warns of a dark theme without colors, and `muza brief` says the themes.
+- **A project that already exists does not change.** To adapt it, ask the agent: what was approved without the new theme waits for a new approval.
+- The canvas could open with the screens out of sight, when the project was read before the window was measured.
+- In a narrow window, the bars at the bottom keep all their buttons inside. The name in a conversation takes two lines instead of being cut.
+
 ## 0.16.2 - 2026-12-31
 
 - **The notices have a tone.** What needs attention is yellow, as when the canvas has no connection, and what went wrong is red, in the light and in the dark theme.

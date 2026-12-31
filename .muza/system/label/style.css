@@ -33,6 +33,13 @@
 .port b{font-weight:500}
 .port svg{width:14px;height:14px;color:var(--ink2)}
 .port span{color:var(--ink2);font-variant-numeric:tabular-nums}
+.shade{display:inline-flex;align-items:center;gap:4px;flex:none;height:18px;padding:0 6px;border-radius:9px;color:var(--ink);background:var(--bg2);font-size:12px;pointer-events:auto}
+.shade:hover{background:var(--bg3)}
+.shade svg{width:14px;height:14px}
+.shade b,#shade span{font-weight:500;min-width:40px;text-align:left}
+.port:has(.shade){padding-right:2px}
+.label .shade b{color:var(--ink);overflow:visible}
+.label:is([data-cut="2"],[data-cut="3"]) .shade b,.label.bare .shade{display:none}
 .port:not([data-cut="0"]) span,.port:is([data-cut="2"],[data-cut="3"]) b{display:none}
 #marks .broken{display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;text-align:center;color:var(--ink);overflow:hidden;pointer-events:none}
 .broken b{font-weight:600}

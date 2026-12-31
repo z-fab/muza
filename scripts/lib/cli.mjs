@@ -6,7 +6,7 @@ import { MuzaError, fail, findRoot } from "./store.mjs";
 import { affects, load } from "./project.mjs";
 import { check } from "./check.mjs";
 import { addComment, approve, archive, changeComment, init, undo } from "./actions.mjs";
-import { brief, sizes } from "./brief.mjs";
+import { brief, sizes, themesOf } from "./brief.mjs";
 import { isPrinciple, PRINCIPLES } from "./principles.mjs";
 import { letter, nameOf } from "./proposals.mjs";
 import { open, running } from "./open.mjs";
@@ -17,10 +17,10 @@ const flag = { type: "boolean" };
 const many = { type: "string", multiple: true };
 const looks = (m) => `at ${m.x},${m.y}, ${m.width}×${m.height}; ${m.font}; color ${m.color}; background ${m.background}; margin ${m.margin}; padding ${m.padding}; gap ${m.gap}; radius ${m.radius}`;
 export const COMMANDS = {
-  init: { usage: "[--lang en|pt] [--widths \"Desktop 1440, Mobile 390\"]", about: "create .muza/ in this folder, with the widths where every screen is shown; what exists stays", options: { lang: text, widths: text } },
+  init: { usage: "[--lang en|pt] [--widths \"Desktop 1440, Mobile 390\"] [--themes light|dark|light,dark]", about: "create .muza/ in this folder, with the widths and the themes where every screen is shown; what exists stays", options: { lang: text, widths: text, themes: text } },
   brief: { usage: "[<board> | <proposal> | system]", about: "before you draw or change anything: principles, foundations, components, and what there is in that place", args: "?", options: {} },
   open: { usage: "[--no-browser]", about: "show the canvas in the browser; keeps running, so start it in the background", options: { "no-browser": flag } },
-  shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--scroll <name>|<pixels>] [--at <ms>,<ms>…] [--element <name>] [--width <pixels>] [--dark] [--reduced-motion] [--out <folder>] | <address of the app> [--width <pixels>] [--scroll <pixels>] [--dark] [--reduced-motion] [--out <folder>]", about: "pictures in real size for the agent to look at, with what went wrong; the names are data-mk", args: 1, options: { width: text, click: many, hover: text, focus: text, element: text, scroll: text, at: text, dark: flag, "reduced-motion": flag, out: text } },
+  shot: { usage: "<board>[/<screen>] | system[/<item>] [--click <name>]… [--hover <name>] [--focus <name>] [--scroll <name>|<pixels>] [--at <ms>,<ms>…] [--element <name>] [--width <pixels>] [--dark] [--reduced-motion] [--out <folder>] | <address of the app> [--width <pixels>] [--scroll <pixels>] [--dark] [--reduced-motion] [--out <folder>]", about: "pictures in real size for the agent to look at, in each theme of the project, with what went wrong; the names are data-mk. --dark takes only the dark ones", args: 1, options: { width: text, click: many, hover: text, focus: text, element: text, scroll: text, at: text, dark: flag, "reduced-motion": flag, out: text } },
   status: { usage: "[<board>|system]", about: "what waits for the user and for the agent; with a board, its open comments", args: "?", options: {} },
   comment: { usage: '<id> [--reply "…"] [--resolve | --reopen] | <board>/<screen> --ask | --changed "…" [--on <name>] | <board> | <proposal>[/<letter>] --ask "…"', about: "answer a comment, or ask the user something on a screen, or on a whole board, proposal or option; or say what changed on an element, when no comment asked for it. The name is a data-mk", args: 1, options: { ask: text, changed: text, on: text, reply: text, resolve: flag, reopen: flag } },
   approve: { usage: '<board>/<screen> | system/<item> | <proposal>/<letter> --user-said "…" | <board> | <proposal> --archive [--why "…"] --user-said "…" | <any of them> --undo --user-said "…"', about: "record the approval of the user, or the option they chose in a proposal: trip/A is of the last round, trip/1A of the first; or what they archived, with the reason; or take back the last of these. A principle is system/principles/<id>, and --archive discards it", args: 1, options: { "user-said": text, archive: flag, why: text, undo: flag } },
@@ -33,7 +33,7 @@ const DECISION = { app: "fix the app", design: "change the design" };
 const MARK = { draft: "draft", approved: "approved", changed: "changed after the approval", discarded: "discarded" };
 function status(root, board) {
   const project = load(root);
-  const told = ({ id, by = "user", target, place, proposal, anchor, at, width, text: said, steps = [], replies = [], placed, byScript, waitsFor, whole }) => ({ id, by, target: proposal && place.startsWith("~") ? place : target, ...(whole ? { whole } : { anchor, at, ...(width ? { width } : {}) }), text: said, steps, replies, placed, byScript, waitsFor });
+  const told = ({ id, by = "user", target, place, proposal, anchor, at, width, theme, text: said, steps = [], replies = [], placed, byScript, waitsFor, whole }) => ({ id, by, target: proposal && place.startsWith("~") ? place : target, ...(whole ? { whole } : { anchor, at, ...(width ? { width } : {}), ...(theme ? { theme } : {}) }), text: said, steps, replies, placed, byScript, waitsFor });
   // A change that no board lists has the name of its place: "~home/desktop".
   const change = project.proposals.find((p) => p.implicit && p.id === board);
   const members = change && change.rounds[0].options.flatMap((o) => o.items);
@@ -54,7 +54,7 @@ function status(root, board) {
 
   const line = (i) => [`  ${i.target}: ${MARK[i.situation]}`, i.alternativeOf && `alternative of ${i.alternativeOf}`, i.only?.length && `only ${i.only.join(", ")}`, i.audit && (i.audit.conforms ? "conforms" : `does not conform (${i.audit.differences.length})`),
     i.situation !== "approved" && i.affects?.length && `affects ${i.affects.join(", ")}`].filter(Boolean).join(" · ");
-  const talk = (c) => [`  ${c.id} · ${c.target} · ${c.whole ? "the whole" : c.anchor || "no element"}${c.width ? ` at ${c.width}` : ""}${c.placed ? "" : c.byScript ? " (made by a script)" : " (no place)"} · waits for the ${c.waitsFor}`, ...(c.steps.length ? [`    seen after: ${c.steps.map(step).join(", ")}`] : []), `    ${c.by}: ${c.text}`, ...c.replies.map((r) => `    ${r.by}: ${r.text}`)].join("\n");
+  const talk = (c) => [`  ${c.id} · ${c.target} · ${c.whole ? "the whole" : c.anchor || "no element"}${c.width ? ` at ${c.width}` : ""}${c.theme ? ` in the ${c.theme} theme` : ""}${c.placed ? "" : c.byScript ? " (made by a script)" : " (no place)"} · waits for the ${c.waitsFor}`, ...(c.steps.length ? [`    seen after: ${c.steps.map(step).join(", ")}`] : []), `    ${c.by}: ${c.text}`, ...c.replies.map((r) => `    ${r.by}: ${r.text}`)].join("\n");
   const step = (s) => `${s.kind === "fill" ? "filled" : "clicked"} ${s.label ? JSON.stringify(s.label) : "an element"}${s.name ? ` (${s.name})` : ""}${s.times > 1 ? `, ${s.times} times` : ""}`;
   // An alternative waits inside its proposal.
   const waiting = items.filter((i) => (i.situation !== "approved" && !i.alternativeOf) || i.audit?.conforms === false);
@@ -66,8 +66,8 @@ function status(root, board) {
   const why = (id) => (archived.has(id) && project.filed[id]?.why ? `: ${JSON.stringify(project.filed[id].why)}` : "");
   const HOW = { approve: "approved", choose: "chose", archive: "archived" };
   const out = [];
-  if (board) out.push(archived.has(board) ? `${board} (archived)${why(board)}` : board, ...items.flatMap((i) => [line(i), ...(i.audit?.differences || []).filter((d) => !d.repeats).map((d) => `    ${d.title ? `${d.title}: ` : ""}${d.expected} → ${d.found}${d.anchor ? ` (${d.anchor})` : ""}${d.width ? ` at ${d.width}` : ""}${d.also.length ? `, also in ${d.also.join(", ")}` : ""}: ${DECISION[d.decision] || "not decided by the user"}`)]));
-  else out.push(`${project.boards.filter((b) => !archived.has(b.id) && !isProposal(b.id)).length} boards, ${items.length} items, ${items.filter((i) => i.situation === "approved").length} approved${archived.size ? `. In the archive: ${[...archived].map((id) => `${id}${why(id)}`).join(", ")}` : ""}`, `Every screen is shown in ${sizes(project.widths)}`, ...(waiting.length ? ["", "Waits for the user", ...waiting.map(line)] : []));
+  if (board) out.push(archived.has(board) ? `${board} (archived)${why(board)}` : board, ...items.flatMap((i) => [line(i), ...(i.audit?.differences || []).filter((d) => !d.repeats).map((d) => `    ${d.title ? `${d.title}: ` : ""}${d.expected} → ${d.found}${d.anchor ? ` (${d.anchor})` : ""}${d.width ? ` at ${d.width}` : ""}${d.theme ? ` in the ${d.theme} theme` : ""}${d.also.length ? `, also in ${d.also.join(", ")}` : ""}: ${DECISION[d.decision] || "not decided by the user"}`)]));
+  else out.push(`${project.boards.filter((b) => !archived.has(b.id) && !isProposal(b.id)).length} boards, ${items.length} items, ${items.filter((i) => i.situation === "approved").length} approved${archived.size ? `. In the archive: ${[...archived].map((id) => `${id}${why(id)}`).join(", ")}` : ""}`, `Every screen is shown in ${sizes(project.widths)}${project.themes.length ? `, ${themesOf(project.themes)}` : ""}`, ...(waiting.length ? ["", "Waits for the user", ...waiting.map(line)] : []));
   if (principles.length) out.push("", board ? "Principles" : "Principles: the user approves or discards", ...principles.map((p) => `  ${p.target}: ${MARK[p.situation]} · ${p.name}${p.where ? ` (${p.where})` : ""}: ${p.text}`));
   const offers = proposals.filter((p) => board || !p.decided);
   if (offers.length) out.push("", board ? "Proposals" : "Proposals: the user decides", ...offers.map(offer));
@@ -83,7 +83,7 @@ function status(root, board) {
   if (pending.length) out.push("", "Closed by a decision of the user, and still for you to take into account: then answer, and they stay closed", ...pending.map((c) => `${talk(c).replace(/ · waits for the agent/, ` · closed when the user ${HOW[c.closed]}`)}`));
   if (changes.length) out.push("", "What you said that changed, not seen by the user yet", ...changes.map((c) => `  ${c.target} · ${c.anchor || "no element"}: ${c.text}`));
   if (errors.length) out.push("", `${errors.length} error(s): run muza check`);
-  return { data: { widths: project.widths, groups: project.groups, archived: [...archived], reasons: Object.fromEntries([...archived].filter((id) => project.filed[id]?.why).map((id) => [id, project.filed[id].why])), items, principles, proposals, comments, pending, ...(board ? { changes } : {}), errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
+  return { data: { widths: project.widths, ...(project.themes.length ? { themes: project.themes } : {}), groups: project.groups, archived: [...archived], reasons: Object.fromEntries([...archived].filter((id) => project.filed[id]?.why).map((id) => [id, project.filed[id].why])), items, principles, proposals, comments, pending, ...(board ? { changes } : {}), errors: errors.length, warnings: warnings.length }, text: out.join("\n") };
 }
 
 const approved = (r) => [`${r.target} is approved.`, r.replaced && `${r.replaced} took its place.`, r.kept && `The previous version was not in git; it is in ${r.kept}.`, r.notApprovedYet.length && `It uses items that are not approved yet: ${r.notApprovedYet.join(", ")}.`, r.unused.length && `Nothing uses these files any more: ${r.unused.join(", ")}.`].filter(Boolean).join("\n");
@@ -97,9 +97,9 @@ function general({ principles }, target) {
 }
 const RUN = {
   init: (folder, _, v) => {
-    const r = init(folder, { lang: v.lang, widths: v.widths });
+    const r = init(folder, { lang: v.lang, widths: v.widths, themes: v.themes });
     const app = r.interface && `\nThis project already has an interface${r.interface.libraries.length ? ` (${r.interface.libraries.join(", ")})` : ""}${r.interface.folders.length ? `, in ${r.interface.folders.join(", ")}` : ""}. So system/tokens.css is empty: fill it with the values of the app, as in references/existing-app.md of the plugin.`;
-    return { data: r, text: `${r.created.length ? `Created in ${r.root}: ${r.created.join(", ")}.` : `${r.root} was already there.`}${app || ""}\nEvery screen is shown in ${sizes(r.widths)}. To change it: "widths" in config.json.\nTo help agents without this plugin, add to AGENTS.md: "The design of this project is in .muza/ (HTML files; approvals.json says what the user approved)."` };
+    return { data: r, text: `${r.created.length ? `Created in ${r.root}: ${r.created.join(", ")}.` : `${r.root} was already there.`}${app || ""}\nEvery screen is shown in ${sizes(r.widths)}${r.themes.length ? `, ${themesOf(r.themes)}` : ""}. To change it: "widths"${r.themes.length ? ' and "themes"' : ""} in config.json.${!r.themes.length && r.created.includes("config.json") ? '\nNobody said the themes yet: ask the user if the product is light, dark or both, and write "themes": ["light", "dark"] in config.json.' : ""}\nTo help agents without this plugin, add to AGENTS.md: "The design of this project is in .muza/ (HTML files; approvals.json says what the user approved)."` };
   },
   brief: (root, [place]) => brief(root, place),
   open: async (root, _, v) => {
@@ -108,7 +108,7 @@ const RUN = {
   },
   shot: async (root, [target], v) => {
     const r = await shot(root, target, v);
-    const lines = r.shots.flatMap((s) => [`${s.target}${s.port ? `, ${s.port}` : ""}${s.at === undefined ? "" : ` at ${s.at} ms`}${s.file ? ` ${s.width}×${s.height}: ${s.file}` : ": no picture"}`, ...(s.measures ? [`  ${looks(s.measures)}`] : []), ...s.problems.map((p) => `  - ${p}`)]);
+    const lines = r.shots.flatMap((s) => [`${s.target}${s.port ? `, ${s.port}` : ""}${s.theme ? `, ${s.theme}` : ""}${s.at === undefined ? "" : ` at ${s.at} ms`}${s.file ? ` ${s.width}×${s.height}: ${s.file}` : ": no picture"}`, ...(s.measures ? [`  ${looks(s.measures)}`] : []), ...s.problems.map((p) => `  - ${p}`)]);
     // It arrives when the agent is about to show the work, also when what it read at the start is no longer with it.
     const guide = `Before you show it to the user: go through "Before you show it" in ${fileURLToPath(new URL("../../references/design.md", import.meta.url))}, fix what you find, and say in one line what you fixed.`;
     return { data: r, text: [...lines, ...(!r.kept && r.shots.some((s) => s.file) ? ["", "Delete each picture after you look at it."] : []), ...(r.design ? [...(r.kept ? [""] : []), guide] : [])].join("\n"), code: r.shots.every((s) => s.file || (s.absent && r.shots.some((o) => o.target === s.target && o.file))) ? 0 : 1 };
@@ -154,13 +154,16 @@ const RUN = {
     }
     const r = approve(root, target, { said });
     if (r.principle) return { data: r, text: [`${r.target} is approved, and holds for what is drawn or changed from now on. The screens there are stay as they are.`, r.discarded.length && `It took the place of ${r.discarded.join(", ")}.`, resolved(r)].filter(Boolean).join("\n") };
-    if (r.proposal) return { data: r, text: [`${r.option} (${r.name}) is the choice of the user.`, ...(r.approved.length ? r.approved.map(approved) : [`Now make its components and screens: they start as drafts, and each screen is one page that works in ${sizes(load(root).widths)}, whatever the proposal showed.`]), resolved(r)].filter(Boolean).join("\n") };
+    if (r.proposal) return { data: r, text: [`${r.option} (${r.name}) is the choice of the user.`, ...(r.approved.length ? r.approved.map(approved) : [`Now make its components and screens: they start as drafts, and each screen is one page that works in ${sizes(load(root).widths)}${load(root).themes.length > 1 ? ", light and dark" : ""}, whatever the proposal showed.`]), resolved(r)].filter(Boolean).join("\n") };
     return { data: r, text: [approved(r), resolved(r)].filter(Boolean).join("\n") };
   },
   check: (root) => {
     const { errors, warnings } = check(root);
-    const list = (title, l) => (l.length ? ["", title, ...l.map((p) => `  - ${p.message}`)] : []);
-    return { data: { errors, warnings }, text: [`${errors.length} error(s), ${warnings.length} warning(s)`, ...list("Errors", errors), ...list("Warnings", warnings)].join("\n"), code: errors.length ? 1 : 0 };
+    // A project that gains a theme has this in everything it approved: one line says it.
+    const byTheme = errors.filter((p) => p.newThemes);
+    const said = byTheme.length < 3 ? errors.map((p) => p.message) : [...errors.filter((p) => !p.newThemes).map((p) => p.message), `${byTheme.length} items were approved without the ${byTheme[0].newThemes.join(" and ")} theme, which the project has now: ${byTheme.map((p) => p.target).join(", ")}. Ask the user to look at them there and to approve them again.`];
+    const list = (title, l) => (l.length ? ["", title, ...l.map((m) => `  - ${m}`)] : []);
+    return { data: { errors, warnings }, text: [`${errors.length} error(s), ${warnings.length} warning(s)`, ...list("Errors", said), ...list("Warnings", warnings.map((p) => p.message))].join("\n"), code: errors.length ? 1 : 0 };
   },
 };
 

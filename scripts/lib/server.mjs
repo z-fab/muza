@@ -12,6 +12,7 @@ import { affects, contentOf, load, notesOf, seen, uses } from "./project.mjs";
 import { addComment, approve, archive, changeComment, choose, decide, decisionOf, editComment, undo } from "./actions.mjs";
 import { album, nameOf } from "./photos.mjs";
 import { BIGGEST } from "./scan.mjs";
+import { inTheme, inThemeHtml, THEMES } from "./themes.mjs";
 import { specimen } from "./specimen.mjs";
 
 const APP = new URL("../../app/", import.meta.url);
@@ -38,16 +39,17 @@ const fixedHeightInHtml = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/scri
 });
 // Everything that may come before the content of <head>; what is ours goes right after it.
 const START = /^(?:\s|<!--[\s\S]*?-->|<!doctype[^>]*>|<html(?:\s[^>]*)?>|<head(?:\s[^>]*)?>)*/i;
-function screenHtml(html, height, script) {
+function screenHtml(html, height, script, theme = "") {
   const start = html.match(START)[0].length;
-  const ours = `${height ? `<style>:root{--mk-vh:${height / 100}px}</style>` : "<style></style>"}<script src="${script}"></script>`;
-  return html.slice(0, start) + ours + fixedHeightInHtml(html.slice(start));
+  const ours = `${height ? `<style>:root{--mk-vh:${height / 100}px}</style>` : "<style></style>"}<script src="${script}"${theme ? ` data-theme="${theme}"` : ""}></script>`;
+  const rest = fixedHeightInHtml(html.slice(start));
+  return html.slice(0, start) + ours + (theme ? inThemeHtml(rest, theme) : rest);
 }
 
 // What the page may write. Who writes there is the user, whatever the request says.
 const WRITES = new Map(Object.entries({
-  comment: (root, { target, anchor, at, text, steps, whole, round, option, width }) => ({ comment: addComment(root, { target, anchor, at, text, steps, whole, round, option, width }) }),
-  change: (root, { id, reply, resolve, reopen, width }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, width, by: "user" }) }),
+  comment: (root, { target, anchor, at, text, steps, whole, round, option, width, theme }) => ({ comment: addComment(root, { target, anchor, at, text, steps, whole, round, option, width, theme }) }),
+  change: (root, { id, reply, resolve, reopen, width, theme }) => ({ comment: changeComment(root, id, { reply, resolve, reopen, width, theme, by: "user" }) }),
   edit: (root, { id, edit, message, drop, restore }) => ({ comment: editComment(root, id, { edit, message, drop: drop === true, restore: restore === true }) }),
   approve: (root, { target, seen: shown }) => approve(root, target, { seen: shown, page: true }),
   choose: (root, { proposal, round, option, seen: shown }) => choose(root, { proposal, round, option, seen: shown }),
@@ -109,27 +111,34 @@ export function forPage(project, base, photos = null) {
   const open = proposals.filter((p) => !p.choice && !archived.has(p.id));
   const asked = (i) => open.filter((p) => p.rounds.at(-1)?.options.some((o) => o.items.some((x) => x.official === i))).map((p) => p.id);
   const screens = new Map();
+  const later = new Map(); // The photos of the theme that is not the first: they are taken after the others.
   // One frame for each width. The first has the name of the item, and what is said about the item points to it.
-  const nameIn = (id, width) => (width ? `${id}@${width}` : id);
+  const nameIn = (id, width, theme = "") => `${width ? `${id}@${width}` : id}${theme === "dark" ? "~dark" : ""}`;
+  // An item of the Design System with two themes has one frame for each; a screen has one, that the page shows in either.
+  const besides = (i) => i.kind === "component" && i.themes.length > 1;
+  const placesOf = (i, id) => i.widths.flatMap((w, n) => (besides(i) ? i.themes : i.themes.slice(0, 1).concat(i.themes.length ? [] : "")).map((theme) => ({ w, theme, id: nameIn(id, n && w.width, besides(i) && theme) })));
   const framesOf = (i, id = i.id) => {
-    const about = { situation: i.situation, decision: decisionOf(project.approvals[i.target]), alternativeOf: i.alternativeOf, stamp: `${i.hash}${i.widths.length > 1 ? ` ${i.widths.map((w) => w.width).join()}` : ""}`, proposals: asked(i), seen: seen(i), page: path.basename(i.file),
+    const about = { situation: i.situation, decision: decisionOf(project.approvals[i.target]), alternativeOf: i.alternativeOf, stamp: `${i.hash}${i.widths.length > 1 ? ` ${i.widths.map((w) => w.width).join()}` : ""}${i.themes.length > 1 ? ` ${i.themes.join()}` : ""}`, proposals: asked(i), seen: seen(i), page: path.basename(i.file),
       notes: notesOf(project, i).map(number), audit: i.audit || null, ...(i.kind === "screen" ? { uses: uses(project, i) } : { affects: affects(project, i.target), implemented: i.meta?.implemented || null }), problems: problems.filter((p) => p.target === i.target).map((p) => p.message) };
-    return i.widths.map((w, n) => ({ ...frame(i, w), ...about, id: nameIn(id, n && w.width), set: id, ports: i.widths.length, port: w.name, only: i.only, region: i.region, ...(i.same ? { same: true } : {}) }));
+    return placesOf(i, id).map(({ w, theme, id: name }) => ({ ...frame(i, w, theme), ...about, id: name, set: id, ports: i.widths.length, port: w.name, only: i.only, region: i.region || besides(i), ...(i.same ? { same: true } : {}) }));
   };
-  const frame = (i, { width }) => {
+  const frame = (i, { width }, theme) => {
     const height = i.entry?.height;
     const fixed = Boolean(height);
     const view = height > 0 ? height : i.kind === "screen" ? firstHeight(width) : 400;
     const there = i.scan.files.includes(i.file);
     const v = version(i.scan.files);
-    const address = (rel, query = "") => `${base}${rel.split(path.sep).map(encodeURIComponent).join("/")}?${query}h=${view}&v=${v}`;
-    const src = !there ? null : i.kind === "tokens" ? address("system/.tokens.html", `of=${i.id}&`) : address(path.relative(root, i.file));
-    const again = () => photoOf(i, src.slice(base.length).replace(/&v=.*/, ""), [width, fixed, config.lang]);
-    const photo = photos && src ? again() : "";
-    if (photo) screens.set(photo, { frame: { target: i.target, kind: i.kind, src, width, view, fixed }, again, stamp: () => stampOf(i), archived: archived.has(i.board) });
+    const address = (rel, query = "", theme = "") => `${base}${theme && `${theme}/`}${rel.split(path.sep).map(encodeURIComponent).join("/")}?${query}h=${view}&v=${v}`;
+    const shown = (theme) => {
+      const src = !there ? null : i.kind === "tokens" ? address("system/.tokens.html", `of=${i.id}&`) : address(path.relative(root, i.file), "", theme);
+      const again = () => photoOf(i, src.slice(base.length).replace(/&v=.*/, ""), [width, fixed, config.lang]);
+      const photo = photos && src ? again() : "";
+      if (photo) (theme === i.themes[0] || !theme ? screens : later).set(photo, { frame: { target: i.target, kind: i.kind, src, width, view, fixed }, again, stamp: () => stampOf(i), archived: archived.has(i.board) });
+      return { src, photo, tall: photo ? photos.tall(photo) : 0 };
+    };
     return {
-      target: i.target, key: `${i.target}@${width}`, screen: i.id, kind: i.kind, name: i.name, width, view, fixed, ...(height === "window" ? { window: true } : {}), version: v,
-      src, photo, tall: photo ? photos.tall(photo) : 0,
+      target: i.target, key: `${i.target}@${width}${besides(i) && theme === "dark" ? "~dark" : ""}`, screen: i.id, kind: i.kind, name: i.name, width, view, fixed, ...(height === "window" ? { window: true } : {}), version: v,
+      ...shown(theme), ...(theme ? { theme } : {}), ...(i.kind === "screen" && i.themes.length > 1 ? { dark: shown("dark") } : {}),
     };
   };
   // In the order of the sidebar: out of the groups, each group, the archive.
@@ -153,21 +162,24 @@ export function forPage(project, base, photos = null) {
   for (const p of proposals) {
     // Screens of several boards can be here: what is not of the proposal goes by its whole name.
     const idOf = (i) => (i.board === p.id ? i.id : i.target);
-    const ids = (list) => list.flatMap((i) => i.widths.map((w, n) => nameIn(idOf(i), n && w.width)));
+    const ids = (list) => list.flatMap((i) => placesOf(i, idOf(i)).map((p) => p.id));
     const now = new Set(p.rounds.flatMap((r) => r.current));
     const all = new Set(p.rounds.flatMap((r) => [...r.current, ...r.options.flatMap((o) => o.items)]));
     boards.push({ id: p.id, name: p.name, group: "proposals", archived: archived.has(p.id), ...story(p.id), choice: p.choice && { id: decisionOf(p.choice), round: p.choice.round, option: p.choice.option }, last: project.choices[p.id] && { id: decisionOf(project.choices[p.id]), round: project.choices[p.id].round, option: project.choices[p.id].option },
       rounds: p.rounds.map((r) => ({ done: Boolean(r.replaced?.size), current: ids(r.current), options: r.options.map((o, n) => ({ letter: letter(n), name: o.name, change: o.change, frames: ids(o.items) })) })),
       frames: [...all].flatMap((i) => framesOf(i, idOf(i)).map((f) => ({ ...f, current: now.has(i), replaces: i.official?.name || "" }))), problems: p.implicit ? [] : troubles(p.id) });
   }
-  photos?.now(screens);
+  photos?.now(new Map([...screens, ...later]));
   const said = (c) => {
     const foreign = proposals.some((p) => p.id === c.place) && c.board !== c.place;
     // It belongs to the width where it was made; one from before, or of a width that is gone, to the first.
-    const later = c.width && items.find((i) => i.target === c.target)?.widths.slice(1).some((w) => w.width === c.width) ? c.width : 0;
-    return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: c.proposal && c.place.startsWith("~") ? "" : nameIn(foreign && c.screen ? c.target : c.screen, later), ...(c.width ? { width: c.width } : {}), anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], ...(c.changed ? { changed: true } : {}), status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor, ...(c.whole ? { whole: true, round: c.round, option: c.option } : {}), ...(c.closed ? { closed: c.closed.by, pending: c.pending } : {}) };
+    const i = items.find((x) => x.target === c.target);
+    const other = c.width && i?.widths.slice(1).some((w) => w.width === c.width) ? c.width : 0;
+    // So does the theme.
+    const theme = i?.themes.length > 1 && !c.whole ? c.theme || i.themes[0] : "";
+    return { id: c.id, n: c.n, by: c.by || "user", target: c.target, board: c.place, frame: c.proposal && c.place.startsWith("~") ? "" : nameIn(foreign && c.screen ? c.target : c.screen, other, i && besides(i) && theme), ...(c.width ? { width: c.width } : {}), ...(theme ? { theme } : {}), anchor: c.anchor, at: c.at, text: c.text, steps: c.steps || [], ...(c.changed ? { changed: true } : {}), status: c.status, created: c.created, replies: c.replies, placed: c.placed || c.byScript, waitsFor: c.waitsFor, ...(c.whole ? { whole: true, round: c.round, option: c.option } : {}), ...(c.closed ? { closed: c.closed.by, pending: c.pending } : {}) };
   };
-  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, widths: project.widths, boards, notes: [...told.keys()], comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map(said), changes: changes.map(said), numbers: project.numbers };
+  return { name: path.basename(path.dirname(root)), lang: config.lang === "pt" ? "pt" : "en", root: path.resolve(root), files: base, groups: project.groups, widths: project.widths, ...(project.themes.length ? { themes: project.themes } : {}), boards, notes: [...told.keys()], comments: comments.toSorted((a, b) => (a.board === "system") - (b.board === "system")).map(said), changes: changes.map(said), numbers: project.numbers };
 }
 
 // "ahead" takes the photos before somebody asks: when the canvas opens, and after the agent makes or changes a screen.
@@ -186,7 +198,10 @@ export async function serve(root, { port = 0, onLeave, ahead = false } = {}) {
     "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin", "referrer-policy": "no-referrer", "x-dns-prefetch-control": "off", ...headers,
   }).end(body);
 
-  function screens(res, asked, query) {
+  function screens(res, wanted, query) {
+    // The theme comes before the path, so what a screen loads from its folder comes in the same theme.
+    const theme = THEMES.find((t) => wanted.startsWith(`${t}/`)) || "";
+    const asked = theme ? wanted.slice(theme.length + 1) : wanted;
     const free = { "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" }; // Fonts and modules of a sandboxed page need it; the key is the lock.
     if ([".frame.js", ".tokens.js"].includes(asked)) return send(res, 200, app.get(asked.slice(1)), TYPES[".js"], free);
     const place = `${origin}${files}`;
@@ -206,10 +221,11 @@ export async function serve(root, { port = 0, onLeave, ahead = false } = {}) {
     const file = screenFile(root, asked);
     if (!file) return send(res, 404, "Not found");
     const ext = path.extname(file).toLowerCase();
-    if (ext === ".css") return send(res, 200, fixedHeight(fs.readFileSync(file, "utf8")), TYPES[ext], free);
+    const css = (text) => (theme ? inTheme(text, theme) : text);
+    if (ext === ".css") return send(res, 200, css(fixedHeight(fs.readFileSync(file, "utf8"))), TYPES[ext], free);
     if (ext !== ".html") return send(res, 200, fs.readFileSync(file), TYPES[ext], ext === ".svg" ? { ...free, "content-security-policy": policy } : free);
     const height = Number(asks.get("h"));
-    return send(res, 200, screenHtml(fs.readFileSync(file, "utf8"), Number.isInteger(height) && height > 0 ? height : 0, `${files}.frame.js`), TYPES[ext], { "content-security-policy": policy });
+    return send(res, 200, screenHtml(fs.readFileSync(file, "utf8"), Number.isInteger(height) && height > 0 ? height : 0, `${files}.frame.js`, theme), TYPES[ext], { "content-security-policy": policy });
   }
 
   // An open page goes on when the canvas opens again, with another key for the files: it may show any of them.

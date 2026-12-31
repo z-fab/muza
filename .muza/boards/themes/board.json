@@ -1,0 +1,99 @@
+{
+  "name": "Botão do tema das telas",
+  "screens": [
+    {
+      "id": "bar",
+      "name": "Canvas",
+      "width": 1440,
+      "height": 900,
+      "notes": [
+        {
+          "anchor": "theme.switch",
+          "title": "Tema das telas",
+          "trigger": "Clique, ou tecla D",
+          "effect": "Todas as telas do canvas trocam de tema de uma vez. O canvas continua no tema dele"
+        }
+      ]
+    },
+    {
+      "id": "bar-use",
+      "name": "Protótipo",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "top",
+      "name": "Canvas",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "top-use",
+      "name": "Protótipo",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "widths",
+      "name": "Canvas",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "widths-use",
+      "name": "Protótipo",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "mix",
+      "name": "Canvas",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "mix-use",
+      "name": "Protótipo",
+      "width": 1440,
+      "height": 900
+    }
+  ],
+  "rounds": [
+    {
+      "options": [
+        {
+          "name": "Na barra de baixo",
+          "screens": [
+            "bar",
+            "bar-use"
+          ]
+        },
+        {
+          "name": "Na barra de cima",
+          "screens": [
+            "top",
+            "top-use"
+          ]
+        },
+        {
+          "name": "Junto das larguras",
+          "screens": [
+            "widths",
+            "widths-use"
+          ]
+        }
+      ]
+    },
+    {
+      "options": [
+        {
+          "name": "Junto das larguras, com botão no protótipo",
+          "screens": [
+            "mix",
+            "mix-use"
+          ]
+        }
+      ]
+    }
+  ]
+}

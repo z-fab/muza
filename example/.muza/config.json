@@ -10,5 +10,9 @@
       "name": "Mobile",
       "width": 390
     }
+  ],
+  "themes": [
+    "light",
+    "dark"
   ]
 }

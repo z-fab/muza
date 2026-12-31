@@ -25,7 +25,7 @@ import { AT, point, project, send } from "../example.mjs";
 
 const at = point(AT.account, 0.3, 0.6);
 canvas({ project: project(), board: send(), notes: 2, mode: "comment", targets: [{ ...AT.account, html: target({ name: "field.account" }) }], pins: [{ ...at, html: fresh() }],
-  box: { kind: "writing", beside: at, html: compose("Formulário, Desktop") }, go: { "[data-send]": "conversation" } });
+  box: { kind: "writing", beside: at, html: compose("Formulário, Desktop, claro") }, go: { "[data-send]": "conversation" } });
 </script>
 </body>
 </html>

@@ -6,6 +6,7 @@ import { memo, once, together } from "./memo.mjs";
 import { MuzaError, inside, readJson } from "./store.mjs";
 import { letter, listedNames, placeOf, readProposals } from "./proposals.mjs";
 import { isPrinciple, PRINCIPLES, readPrinciples } from "./principles.mjs";
+import { inOrder, THEMES, wrongThemes } from "./themes.mjs";
 import { BIGGEST, changedTokens, changesWithWidth, cssOf, hasAnchor, namesByScript, scan, tokenValues, usedTokens } from "./scan.mjs";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
@@ -96,9 +97,12 @@ function read(root) {
   const refused = config.widths === undefined ? "" : wrongWidths(config.widths);
   if (refused) add("bad_config", "config", `config.json: ${refused}.`);
   const widths = (config.widths === undefined || refused ? WIDTHS : config.widths).map((w) => ({ name: w.name.trim(), width: w.width })).toSorted((a, b) => b.width - a.width);
+  const unknown = config.themes === undefined ? "" : wrongThemes(config.themes);
+  if (unknown) add("bad_config", "config", `config.json: ${unknown}.`);
+  const themes = config.themes === undefined || unknown ? [] : inOrder(config.themes);
   const approvals = json("approvals.json", {}, "approvals");
   for (const [target, a] of Object.entries(approvals)) {
-    if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page") && [a.uses, a.shared].every((v) => v === undefined || (isObject(v) && Object.values(v).every(isText)))) continue;
+    if (isObject(a) && isText(a.hash) && isDate(a.at) && (isText(a.said) || a.by === "page") && [a.uses, a.shared].every((v) => v === undefined || (isObject(v) && Object.values(v).every(isText))) && (a.themes === undefined || !wrongThemes(a.themes))) continue;
     add("bad_approval", "approvals", `The approval of ${target} in approvals.json is not complete. Approvals are written by the canvas and by "muza approve", never by hand.`);
     delete approvals[target];
   }
@@ -135,7 +139,7 @@ function read(root) {
       if (isObject(c) && c.deleted === true && isText(c.id) && (c.screen === undefined || isText(c.screen))) return comments.push({ ...c, screen: c.screen || "", board, target: targetOf(c, board) });
       // A comment on the whole has no point: of a screen, of an option of a round, or of the board itself.
       const place = isObject(c) && (c.whole === true ? (c.screen === undefined || isText(c.screen)) && (c.option === undefined ? c.round === undefined : [c.round, c.option].every((n) => Number.isInteger(n) && n >= 0)) : isText(c.screen) && typeof c.anchor === "string" && isPoint(c.at));
-      const right = place && [c.id, c.text].every(isText) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by) && (c.changed === undefined || (c.changed === true && c.by === "agent" && !c.whole)) && (c.width === undefined || isSize(c.width))
+      const right = place && [c.id, c.text].every(isText) && (c.steps === undefined || isSteps(c.steps)) && ["open", "resolved"].includes(c.status) && isDate(c.created) && [undefined, "agent"].includes(c.by) && (c.changed === undefined || (c.changed === true && c.by === "agent" && !c.whole)) && (c.width === undefined || isSize(c.width)) && (c.theme === undefined || THEMES.includes(c.theme))
         && (c.replies === undefined || (Array.isArray(c.replies) && c.replies.every((r) => isObject(r) && ["user", "agent"].includes(r.by) && isText(r.text) && isDate(r.at))));
       if (right) (c.changed ? changes : comments).push({ ...c, ...(c.whole ? { screen: c.screen || "", anchor: "", at: [0, 0] } : {}), replies: c.replies || [], board, target: targetOf(c, board) });
       else add("bad_comment", board, `Comment ${index + 1} of ${dir}/comments.json is not complete. Comments are written by the canvas and by "muza comment", never by hand.`);
@@ -221,7 +225,7 @@ function read(root) {
         : !seen.has(a.screen) ? `the screen "${a.screen}" is not in the board`
         : !isDate(a.at) ? `the audit of "${a.screen}" needs a date in "at"`
         : a.differences.some((d) => !isObject(d) || !isText(d.expected) || !isText(d.found)) ? `each difference of "${a.screen}" needs "expected" and "found"`
-        : a.differences.some((d) => [d.title, d.anchor].some((v) => v !== undefined && typeof v !== "string") || (d.width !== undefined && !isSize(d.width)) || (d.decision !== undefined && !DECISIONS.includes(d.decision))) ? `in a difference of "${a.screen}", "title" and "anchor" are texts, "width" is in pixels and "decision", written by the user in the canvas, is "app" or "design"`
+        : a.differences.some((d) => [d.title, d.anchor].some((v) => v !== undefined && typeof v !== "string") || (d.width !== undefined && !isSize(d.width)) || (d.theme !== undefined && !THEMES.includes(d.theme)) || (d.decision !== undefined && !DECISIONS.includes(d.decision))) ? `in a difference of "${a.screen}", "title" and "anchor" are texts, "width" is in pixels, "theme" is "light" or "dark" and "decision", written by the user in the canvas, is "app" or "design"`
         : "";
       if (wrong) add("bad_audit", id, `boards/${id}/audit.json: ${wrong}.`);
       else items.find((i) => i.target === `${id}/${a.screen}`).audit = { at: a.at, app: a.app || "", conforms: a.differences.length === 0, differences: a.differences };
@@ -275,7 +279,11 @@ function read(root) {
     // An approval of 0.8.0 only has the files of boards/, in "shared", and one from before has none.
     const then = a?.uses || a?.shared;
     i.sharedChanged = !then ? [] : [...new Set([...Object.keys(then), ...Object.keys(i.uses)])].filter((f) => (a.uses || f.startsWith("boards/")) && then[f] !== i.uses[f]);
-    i.situation = !a ? "draft" : a.hash === i.hash && !i.sharedChanged.length ? "approved" : "changed";
+    // The page of the tokens shows the values of every theme, so it has none of its own.
+    i.themes = i.kind === "tokens" ? [] : themes;
+    // An approval from before the project said its themes was of the first one.
+    i.newThemes = a ? i.themes.filter((t) => !(a.themes || i.themes.slice(0, 1)).includes(t)) : [];
+    i.situation = !a ? "draft" : a.hash === i.hash && !i.sharedChanged.length && !i.newThemes.length ? "approved" : "changed";
   }
   for (const i of items) i.official = i.alternativeOf ? items.find((o) => o.board === i.board && o.kind === i.kind && o.id === i.alternativeOf && !o.alternativeOf) || null : null;
   for (const i of items) Object.assign(i, shownIn(i, widths, add));
@@ -305,7 +313,7 @@ function read(root) {
     // A decision closed it before the agent answered: the agent still has to take it into account.
     c.pending = c.status === "resolved" && Boolean(c.closed) && c.waitsFor === "agent";
   }
-  return { root, config, widths, approvals, choices, filed, boards, proposals, groups, archived, items, principles, comments, changes, deleted, numbers: counts, problems };
+  return { root, config, widths, themes, approvals, choices, filed, boards, proposals, groups, archived, items, principles, comments, changes, deleted, numbers: counts, problems };
 }
 
 // The files that an item uses outside its own folder and that are not approved apart, as the tokens and the
@@ -364,6 +372,7 @@ export function seen(i) {
   const hash = crypto.createHash("sha256").update(i.hash);
   for (const f of i.scan.files) hash.update(`${f}\0${contentOf(f)}\0`);
   hash.update(i.widths.map((w) => w.width).join());
+  if (i.themes.length) hash.update(i.themes.join());
   if (i.official) hash.update(`${i.official.target}\0${i.official.hash}\0${i.official.widths.map((w) => w.width).join()}`);
   return hash.digest("hex").slice(0, 16);
 }

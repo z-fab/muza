@@ -5,7 +5,7 @@ import { esc } from "../icon/part.mjs";
 import { STATES, markOf } from "../status/part.mjs";
 import { markOfBoard, sidebar } from "../sidebar/part.mjs";
 import { bar, protoBar, topbar } from "../toolbar/part.mjs";
-import { area, label, port } from "../label/part.mjs";
+import { SHADES, area, label, port } from "../label/part.mjs";
 import { actions, option } from "../actions/part.mjs";
 import { head, kindOf } from "../proposal/part.mjs";
 
@@ -23,30 +23,32 @@ const cut = (e, n) => { e.dataset.cut = n; };
 const form = (e, s) => { e.classList.toggle("over", s === "over"); e.classList.toggle("short", s === "short"); };
 
 // project: a lateral. board: { id, name, screens, options }. O resto é o estado que a tela mostra:
-// selected, mode, dark, pins, marks, targets, panel, box, extra (avisos e janelas), proto, page, camera. "go" liga uma peça a outra tela.
+// selected, mode, shade (o tema das telas), pins, marks, targets, panel, box, extra (avisos e janelas), proto, page, camera. "go" liga uma peça a outra tela.
 export function canvas(s) {
   const { project, board, proto } = s;
   const about = project.boards.find((b) => b.id === board?.id);
-  if (s.dark) document.documentElement.dataset.theme = "dark";
+  s.shade ||= "light";
+  const dark = document.documentElement.dataset.theme === "dark";
   document.body.classList.toggle("proto", Boolean(proto));
-  const frames = (board?.screens || []).flatMap((x) => (x.ports || []).map((p) => ({ id: p.name ? `${x.id}@${p.name}` : x.id, set: x.id, screen: x, alternativeOf: x.alternativeOf, region: x.region !== false, ...p })));
+  const frames = (board?.screens || []).flatMap((x) => (x.ports || []).map((p) => ({ id: `${p.name ? `${x.id}@${p.name}` : x.id}${p.theme === "dark" ? "~dark" : ""}`, set: x.id, screen: x, alternativeOf: x.alternativeOf, region: x.region !== false, ...p })));
   const won = (board?.options || []).filter((o) => o.won).flatMap((o) => o.screens);
   const open = project.boards.reduce((n, b) => n + (b.open || 0), 0);
-  document.body.innerHTML = `${sidebar({ ...project, at: board?.id, dark: s.dark })}
+  document.body.innerHTML = `${sidebar({ ...project, at: board?.id, dark })}
 <div class="main">${topbar({ board: about, mark: about && markOfBoard(about), state: about && (about.title || STATES[about.state]), rounds: s.rounds, pins: s.boardPins, notes: s.notes, open, side: s.side, moreOpen: s.moreOpen === ":board" })}
   <main class="stage m-${s.mode || "move"}${s.page ? " bare" : ""}${won.length ? " decided" : ""}" id="stage" aria-label="Canvas" data-mk="canvas">
     <div id="areas"></div><div id="world"></div><div id="over"><div id="marks"></div>${s.box ? `<div id="pop" role="dialog" class="${s.box.kind || ""}" data-mk="box">${s.box.html}</div>` : ""}</div>
     ${s.page ? `<section id="page" aria-label="Princípios" data-mk="page">${s.page}</section>` : ""}
-    <div class="foot">${proto ? protoBar(proto) : frames.length ? bar({ mode: s.mode, resolved: s.resolved, showing: s.showing }) : ""}</div>
+    <div class="foot">${proto ? protoBar({ shade: s.shade, ...proto }) : frames.length ? bar({ mode: s.mode, resolved: s.resolved, showing: s.showing }) : ""}</div>
     ${s.panel ? `<section id="panel" data-mk="panel">${s.panel}</section>` : ""}${s.extra || ""}
   </main>
 </div>${s.dialog || ""}`;
-  for (const f of frames) one("#world").append(node(`<div class="frame${won.includes(f.set) ? " won" : ""}" data-id="${esc(f.id)}">${f.src ? `<img ${proto ? 'style="display:block;width:100%"' : 'class="photo"'} alt="${esc(f.screen.name)}" src="${f.src}">` : ""}</div>`));
+  for (const f of frames) one("#world").append(node(`<div class="frame${won.includes(f.set) ? " won" : ""}" data-id="${esc(f.id)}">${f.src ? `<img ${proto ? 'style="display:block;width:100%"' : 'class="photo"'} alt="${esc(f.screen.name)}" src="${s.shade === "dark" && f.dark || f.src}">` : ""}</div>`));
   if (s.dialog) one("dialog").showModal();
   const draw = () => arrange(s, frames);
   new ResizeObserver(draw).observe(one("#stage"));
   draw();
   react(draw);
+  turn(s, frames, draw);
   for (const [what, screen] of Object.entries(s.go || {})) for (const e of document.querySelectorAll(what)) e.setAttribute("data-go", screen);
 }
 
@@ -122,7 +124,7 @@ function arrange(s, frames) {
       tall = named(label(x, { selected: s.selected === x.id, pins: x.pins, role, inProposal: Boolean(s.board.options) }), (w) => Math.max(26, o.width, Math.min(free, w)), { x: o.x, y: o.y - TITLE }, true);
       if (layout.sets[x.id].region) for (const f of own) {
         const b = onScreen(layout.boxes[f.id]);
-        const e = add(port(f.name, f.width));
+        const e = add(port(f.name, f.width, { now: f.dark && s.shade, theme: f.theme }));
         const at = sizesOf(e, [0, 1, 2, 3], cut).findIndex((z) => z.width <= b.width + GAP * cam.z - 6);
         cut(e, Math.max(0, at));
         put(e, at === -1 ? null : { x: b.x, y: b.y - PORT });
@@ -169,6 +171,19 @@ function box(s, view, inside) {
   const x = !r ? 8 : right ? r.right - b.left - own.width : r.left - b.left - 8;
   const y = r ? r.bottom - b.top + 8 : 8;
   return put(pop, { x: Math.max(8, Math.min(x, view.width - own.width - 8)), y: Math.max(8, Math.min(y, view.height - own.height - 8)) });
+}
+
+// Trocar o tema das telas muda as fotos, e nada mais no canvas.
+function turn(s, frames, draw) {
+  const flip = () => {
+    if (!frames.some((f) => f.dark)) return;
+    s.shade = s.shade === "dark" ? "light" : "dark";
+    for (const f of frames) if (f.dark) one(`.frame[data-id="${f.id}"] img`).src = s.shade === "dark" ? f.dark : f.src;
+    if (one("#shade")) one("#shade span").textContent = SHADES[s.shade];
+    draw();
+  };
+  document.addEventListener("click", (e) => e.target.closest("[data-shade],#shade") && flip());
+  document.addEventListener("keydown", (e) => e.key.toLowerCase() === "d" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest("input,textarea") && flip());
 }
 
 // O que responde em qualquer tela: a lateral, o tema, as pastas e as escolhas lado a lado. Nada é gravado.

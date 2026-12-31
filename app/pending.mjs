@@ -10,7 +10,7 @@ const SHOWS = {
   comment(data, { id, board, frame, frameName, body, at, saved }) {
     const b = data.boards.find((x) => x.id === board);
     const n = nextNumber(data, board);
-    data.comments.push({ id, n, by: "user", target: body.target, board, frame, boardName: b?.name || board, frameName: frameName || b?.frames.find((f) => f.id === frame)?.name || frame, anchor: body.anchor || "", at: body.at || [0, 0], text: body.text, steps: body.steps || [], ...(body.whole ? { whole: true, round: body.round, option: body.option } : {}), ...(body.width ? { width: body.width } : {}), status: "open", created: at, replies: [], placed: true, waitsFor: "agent", saving: !saved });
+    data.comments.push({ id, n, by: "user", target: body.target, board, frame, boardName: b?.name || board, frameName: frameName || b?.frames.find((f) => f.id === frame)?.name || frame, anchor: body.anchor || "", at: body.at || [0, 0], text: body.text, steps: body.steps || [], ...(body.whole ? { whole: true, round: body.round, option: body.option } : {}), ...(body.width ? { width: body.width } : {}), ...(body.theme ? { theme: body.theme } : {}), status: "open", created: at, replies: [], placed: true, waitsFor: "agent", saving: !saved });
   },
   change(data, { on, body, at, saved, frame, frameName }) {
     const c = [...data.comments, ...(data.changes || [])].find((x) => x.id === on);
@@ -19,7 +19,7 @@ const SHOWS = {
     if (c.changed && body.reply !== undefined) {
       data.changes = data.changes.filter((x) => x !== c);
       delete c.changed;
-      Object.assign(c, { status: "open", n: nextNumber(data, c.board) }, frame && { frame, frameName });
+      Object.assign(c, { status: "open", n: nextNumber(data, c.board) }, body.theme && { theme: body.theme }, frame && { frame, frameName });
       data.comments.push(c);
     }
     if (body.reply !== undefined) {

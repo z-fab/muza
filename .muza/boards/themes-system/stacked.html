@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muza: O escuro embaixo do claro</title>
+<link rel="stylesheet" href="../../system/base.css">
+<link rel="stylesheet" href="../../system/canvas/style.css">
+<link rel="stylesheet" href="../../system/button/style.css">
+<link rel="stylesheet" href="../../system/status/style.css">
+<link rel="stylesheet" href="../../system/sidebar/style.css">
+<link rel="stylesheet" href="../../system/label/style.css">
+<link rel="stylesheet" href="../../system/actions/style.css">
+<link rel="stylesheet" href="../../system/toolbar/style.css">
+<link rel="stylesheet" href="../../system/canvas/prototype.css">
+</head>
+<body style="height:100vh">
+<script type="module">
+import { canvas } from "../../system/canvas/part.mjs";
+import { project } from "../example.mjs";
+
+const board = (ports) => ({ project: project(), notes: 1, selected: "button", board: { id: "button", system: true, screens: [{ id: "button", name: "Botão", kind: "component", state: "approved", ports }] } });
+canvas(board([
+  { name: "Desktop", width: 1080, height: 1020, src: "../photo-button-1080.jpg" }, { name: "Mobile", width: 390, height: 1866, src: "../photo-button-390.jpg" },
+]));
+const dark = { "button@Desktop": "../photo-dark-button-1080.jpg", "button@Mobile": "../photo-dark-button-390.jpg" };
+for (const frame of document.querySelectorAll(".frame")) {
+  const light = frame.querySelector("img");
+  const under = Object.assign(new Image(), { src: dark[frame.dataset.id], alt: "Botão, escuro" });
+  for (const img of [light, under]) img.style.cssText = "display:block;position:static;width:100%;height:auto";
+  frame.append(under);
+}
+</script>
+</body>
+</html>

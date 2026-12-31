@@ -35,5 +35,9 @@
       "name": "Janela estreita",
       "width": 800
     }
+  ],
+  "themes": [
+    "light",
+    "dark"
   ]
 }

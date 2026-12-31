@@ -1,0 +1,35 @@
+{
+  "name": "Os dois temas no Design System",
+  "screens": [
+    {
+      "id": "pairs",
+      "name": "Botão",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "id": "stacked",
+      "name": "Botão",
+      "width": 1440,
+      "height": 900
+    }
+  ],
+  "rounds": [
+    {
+      "options": [
+        {
+          "name": "Um quadro para cada tema",
+          "screens": [
+            "pairs"
+          ]
+        },
+        {
+          "name": "O escuro embaixo do claro",
+          "screens": [
+            "stacked"
+          ]
+        }
+      ]
+    }
+  ]
+}

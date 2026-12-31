@@ -9,6 +9,7 @@
 #zoom{padding:0 4px;min-width:48px;font-variant-numeric:tabular-nums}
 @container (max-width:720px){.bar kbd{display:none}}
 @container (max-width:560px){#bar .text span{display:none}}
+@container (max-width:240px){#zoom-in,#zoom-out{display:none}}
 #proto{transition:transform 240ms cubic-bezier(.2,.8,.2,1),opacity 160ms}
 #proto.away:not(:focus-within){transform:translate(-50%,calc(100% + 20px));opacity:0}
 #proto .icon[aria-pressed=true]{background:var(--bg3);color:var(--ink)}
@@ -28,5 +29,5 @@
 #menu [aria-current=true] b{font-weight:600}
 #menu small{font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){#proto{transition:none}}
-@container (max-width:620px){#proto [data-mode] span{display:none}#where{max-width:140px;flex:0 1 auto;min-width:0}#port span{display:none}}
-@container (max-width:400px){#proto .gap{margin:0}#proto #back:disabled,#where span{display:none}}
+@container (max-width:620px){#proto [data-mode] span{display:none}#where{max-width:140px;flex:0 1 auto;min-width:0}:is(#port,#shade) span{display:none}}
+@container (max-width:400px){#proto .gap{margin:0}#proto .text{padding:0 6px}#proto #back:disabled,#where span,:is(#where,#port) svg+svg,:is(#where,#port) span+svg{display:none}}

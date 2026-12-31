@@ -26,7 +26,7 @@ import { AT, point, project, send } from "../example.mjs";
 const at = point(AT.summary, 0.95, 0.1);
 canvas({ project: project({ send: { news: true } }), board: send({ news: true }), notes: 2, targets: [{ ...AT.summary, html: target({ kind: "tell" }) }],
   pins: [{ ...at, html: pin({ n: 3, on: true, changed: true }) }],
-  box: { beside: at, html: thread({ where: "Formulário", changed: true, said: [{ by: "agent", at: "29 de dez., 09:20", text: "O resumo agora mostra quanto sobra depois das contas. Fica vermelho quando não sobra." }] }) } });
+  box: { beside: at, html: thread({ where: "Formulário, claro", changed: true, said: [{ by: "agent", at: "29 de dez., 09:20", text: "O resumo agora mostra quanto sobra depois das contas. Fica vermelho quando não sobra." }] }) } });
 </script>
 </body>
 </html>

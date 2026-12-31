@@ -2,7 +2,7 @@
 
 ```text
 .muza/
-  config.json            language of the canvas ("en" or "pt"), widths of the project, groups of boards and archive
+  config.json            language of the canvas ("en" or "pt"), widths and themes of the project, groups of boards and archive
   approvals.json         written by "muza approve" and by the canvas, from the first approval on
   choices.json           the option chosen in each proposal, written by the same ones
   archive.json           what the user archived, when and why, written by the same ones
@@ -37,6 +37,18 @@
 The widths where the canvas shows every screen, from one to six, in `config.json`. Each has a `name` of one line, up to 30 characters, and a `width` from 200 to 5000 pixels, and none is repeated. The order does not matter: the widest comes first. Without `widths`, or with a list that is wrong, the project has these two. Changing the list approves nothing and takes no approval away.
 
 A screen, or a component that changes with the width, is **one item in several widths**: one HTML file, one approval, one list of comments.
+
+## Themes
+
+```json
+{ "format": 1, "lang": "en", "themes": ["light", "dark"] }
+```
+
+`["light"]`, `["dark"]` or both, in `config.json`. With both, each screen has a button on the canvas that changes the theme of all of them, each component is shown in the two, side by side, and `muza shot` takes a picture of each. **Without `themes`, Muza does not touch the theme of the screens.** `check` gives an error on a wrong list, which counts as none.
+
+A screen is still one HTML file. Muza opens it in the theme that is on: `<html data-theme="dark">` and `color-scheme` are there before its scripts, over what the file says, and `prefers-color-scheme` answers with that theme in its CSS and in `matchMedia`, whatever the theme of the computer is. So the colors can be in `[data-theme="dark"]` or in `@media (prefers-color-scheme: dark)`. CSS that a script writes is not covered in the second way. If the screen has a button of its own for the theme, it works.
+
+An approval is for both themes. When a project gains a theme, what was approved without it counts as changed, and the user looks at it there and approves again. The tokens stay approved, and a theme that leaves the list takes no approval away.
 
 ## Groups and archive
 
@@ -195,11 +207,11 @@ Each one is approved, discarded and commented apart, by the name `system/princip
 
 ## The tokens
 
-Custom properties in `:root`. A comment of one line inside the block, such as `/* Color */`, gives the title of the group that comes after it, in the language of the project. A theme is another block, such as `@media (prefers-color-scheme: dark)`, with the same names.
+Custom properties in `:root`. A comment of one line inside the block, such as `/* Color */`, gives the title of the group that comes after it, in the language of the project. A theme is another block, `[data-theme="dark"]` or `@media (prefers-color-scheme: dark)`, with the same names. In a project with two themes, `check` warns when no token has a dark value, and when one has a value only there.
 
 ## A comment
 
-The canvas writes it, and `muza comment <target> --ask` writes one of the agent, with `"by": "agent"`. `--changed` writes what the agent changed, with `"changed": true` too: it has no number, is not an open comment, and there is one for each element. It leaves when the user sees it or approves the screen. When they answer, `changed` goes away and it is a comment as any other. The user can correct what the agent did not answer yet, and delete a conversation: `{ "id": "a1b2c3", "deleted": true, "screen": "home" }` stays in its place, with no text, so that the others keep their numbers. On an item shown in several widths, `width` is the one where the comment was made, and its pin is only there. A comment without it is on the first. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
+The canvas writes it, and `muza comment <target> --ask` writes one of the agent, with `"by": "agent"`. `--changed` writes what the agent changed, with `"changed": true` too: it has no number, is not an open comment, and there is one for each element. It leaves when the user sees it or approves the screen. When they answer, `changed` goes away and it is a comment as any other. The user can correct what the agent did not answer yet, and delete a conversation: `{ "id": "a1b2c3", "deleted": true, "screen": "home" }` stays in its place, with no text, so that the others keep their numbers. On an item shown in several widths, `width` is the one where the comment was made, and its pin is only there. A comment without it is on the first. In the same way, `theme` is the one where it was made, in a project with two. A comment made in the prototype also has `steps`: what the user did on the screen before it, up to 20.
 
 ```json
 "steps": [{ "kind": "click", "name": "top.menu", "label": "Menu", "times": 1 }]
@@ -224,7 +236,7 @@ The canvas writes it, and `muza comment <target> --ask` writes one of the agent,
 }
 ```
 
-One entry for each screen. `expected` and `found` are needed in each difference; `title`, `anchor` and `width` are optional. `width` is one of the widths of the screen, when the difference is only there; without it, the canvas marks it in all of them. One that the screen does not have is marked on the first, and `check` warns. `app` is where it was opened: an address or a file. The user adds `"decision": "app"` or `"design"` on the canvas; the agent never writes it. An empty list of differences means that the screen conforms. Two screens of a board with a difference of the same `title` and the same `expected` have one difference: it is counted once, and the decision is written in both. `found` may change from one to the other.
+One entry for each screen. `expected` and `found` are needed in each difference; `title`, `anchor`, `width` and `theme` are optional. `width` is one of the widths of the screen, when the difference is only there; without it, the canvas marks it in all of them. `theme` is `light` or `dark`, when it is only there. One that the screen does not have is marked on the first, and `check` warns. `app` is where it was opened: an address or a file. The user adds `"decision": "app"` or `"design"` on the canvas; the agent never writes it. An empty list of differences means that the screen conforms. Two screens of a board with a difference of the same `title` and the same `expected` have one difference: it is counted once, and the decision is written in both. `found` may change from one to the other.
 
 ## The situation of an item
 
@@ -240,4 +252,4 @@ The approval of a screen covers its own files, the shared files that it uses, in
 
 ## What check refuses
 
-Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals, choices and records of the archive that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, approved items that changed, and principles that are not as described above. A wrong list of `widths`, and a screen or component that names a width the project does not have. It warns about components with no `purpose`, screens in draft that `width` holds in one size, comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.
+Groups, an archive and proposals that are not as described above, a screen of a proposal that is in no option, files and links that do not exist, files with more than 50 MB, addresses outside `boards/` and `system/`, approvals, choices and records of the archive that are not complete, a `data-mk` used twice, a `data-go` that is not a screen of its board, a token that no linked file defines, JSON that is not complete, approved items that changed, and principles that are not as described above. A wrong list of `widths` or of `themes`, and a screen or component that names a width the project does not have. It warns about components with no `purpose`, screens in draft that `width` holds in one size, comments and notes with no place (when a script of the screen puts names together, it lists the names to look for on the canvas), screens without any `data-mk`, HTML files that are in no board, and styles, scripts, images and fonts that nothing uses.

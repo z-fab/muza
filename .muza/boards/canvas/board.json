@@ -74,8 +74,16 @@
     },
     {
       "id": "dark",
-      "name": "Tema escuro",
-      "height": "window"
+      "name": "Telas no escuro",
+      "height": "window",
+      "notes": [
+        {
+          "anchor": "canvas",
+          "title": "Tema das telas",
+          "trigger": "Clique em “Claro” na etiqueta de uma largura, ou tecla D",
+          "effect": "Todas as telas trocam de tema no mesmo lugar e no mesmo zoom. O tema do canvas não muda: ele tem o seu botão, e a tecla T"
+        }
+      ]
     },
     {
       "id": "shortcuts",

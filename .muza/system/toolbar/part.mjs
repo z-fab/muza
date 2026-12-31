@@ -1,6 +1,7 @@
 // A barra superior, a barra do canvas e a barra do protótipo, com os seus menus.
 import { deviceOf, esc, icon } from "../icon/part.mjs";
 import { count, dot, markOf } from "../status/part.mjs";
+import { SHADES, shadeSays } from "../label/part.mjs";
 export const gap = '<i class="gap"></i>';
 export const more = (place, on = false) => `<button class="icon" data-more="${esc(place)}" aria-haspopup="menu" aria-expanded="${on}" title="Mais ações" aria-label="Mais ações">${icon("more")}</button>`;
 export const talk = (place, name, title = `Comentar: ${name}`) => `<button class="icon" data-talk="${esc(place)}" title="${esc(title)}" aria-label="${esc(`Comentar: ${name}`)}">${icon("talk")}</button>`;
@@ -27,12 +28,13 @@ export const bar = ({ mode: now = "move", zoom = 100, resolved = 0, showing = fa
       <button class="icon" id="zoom-in" title="Aumentar zoom  +" aria-label="Aumentar zoom">${icon("in")}</button>
       <button class="icon" id="fit" title="Ajustar à janela  1" aria-label="Ajustar à janela" data-mk="bar.fit">${icon("fit")}</button>
     </div>`;
-// "menu" é o que está aberto na barra: { kind: "screens" | "ports", html, left }.
-export const protoBar = ({ name, port, width, ports = 2, mode: now = "use", notes = false, canNotes = true, slow = false, back = false, menu = null, away = false }) => `<div class="bar${away ? " away" : ""}" role="toolbar" id="proto" aria-label="Protótipo" data-mk="proto">
+// "shade" é o tema da tela, vazio num projeto de um tema só. "menu" é o que está aberto na barra: { kind: "screens" | "ports", html, left }.
+export const protoBar = ({ name, port, width, ports = 2, shade = "light", mode: now = "use", notes = false, canNotes = true, slow = false, back = false, menu = null, away = false }) => `<div class="bar${away ? " away" : ""}" role="toolbar" id="proto" aria-label="Protótipo" data-mk="proto">
       <button class="icon" id="exit" title="Sair do protótipo  Esc" aria-label="Sair do protótipo" data-mk="proto.exit">${icon("close")}</button>
       <button class="icon" id="back" title="Voltar à tela anterior" aria-label="Voltar à tela anterior"${back ? "" : " disabled"}>${icon("back")}</button>
       <button class="text" id="where" aria-expanded="${menu?.kind === "screens"}" title="Trocar de tela" data-mk="proto.where">${icon("screen")}<span>${esc(name)}</span>${icon("down")}</button>
       <button class="text" id="port" aria-haspopup="menu" aria-expanded="${menu?.kind === "ports"}" title="Trocar a largura" data-mk="proto.port"${ports < 2 ? " hidden" : ""}>${icon(deviceOf(width))}<span>${esc(port || width)}</span>${icon("down")}</button>
+      <button class="text" id="shade" ${shade ? shadeSays(shade) : "hidden"} data-mk="proto.shade">${icon("shade")}<span>${SHADES[shade] || ""}</span></button>
       ${gap}
       ${mode("use", "Usar", "use", "V", now)}
       ${mode("comment", "Comentar", "comment", "C", now)}

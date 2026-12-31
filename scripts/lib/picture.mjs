@@ -154,7 +154,7 @@ const WIDE = `(() => {
 export async function take(browser, frame, { url, files, asks = { click: [] }, keep, half = false, after = null }) {
   const problems = [];
   const add = (text) => { if (!problems.includes(text)) problems.push(text); };
-  const clean = (text) => String(text).replaceAll(`${new URL(url).origin}${files}`, "").replaceAll(/[?&](?:of|h|v)=[\w-]*/g, "").split("\n")[0].slice(0, 300);
+  const clean = (text) => String(text).replaceAll(`${new URL(url).origin}${files}`, "").replace(/(^|\s)(?:light|dark)\/(?=boards\/|system\/)/g, "$1").replaceAll(/[?&](?:of|h|v)=[\w-]*/g, "").split("\n")[0].slice(0, 300);
   if (!frame.src) return { target: frame.target, file: null, problems: [frame.problems[0] || "Its file does not exist."] };
   const own = `${new URL(url).origin}${files}`;
   const stopped = asks.at !== undefined;

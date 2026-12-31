@@ -33,11 +33,12 @@ export function sweep(folder = shotsFolder(), now = Date.now(), temporary = os.t
 
 function wanted(data, target) {
   // What was approved in a proposal is there and in its own board: one picture is enough.
-  const all = [...new Map(data.boards.flatMap((b) => b.frames.filter((f) => !f.current).map((f) => ({ ...f, group: b.group }))).toReversed().map((f) => [f.key, f])).values()].toReversed();
+  const inThemes = (list) => list.flatMap(({ dark, ...f }) => (dark ? [f, { ...f, ...dark, theme: "dark" }] : [f]));
+  const all = [...new Map(data.boards.flatMap((b) => inThemes(b.frames.filter((f) => !f.current)).map((f) => ({ ...f, group: b.group }))).toReversed().map((f) => [`${f.key} ${f.theme}`, f])).values()].toReversed();
   const found = target === "system" ? all.filter((f) => f.kind !== "screen") : all.filter((f) => f.target === target);
   if (found.length) return found;
   const board = data.boards.find((b) => ["screens", "proposals"].includes(b.group) && b.id === target);
-  if (board) return board.frames.length ? board.frames.filter((f) => !f.current) : fail(`The board "${target}" has no screens.`);
+  if (board) return board.frames.length ? inThemes(board.frames.filter((f) => !f.current)) : fail(`The board "${target}" has no screens.`);
   return fail(`There is no "${target}". Give a board, a board/screen, "system" or a system/item. There are: ${[...data.boards.filter((b) => ["screens", "proposals"].includes(b.group) && !b.id.startsWith("~")).map((b) => b.id), ...all.map((f) => f.target)].join(", ")}.`);
 }
 
@@ -67,22 +68,27 @@ export async function shot(root, target, { click = [], hover, focus, element, ou
   try {
     const data = app ? { files: "" } : await (await fetch(`${server.url}project`)).json();
     // In one width each screen gives one picture: the page is the same in all of them.
-    const all = app ? [app] : wanted(data, target);
-    const found = app || !width ? all : all.filter((f) => f.set === f.id).map((f) => ({ ...atWidth(all.find((o) => o.set === f.set && o.width === Number(width)) || f, Number(width)), port: "" }));
+    const both = data.themes?.length > 1;
+    if (dark && data.themes && !data.themes.includes("dark")) fail('This project has only the light theme ("themes" in config.json).');
+    // With both themes each screen gives two pictures, and --dark only the dark one.
+    const all = app ? [app] : wanted(data, target).filter((f) => !both || !dark || !f.theme || f.theme === "dark");
+    const alike = (a, b) => a.set === b.set && a.theme === b.theme;
+    const found = app || !width ? all : all.filter((f, n) => all.findIndex((o) => alike(o, f)) === n).map((f) => ({ ...atWidth(all.find((o) => alike(o, f) && o.width === Number(width)) || f, Number(width)), port: "" }));
     const frames = found.flatMap((frame) => instants.map((ms) => ({ frame, ms: ms === undefined ? undefined : Number(ms) })));
     browser = await launch(findBrowser());
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    const state = [...click.map((n) => `click-${n}`), hover && `hover-${hover}`, focus && `focus-${focus}`, scroll !== undefined && `scroll-${scroll}`, dark && "dark", still && "reduced-motion", element].filter(Boolean);
+    const isDark = (frame) => dark || (both && frame.theme === "dark");
+    const state = [...click.map((n) => `click-${n}`), hover && `hover-${hover}`, focus && `focus-${focus}`, scroll !== undefined && `scroll-${scroll}`, still && "reduced-motion", element].filter(Boolean);
     const slug = (text) => text.replace(/[^\w.-]+/g, "-").slice(0, 120);
     const shots = [];
     const after = [];
     const queue = frames.entries();
     const work = async () => {
       for (const [i, { frame, ms }] of queue) {
-        const name = path.join(folder, `${slug([frame.target, ...(width || app || frame.ports > 1 ? [frame.width] : []), ...state].join("--"))}${ms === undefined ? "" : `--at-${ms}`}.png`);
+        const name = path.join(folder, `${slug([frame.target, ...(width || app || frame.ports > 1 ? [frame.width] : []), ...(isDark(frame) ? ["dark"] : []), ...state].join("--"))}${ms === undefined ? "" : `--at-${ms}`}.png`);
         const late = new Promise((resolve) => { setTimeout(resolve, PATIENCE, { target: frame.target, file: null, problems: [`No picture: it took more than ${PATIENCE / 1000} seconds.`] }).unref(); });
-        const taken = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element, scroll, at: ms, dark, still }, after: app ? null : after, keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
-        shots[i] = Object.assign(taken, frame.port && frame.ports > 1 ? { port: frame.port } : {}); // The same object: how it moves is said later.
+        const taken = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element, scroll, at: ms, dark: frame.theme ? frame.theme === "dark" : dark, still }, after: app ? null : after, keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
+        shots[i] = Object.assign(taken, frame.port && frame.ports > 1 ? { port: frame.port } : {}, both && frame.theme ? { theme: frame.theme } : {}); // The same object: how it moves is said later.
       }
     };
     await Promise.all(Array.from({ length: at === undefined ? Math.min(AT_ONCE, frames.length) : 1 }, work));

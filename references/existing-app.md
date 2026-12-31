@@ -11,7 +11,7 @@ Read this when the project already has an interface and `.muza/` does not have i
 
 ## 2. Agree on the screens
 
-Propose from three to five main screens, each with its address and why: the ones where people do the main job, and that together use most of the components. Say in which widths: they go in `widths` of `config.json` (see `format.md`), and are the ones the app is used in. If the app has only one, the list has only that one. **Wait for the ok of the user before you draw.** The others are brought when the user asks.
+Propose from three to five main screens, each with its address and why: the ones where people do the main job, and that together use most of the components. Say in which widths: they go in `widths` of `config.json` (see `format.md`), and are the ones the app is used in. If the app has only one, the list has only that one. If the app has a dark theme, put the ones it has in `themes` too. **Wait for the ok of the user before you draw.** The others are brought when the user asks.
 
 ## 3. Rebuild what is there
 
@@ -23,12 +23,14 @@ Propose from three to five main screens, each with its address and why: the ones
 
 ## 4. Compare before you show
 
-For each screen and each width, take the two pictures and look at one after the other:
+For each screen, width and theme, take the two pictures and look at one after the other:
 
 ```bash
 muza shot http://localhost:3000/orders --width 390
 muza shot orders/list --width 390
 ```
+
+`--dark` in both is the dark theme, when the app follows the system. If it has a button for the theme, compare that one in a browser tool.
 
 Compare the height of the page, the position and the size of each block, the type, the colors, the space, the corners and the icons. When you are not sure, measure: read the value in the styles of the app. `muza check` does not see a wrong look: only the pictures show it. Fix the drawing and compare again until what is left is only the data. Then run `muza check`, and delete the pictures.
 
@@ -47,3 +49,14 @@ Everything is a draft until the user approves: nothing is approved because it ex
 
 - **Each improvement that the user wants is a proposal**, with the current version beside it (see "Changing what is approved" in the skill). While the screen is a draft, ask the user to approve it as it is first, so that there is a current version to compare with.
 - **An improvement that was approved leaves the app behind.** Offer an audit then: it lists what to change in the app. It only runs if the user asks for it.
+
+## Adding a theme
+
+For a project that already has `.muza/`, only when the user asks for it. Until then it stays as it is.
+
+1. Find out which themes the product has, and ask the user when the code does not say it. Tell them, before you change anything, that **what is approved will wait for a new approval in the new theme**, and how many screens and components that is.
+2. **Colors:** give a dark value to each color of `system/tokens.css`, in `[data-theme="dark"]`, with the same names. If the app has a dark theme, the values are the ones of the app. If it has none, the dark colors are something new: show them first in a proposal, on one or two screens. While `tokens.css` is approved, the change is an alternative (see "Changing what is approved" in the skill).
+3. **Colors out of the tokens:** look for `#`, `rgb(`, `white` and `black` in the CSS and in the SVG of the screens and components. Each one becomes a token, or stays the same in both themes on purpose.
+4. **What drew the dark by hand:** a second screen only for the dark theme, a dark strip in the page of a component. Take it away from the drafts, because Muza now shows both. If it is approved, ask the user.
+5. Add `"themes": ["light", "dark"]` to `config.json`, run `muza check`, and look at everything with `muza shot <board> --dark` and `muza shot system --dark`.
+6. Give the user the list of what waits for them, one board at a time. One approval is for both themes.

@@ -1,0 +1,12 @@
+[data-theme="dark"] {
+  --color-bg: #1c1917;
+  --color-surface: #292524;
+  --color-text: #fafaf9;
+  --color-text-soft: #b8b1ab;
+  --color-border: #44403c;
+  --color-accent: #93b4ff;
+  --color-on-accent: #14204a;
+  --color-danger: #ff9b94;
+  --color-success: #6fd694;
+  --shadow-m: 0 4px 16px rgb(0 0 0 / 0.5);
+}

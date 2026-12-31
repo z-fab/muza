@@ -1,14 +1,16 @@
 // O projeto que aparece dentro das telas do Muza: o mesmo de example/, para comparar com o canvas de verdade.
-const wide = (src, height) => ({ name: "Desktop", width: 1440, height, src });
-const small = (src, height) => ({ name: "Mobile", width: 390, height, src });
-export const OVERVIEW = { id: "overview", name: "Início", state: "approved", ports: [wide("../photo-overview-1440.jpg", 984), small("../photo-overview-390.jpg", 1173)] };
-export const MENU = { id: "menu", name: "Menu aberto", state: "approved", only: "Mobile", ports: [small("../photo-menu-390.jpg", 1394)] };
-export const BILLS = { id: "bills", name: "Contas primeiro", state: "draft", ports: [wide("../photo-bills-1440.jpg", 1107), small("../photo-bills-390.jpg", 1169)] };
-export const FORM = { id: "form", name: "Formulário", state: "draft", ports: [wide("../photo-form-1440.jpg", 800), small("../photo-form-390.jpg", 916)] };
-export const DONE = { id: "done", name: "Enviado", state: "draft", ports: [wide("../photo-done-1440.jpg", 800), small("../photo-done-390.jpg", 844)] };
-export const TOKENS = { id: "tokens", name: "Fundamentos", kind: "component", state: "approved", menu: false, ports: [{ name: "Desktop", width: 1080, height: 2409, src: "../photo-tokens-1080.jpg" }, small("../photo-tokens-390.jpg", 3604)] };
-export const AMOUNT = { id: "amount", name: "Valor", kind: "component", state: "draft", uses: "Usado em 5 telas", ports: [{ name: "Desktop", width: 1080, height: 328, src: "../photo-amount-1080.jpg" }, small("../photo-amount-390.jpg", 379)] };
-export const BUTTON = { id: "button", name: "Botão", kind: "component", state: "approved", ports: [{ name: "Desktop", width: 1080, height: 510, src: "../photo-button-1080.jpg" }, small("../photo-button-390.jpg", 933)] };
+// Uma tela tem a foto do claro e a do escuro; um componente mostra os dois temas lado a lado.
+const wide = (src, dark, height) => ({ name: "Desktop", width: 1440, height, src, dark });
+const small = (src, dark, height) => ({ name: "Mobile", width: 390, height, src, dark });
+const pair = (name, width, height, src, dark) => [{ name, width, height, src, theme: "light" }, { name, width, height, src: dark, theme: "dark" }];
+export const OVERVIEW = { id: "overview", name: "Início", state: "approved", ports: [wide("../photo-overview-1440.jpg", "../photo-dark-overview-1440.jpg", 984), small("../photo-overview-390.jpg", "../photo-dark-overview-390.jpg", 1173)] };
+export const MENU = { id: "menu", name: "Menu aberto", state: "approved", only: "Mobile", ports: [small("../photo-menu-390.jpg", "../photo-dark-menu-390.jpg", 1394)] };
+export const BILLS = { id: "bills", name: "Contas primeiro", state: "draft", ports: [wide("../photo-bills-1440.jpg", "../photo-dark-bills-1440.jpg", 1107), small("../photo-bills-390.jpg", "../photo-dark-bills-390.jpg", 1169)] };
+export const FORM = { id: "form", name: "Formulário", state: "draft", ports: [wide("../photo-form-1440.jpg", "../photo-dark-form-1440.jpg", 800), small("../photo-form-390.jpg", "../photo-dark-form-390.jpg", 916)] };
+export const DONE = { id: "done", name: "Enviado", state: "draft", ports: [wide("../photo-done-1440.jpg", "../photo-dark-done-1440.jpg", 800), small("../photo-done-390.jpg", "../photo-dark-done-390.jpg", 844)] };
+export const TOKENS = { id: "tokens", name: "Fundamentos", kind: "component", state: "approved", menu: false, ports: [{ name: "Desktop", width: 1080, height: 2409, src: "../photo-tokens-1080.jpg" }, { name: "Mobile", width: 390, height: 3604, src: "../photo-tokens-390.jpg" }] };
+export const AMOUNT = { id: "amount", name: "Valor", kind: "component", state: "draft", uses: "Usado em 5 telas", ports: [...pair("Desktop", 1080, 328, "../photo-amount-1080.jpg", "../photo-dark-amount-1080.jpg"), ...pair("Mobile", 390, 379, "../photo-amount-390.jpg", "../photo-dark-amount-390.jpg")] };
+export const BUTTON = { id: "button", name: "Botão", kind: "component", state: "approved", ports: [...pair("Desktop", 1080, 510, "../photo-button-1080.jpg", "../photo-dark-button-1080.jpg"), ...pair("Mobile", 390, 933, "../photo-button-390.jpg", "../photo-dark-button-390.jpg")] };
 
 const BOARDS = [
   { id: "new-home", kind: "proposal", name: "Início, contas primeiro", state: "draft", title: "Em aberto", open: 2 },

@@ -54,7 +54,7 @@ For a new screen, think of three structures that differ in what comes first and 
 - Contrast of 4.5:1 for text, 3:1 for large text and for the edges of controls. On a colored surface, the soft text is a tone of it, not gray.
 - Few radii, by size of the object; the inner one is smaller than the outer one. A shadow means that something floats.
 - Numbers that change or line up use tabular figures. The mono font is for code, commands and identifiers.
-- A dark theme is drawn, not inverted: surfaces get lighter as they come closer, and colors lose some strength.
+- A dark theme is drawn, not inverted: surfaces get lighter as they come closer, and colors lose some strength. Shadows almost vanish there: a lighter surface or an edge says what floats. Check the contrast again, and look at images and logos that were made for a light background.
 - In an SVG, a CSS rule wins over an attribute: with `svg { fill: none }`, `fill="red"` on the `svg` does nothing. Give the color in CSS, or limit the rule to the icons.
 - Everything here is a token as soon as it appears twice.
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { copy, fail, inside, locked, move, readJson, remove, writeFile, writeJson } from "./store.mjs";
 import { isSteps, load, sameDifference, seen as look, shapeOf, uses, WIDTHS, wrongWidths } from "./project.mjs";
+import { inOrder, wrongThemes } from "./themes.mjs";
 import { hasAnchor, namesByScript, tokenValues } from "./scan.mjs";
 import { check, unused } from "./check.mjs";
 import { findInterface } from "./interface.mjs";
@@ -17,10 +18,22 @@ const TOKENS = new URL("../../assets/tokens.css", import.meta.url);
 const TITLES = { pt: [["The starting point of the Design System. Change the values with the user; screens use the names.", "O ponto de partida do Design System. Mude os valores com o usuário; as telas usam os nomes."], ["Color", "Cor"], ["Typography", "Tipografia"], ["Space", "Espaço"], ["Shape", "Forma"], ["Motion", "Movimento"]] };
 const firstTokens = (lang) => (TITLES[lang] || []).reduce((css, [en, own]) => css.replace(`/* ${en} */`, `/* ${own} */`), fs.readFileSync(TOKENS, "utf8"));
 
-export function init(folder, { lang = "en", widths: asked } = {}) {
+// The dark values take the names of the light ones. A project that is only dark has them alone.
+const DARK = new URL("../../assets/tokens-dark.css", import.meta.url);
+function tokensOf(themes, css) {
+  if (!themes?.includes("dark")) return css;
+  const dark = fs.readFileSync(DARK, "utf8");
+  if (themes.length > 1) return `${css}\n${dark}`;
+  return [...dark.matchAll(/^\s*(--[\w-]+): (.*);$/gm)].reduce((all, [, name, value]) => all.replace(new RegExp(`(${name}: ).*;`), (_, start) => `${start}${value};`), css);
+}
+
+export function init(folder, { lang = "en", widths: asked, themes: named } = {}) {
   if (!["en", "pt"].includes(lang)) fail("--lang is en or pt.");
   const widths = asked === undefined ? WIDTHS : asked.split(",").map((w) => w.trim().match(/^(.+?)\s+(\d+)$/)).map((m) => ({ name: m?.[1] || "", width: Number(m?.[2]) }));
   if (wrongWidths(widths)) fail(`--widths has a name and the pixels of each width, as in "Desktop 1440, Tablet 820, Mobile 390": ${wrongWidths(widths)}.`);
+  const list = named?.split(",").map((t) => t.trim());
+  if (list && wrongThemes(list)) fail(`--themes is light, dark or both, as in "light,dark": ${wrongThemes(list)}.`);
+  const themes = list && inOrder(list);
   const root = path.join(folder, ".muza");
   const there = fs.lstatSync(root, { throwIfNoEntry: false });
   if (there && !there.isDirectory()) fail(`${root} exists and is not a folder.`);
@@ -30,9 +43,9 @@ export function init(folder, { lang = "en", widths: asked } = {}) {
   const found = findInterface(folder);
   locked(root, () => {
     for (const [name, content] of [
-      ["config.json", `${JSON.stringify({ format: 1, lang, widths }, null, 2)}\n`],
+      ["config.json", `${JSON.stringify({ format: 1, lang, widths, ...(themes ? { themes } : {}) }, null, 2)}\n`],
       [".gitignore", ".cache/\n"],
-      ["system/tokens.css", found ? ":root {\n}\n" : firstTokens(lang)],
+      ["system/tokens.css", found ? `:root {\n}\n${themes?.length > 1 ? '\n[data-theme="dark"] {\n}\n' : ""}` : tokensOf(themes, firstTokens(lang))],
     ]) {
       if (fs.lstatSync(path.join(root, name), { throwIfNoEntry: false })) continue;
       writeFile(root, path.join(root, name), content);
@@ -40,7 +53,8 @@ export function init(folder, { lang = "en", widths: asked } = {}) {
     }
     fs.mkdirSync(path.join(root, "boards"), { recursive: true });
   });
-  return { root, created, widths: load(root).widths, interface: created.includes("system/tokens.css") ? found : null };
+  const now = load(root);
+  return { root, created, widths: now.widths, themes: now.themes, interface: created.includes("system/tokens.css") ? found : null };
 }
 
 const commentsFile = (root, board) => path.join(root, ...(board === "system" ? ["system"] : ["boards", board]), "comments.json");
@@ -80,9 +94,11 @@ function wholePlace(project, target, round, option) {
   if (project.boards.some((b) => b.id === target)) return { board: target, place: {} };
   return fail(`There is no "${target}".`);
 }
+// A comment with no theme is of the first one.
+const isLater = (item, theme) => Boolean(theme) && item.themes.indexOf(theme) > 0;
 // The comments, and what the agent said that changed: both are in the same files, and move and close together.
 const talks = (project) => [...project.comments, ...project.changes];
-export function addComment(root, { target, anchor = "", at, text, steps = [], whole = false, round, option, width, by: who = "user", changed = false }) {
+export function addComment(root, { target, anchor = "", at, text, steps = [], whole = false, round, option, width, theme, by: who = "user", changed = false }) {
   if (typeof text !== "string" || !text.trim()) fail("A comment needs a text.");
   if (typeof anchor !== "string" || anchor.length > 200) fail("The element of the comment is the text of its data-mk.");
   if (!whole && (!Array.isArray(at) || at.length !== 2 || !at.every((n) => Number.isFinite(n) && n >= 0 && n <= 1))) fail("A comment needs the point where it was made: [x, y], each from 0 to 1.");
@@ -100,11 +116,12 @@ export function addComment(root, { target, anchor = "", at, text, steps = [], wh
     if (on.shown) refuseArchived(project, on.shown);
     if (who === "agent" && anchor && !(item.kind === "tokens" ? tokenValues(item.scan.css).has(anchor) : hasAnchor(item.scan, anchor) || namesByScript(item.scan))) fail(`${target} has no data-mk="${anchor}".`);
     if (width !== undefined && !item?.widths.some((w) => w.width === width)) fail(`${target} is not shown in ${width} pixels any more.`, { code: "stale" });
+    if (theme !== undefined && !item?.themes.includes(theme)) fail(`${target} is not shown in the ${theme} theme any more.`, { code: "stale" });
     const file = commentsFile(root, on.board);
     const data = readJson(file, { comments: [] });
     let id;
     do id = crypto.randomBytes(3).toString("hex"); while (talks(project).some((c) => c.id === id) || project.deleted.includes(id));
-    const comment = { id, ...(whole ? { whole: true } : {}), ...on.place, ...(!whole && width && item.widths.length > 1 ? { width } : {}), text: text.trim(), ...(who === "agent" ? { by: who } : {}), ...(changed ? { changed } : {}), ...(done.length ? { steps: done } : {}), status: "open", created: now(), replies: [] };
+    const comment = { id, ...(whole ? { whole: true } : {}), ...on.place, ...(!whole && width && item.widths.length > 1 ? { width } : {}), ...(!whole && isLater(item, theme) ? { theme } : {}), text: text.trim(), ...(who === "agent" ? { by: who } : {}), ...(changed ? { changed } : {}), ...(done.length ? { steps: done } : {}), status: "open", created: now(), replies: [] };
     // Only the newest words about each element stay.
     const older = (c) => changed && c?.changed && c.screen === item.id && c.anchor === anchor;
     writeJson(root, file, { ...data, comments: [...data.comments.filter((c) => !older(c)), comment] });
@@ -162,7 +179,7 @@ export function editComment(root, id, { edit, message, drop, restore }) {
   });
 }
 
-export function changeComment(root, id, { reply, resolve, reopen, width, by: who = "agent" }) {
+export function changeComment(root, id, { reply, resolve, reopen, width, theme, by: who = "agent" }) {
   if (resolve && reopen) fail("Choose --resolve or --reopen.");
   if (reply !== undefined && (typeof reply !== "string" || !reply.trim())) fail("The reply is empty.");
   if (reply === undefined && !resolve && !reopen) fail("Say what to do with the comment: --reply, --resolve or --reopen.");
@@ -185,7 +202,9 @@ export function changeComment(root, id, { reply, resolve, reopen, width, by: who
       delete comment.changed;
       comment.status = "open";
       delete comment.closed;
-      if (project.items.find((i) => i.target === found.target)?.widths.slice(1).some((w) => w.width === width)) comment.width = width;
+      const item = project.items.find((i) => i.target === found.target);
+      if (item?.widths.slice(1).some((w) => w.width === width)) comment.width = width;
+      if (item && isLater(item, theme)) comment.theme = theme;
       data.comments = [...data.comments.filter((c) => c !== comment), comment];
     }
     if (resolve || reopen) {
@@ -576,8 +595,8 @@ function approveOne(root, project, item, { said, page, id, choice }) {
   const { [target]: _, ...approvals } = project.approvals;
   // What was compared is what is recorded, also when an editor writes in the same moment.
   const after = official ? load(root) : project;
-  const { hash, uses: used } = after.items.find((i) => i.target === final);
-  writeJson(root, path.join(root, "approvals.json"), { ...approvals, [final]: { id, hash, uses: used, at: now(), ...by({ said, page }), ...(official ? { replaced: true } : {}), ...(choice ? { choice } : {}), ...(project.approvals[final] ? { previous: chain(project.approvals[final]) } : {}) } });
+  const { hash, uses: used, themes } = after.items.find((i) => i.target === final);
+  writeJson(root, path.join(root, "approvals.json"), { ...approvals, [final]: { id, hash, uses: used, ...(themes.length ? { themes } : {}), at: now(), ...by({ said, page }), ...(official ? { replaced: true } : {}), ...(choice ? { choice } : {}), ...(project.approvals[final] ? { previous: chain(project.approvals[final]) } : {}) } });
   const news = item.kind === "screen" ? uses(project, item).filter((c) => project.items.find((i) => i.target === c).situation !== "approved") : [];
   return { id, target: final, replaced: official ? target : null, kept, notApprovedYet: news, unused: official ? unused(after).filter((f) => !before.has(f)) : [] };
 }
