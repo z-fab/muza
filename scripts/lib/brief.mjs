@@ -98,6 +98,7 @@ function textOf({ principles, widths, foundations, components, refused, place },
 
   const target = !name ? "<board>" : place.kind === "system" ? (place.id.startsWith(PRINCIPLES) ? "system" : place.id) : place.id;
   const steps = [
+    ...(name ? [] : [["Start with a proposal", "what is new, and the user did not choose yet, is two or three options in a proposal; the screens come after the choice"]]),
     [`Read ${GUIDE}`, "how to decide what to draw; the files are as in " + FORMAT],
     [`muza shot ${target.startsWith("~") ? target.slice(1) : target}`, "look at it in every width before the user does; --hover, --focus and --click show the states"],
     ["muza check", "what is wrong in the files"],

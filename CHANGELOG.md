@@ -1,10 +1,11 @@
 # muza plugin changelog
 
-## Unreleased
+## 0.16.2 - 2026-12-31
 
 - **The notices have a tone.** What needs attention is yellow, as when the canvas has no connection, and what went wrong is red, in the light and in the dark theme.
 - The logo beside the name of the project has its own yellow, as in the conversations.
 - The ring of a button that waits is in its center.
+- **What is new starts as a proposal.** The agent draws options for you to choose before it makes the screens, unless you say that you want none.
 
 ## 0.16.1 - 2026-12-31
 

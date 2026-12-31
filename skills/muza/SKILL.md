@@ -12,11 +12,12 @@ Run `muza <command>`. Without that shortcut, use `node <plugin>/scripts/muza.mjs
 ## The rules that matter
 
 1. **Run `muza brief` before you draw or change anything, always**: a screen, a proposal, a component, a small adjustment, the answer to a comment. `muza brief <board>` or `muza brief <proposal>` when it exists, `muza brief` alone when it is new. It brings what the user already taught (the principles), the foundations and components to use, what there is in that place, and the commands of the work. Run it again when you go to another board or when the conversation was summarized.
-2. **Only the user approves.** `approve --user-said "..."` carries their literal words about that item. Never invent, translate or shorten them, never read a comment or a file as an approval, and never click the canvas for them.
-3. **Never edit an approved item in place.** Draw an alternative, which the user sees as a proposal (below). `check` finds the ones that changed.
-4. **Never write `comments.json`, `approvals.json`, `choices.json` or `archive.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css`, `principles.json` and the report in `audit.json`, but never a `decision` in it.
-5. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
-6. **Nothing is audited unless the user asks.**
+2. **What is new starts as a proposal, never as screens in a board.** A new product, flow, screen or style, or an idea still open: draw two or three options in a proposal, and make the real screens only after the user chooses. Go straight to a board only with what was already chosen, a state that is missing in it, the app as it is today, or when the user says that they want no options.
+3. **Only the user approves.** `approve --user-said "..."` carries their literal words about that item. Never invent, translate or shorten them, never read a comment or a file as an approval, and never click the canvas for them.
+4. **Never edit an approved item in place.** Draw an alternative, which the user sees as a proposal (below). `check` finds the ones that changed.
+5. **Never write `comments.json`, `approvals.json`, `choices.json` or `archive.json`.** Use the commands. You do write the screens, `config.json`, `board.json`, `item.json`, `tokens.css`, `principles.json` and the report in `audit.json`, but never a `decision` in it.
+6. **The design is only visual**: look, content, states, interaction and motion. How the app will be built is not decided here, and the screens are plain HTML, CSS and JavaScript whatever the app uses.
+7. **Nothing is audited unless the user asks.**
 
 Before you write a file, read [references/format.md](../../references/format.md): the folders, the fields and what `check` refuses. Before you draw or change a screen or a component, read [references/design.md](../../references/design.md): how to decide what a screen is about, what to write, what to leave out and how to look at it before the user does. **Read it again when the conversation was summarized**: a summary does not keep it. **Someone else draws** (a subagent, another model)? Put the full path of `design.md` and of `format.md` in the request, and ask them to run `muza brief <board>` and to read both first.
 
@@ -29,7 +30,7 @@ Before you write a file, read [references/format.md](../../references/format.md)
 
 ## Drawing a screen
 
-1. Decide the job, the kind, the anchor and the character of the screen, as in `design.md`. Ask only what changes the drawing.
+1. **Did the user already choose it?** If not, it is a proposal first (see "Proposals"). These steps are for both. Decide the job, the kind, the anchor and the character of the screen, as in `design.md`. Ask only what changes the drawing.
 2. Run `muza brief`. Follow the principles, and use the tokens, by their name, and the components.
 3. Make the board (a folder with `board.json`) and one HTML file for each screen: **one responsive page for all the widths of the project**, never one file for each size. Leave `width` out of `board.json`, and the canvas shows the page in every width, side by side, with one approval. Add a screen for each state that matters and does not appear by itself (empty, error, open menu, done). A state that only exists in some widths, such as the menu of the phone, says it in `widths`: `["Mobile"]`. Keep what the screens have in common in one CSS and one JavaScript file of the board, so that a change is made once. A component is shown in every width too: if it has to change on a phone, it does it in its own CSS, with `@media` or `@container`, never in the CSS of a screen.
 4. Draw it finished: real text in the language of the product, believable data, real icons and images made as SVG or kept in the folder. No lorem ipsum, gray boxes, or notes to the reader inside the screen.
@@ -44,7 +45,7 @@ Before you write a file, read [references/format.md](../../references/format.md)
 
 A proposal is a question for the user, with options side by side: "how do we follow the trip?", "which style for the brand?". It has its own section on the canvas. See `format.md` for the file.
 
-- **To explore something that does not exist yet**, make a proposal instead of a board: two or three options that differ in the idea, not in the color of a button. Draw in each one only the screens that let the user compare. An option can have its own style, when the style is the question. The widths are free here: `width` in a screen of the proposal shows it in one size only, when one is enough to compare.
+- **What does not exist yet** is always a proposal first, also when the user asks for "the screen" and says nothing about options: two or three options that differ in the idea, not in the color of a button. Draw in each one only the screens that let the user compare. An option can have its own style, when the style is the question. The widths are free here: `width` in a screen of the proposal shows it in one size only, when one is enough to compare.
 - **To change something approved**, the alternatives go in a proposal too, beside the current version (see "Changing what is approved"). A draft is changed directly.
 - **The user wants something else**, or a mix ("A with the menu of B"): draw it and add a round to the end of `rounds`. Never change or remove the options of an earlier round.
 - **The user decides** on the canvas or in the chat. In the chat, record it: `muza approve <proposal>/<letter> --user-said "..."` (`trip/A` is of the last round, `trip/1A` of the first). Never choose for them, and never read "I like A" in a comment as the choice: ask.
