@@ -37,7 +37,7 @@ export function canvas(s) {
   <main class="stage m-${s.mode || "move"}${s.page ? " bare" : ""}${won.length ? " decided" : ""}" id="stage" aria-label="Canvas" data-mk="canvas">
     <div id="areas"></div><div id="world"></div><div id="over"><div id="marks"></div>${s.box ? `<div id="pop" role="dialog" class="${s.box.kind || ""}" data-mk="box">${s.box.html}</div>` : ""}</div>
     ${s.page ? `<section id="page" aria-label="Princípios" data-mk="page">${s.page}</section>` : ""}
-    ${proto ? protoBar(proto) : frames.length ? bar({ mode: s.mode, resolved: s.resolved, showing: s.showing }) : ""}
+    <div class="foot">${proto ? protoBar(proto) : frames.length ? bar({ mode: s.mode, resolved: s.resolved, showing: s.showing }) : ""}</div>
     ${s.panel ? `<section id="panel" data-mk="panel">${s.panel}</section>` : ""}${s.extra || ""}
   </main>
 </div>${s.dialog || ""}`;
