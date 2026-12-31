@@ -8,7 +8,7 @@
 /* A button that waits for the server keeps its size. */
 [aria-disabled=true]{opacity:.45;cursor:default}
 [aria-busy=true],.btn.main[aria-busy=true]{position:relative;color:transparent;cursor:progress;opacity:1}
-[aria-busy=true]::after{content:"";position:absolute;left:calc(50% - 7px);top:calc(50% - 7px);width:14px;height:14px;border:2px solid var(--ink2);border-top-color:transparent;border-radius:50%;animation:turn .8s linear infinite}
+[aria-busy=true]::after{content:"";box-sizing:border-box;position:absolute;left:calc(50% - 7px);top:calc(50% - 7px);width:14px;height:14px;border:2px solid var(--ink2);border-top-color:transparent;border-radius:50%;animation:turn .8s linear infinite}
 .main[aria-busy=true]::after{border-color:var(--bg);border-top-color:transparent}
 @media(prefers-reduced-motion:reduce){[aria-busy=true]::after,#starting{animation:none}.frame.loading::before{display:none}.frame iframe{transition:none}}
 .link{text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;color:var(--ink);text-align:left}

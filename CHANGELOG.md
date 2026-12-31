@@ -4,6 +4,7 @@
 
 - **The notices have a tone.** What needs attention is yellow, as when the canvas has no connection, and what went wrong is red, in the light and in the dark theme.
 - The logo beside the name of the project has its own yellow, as in the conversations.
+- The ring of a button that waits is in its center.
 
 ## 0.16.1 - 2026-12-31
 
