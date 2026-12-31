@@ -1,5 +1,9 @@
 # muza plugin changelog
 
+## 0.16.1 - 2026-12-31
+
+- **The bars at the bottom stay whole beside a panel.** With the notes or the comments open in a narrow window, the bar went out of the window on the left. Now it leaves out words by the room that the panel leaves, and stays in the middle of it.
+
 ## 0.16.0 - 2026-12-31
 
 - **Correct and delete comments.** A pencil is beside what you wrote and the agent did not answer yet. The bin takes a whole conversation away, or only your last answer, with an Undo. The other comments keep their numbers, and a deleted number is not used again.

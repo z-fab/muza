@@ -253,7 +253,9 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 .acts .btn.main:hover{background:var(--ink)}
 
 /* == toolbar */
-.bar{position:absolute;left:calc((100% - var(--covered,0px))/2);bottom:16px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px);z-index:4;display:flex;align-items:center;gap:2px;background:var(--bg);border-radius:10px;padding:4px;box-shadow:0 0 0 1px var(--line2),var(--shadow)}
+/* The room that the panel leaves: the bars stay in the middle of it, and it says what they have to leave out. */
+.foot{position:absolute;left:0;right:var(--covered,0px);bottom:0;z-index:4;container-type:inline-size}
+.bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px);display:flex;align-items:center;gap:2px;background:var(--bg);border-radius:10px;padding:4px;box-shadow:0 0 0 1px var(--line2),var(--shadow)}
 .bar .text[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #resolved{display:inline-flex;align-items:center;gap:4px;width:auto;padding:0 6px;font-size:12px;font-variant-numeric:tabular-nums}
 #resolved[hidden]{display:none}
@@ -281,7 +283,8 @@ body.proto{grid-template-columns:minmax(0,1fr)}
 #menu [aria-current=true] b{font-weight:600}
 #menu small{font-size:12px;color:var(--ink3);font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){#proto{transition:none}}
-@container (max-width:620px){#proto [data-mode] span{display:none}#where{max-width:140px}#port span{display:none}}
+@container (max-width:620px){#proto [data-mode] span{display:none}#where{max-width:140px;flex:0 1 auto;min-width:0}#port span{display:none}}
+@container (max-width:400px){#proto .gap{margin:0}#proto #back:disabled,#where span{display:none}}
 
 /* == pin */
 .target{border:1.5px solid var(--pin);background:color-mix(in srgb,var(--pin) 9%,transparent);pointer-events:none!important;border-radius:2px}
