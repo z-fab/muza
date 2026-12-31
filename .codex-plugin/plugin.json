@@ -1,6 +1,6 @@
 {
   "name": "muza",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Keeps the design of a project inside its repository: a Design System and high fidelity screens in plain HTML, made by the agent, seen on a local canvas, commented and approved by the user.",
   "author": {
     "name": "Fabricio Zillig"

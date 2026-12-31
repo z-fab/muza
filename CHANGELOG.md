@@ -1,6 +1,6 @@
 # muza plugin changelog
 
-## Unreleased
+## 0.15.0 - 2026-12-30
 
 - **The agent says what changed.** `muza comment <board>/<screen> --changed "…" --on <name>` leaves a pin on the element, for what no comment asked for. It is the logo of Muza, and its eye follows the mouse. It leaves with "Seen" or when the screen is approved, and both can be undone. It does not count as an open comment. An answer of the user makes it one.
 - In the conversations, the agent is "Muza", with the logo beside the name. The user has the icon of a person.
