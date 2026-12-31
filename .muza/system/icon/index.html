@@ -12,11 +12,11 @@
 <body>
 <script type="module">
 import { sheet } from "../sheet.mjs";
-import { EYE, ICONS, LOGO, MUZA, YOU, icon } from "./part.mjs";
+import { EYE, ICONS, LOGO, YOU, icon } from "./part.mjs";
 
 const big = (svg, more = "") => svg.replace("<svg ", `<svg style="width:56px;height:56px;stroke:none;${more}" `);
 sheet([
-  ["Logo", { mk: "logo.side", html: big(LOGO, "color:var(--system)"), say: "Na lateral, com a cor do Design System" }, { mk: "logo.muza", html: big(MUZA), say: "Ao lado do nome da Muza" }, { mk: "logo.eye", html: `<div class="pin tell" style="margin:0;width:56px;height:56px">${EYE}</div>`, say: "O olho, nos pinos do que mudou" }, { mk: "logo.you", html: `<div class="msg"><div style="margin:0">${YOU}</div></div>`, say: "O usuário" }],
+  ["Logo", { mk: "logo.side", html: big(LOGO), say: "Na lateral e ao lado do nome da Muza" }, { mk: "logo.eye", html: `<div class="pin tell" style="margin:0;width:56px;height:56px">${EYE}</div>`, say: "O olho, nos pinos do que mudou" }, { mk: "logo.you", html: `<div class="msg"><div style="margin:0">${YOU}</div></div>`, say: "O usuário" }],
   ["Ícones", ...Object.keys(ICONS).map((name) => ({ mk: `icon.${name}`, html: `<span style="display:grid;place-items:center;width:72px">${icon(name)}</span>`, say: `<span class="mono" style="display:block;width:72px;text-align:center;overflow-wrap:anywhere">${name}</span>` }))],
 ], ["16 por 16, com traço de 1.4 e a cor do texto.", "Sempre com nome para leitor de tela quando está sozinho em um botão."], ["Desenhado dentro de uma tela: peça pelo nome.", "Antes de cada título."]);
 </script>

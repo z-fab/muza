@@ -20,7 +20,7 @@ export const ICONS = {
 export const icon = (name) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[name]}</svg>`;
 export const deviceOf = (width) => (width < 600 ? "phone" : width < 1000 ? "tablet" : "desktop");
 // O logo na lateral, com a cor do texto.
-export const LOGO = '<svg aria-hidden="true" viewBox="18 18 124 124"><path fill-rule="evenodd" d="M31 129V80A49 49 0 1 1 80 129ZM53 78A29 29 0 1 0 111 78A29 29 0 1 0 53 78Z" fill="currentColor"/><circle cx="91" cy="69" r="13" fill="currentColor"/></svg>';
+export const LOGO = '<svg viewBox="0 0 160 160" aria-hidden="true"><rect width="160" height="160" rx="36" fill="#e9c65f"/><path fill-rule="evenodd" d="M31 129V80A49 49 0 1 1 80 129ZM53 78A29 29 0 1 0 111 78A29 29 0 1 0 53 78Z" fill="#171614"/><circle cx="91" cy="69" r="13" fill="#171614"/></svg>';
 // O logo ao lado do nome da Muza, a pessoa ao lado do nome do usuário e o olho dos pinos do que mudou.
 export const MUZA = '<svg class="muza" aria-hidden="true" viewBox="0 0 160 160"><rect width="160" height="160" rx="36" fill="#e9c65f"/><path fill-rule="evenodd" d="M31 129V80A49 49 0 1 1 80 129ZM53 78A29 29 0 1 0 111 78A29 29 0 1 0 53 78Z" fill="#171614"/><circle cx="91" cy="69" r="13" fill="#171614"/></svg>';
 export const YOU = '<svg class="you" aria-hidden="true" viewBox="0 0 16 16"><rect width="16" height="16" rx="3.6"/><path d="M8 3.2a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8ZM3.4 12.8c0-2.2 2-3.6 4.6-3.6s4.6 1.4 4.6 3.6Z"/></svg>';

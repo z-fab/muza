@@ -27,5 +27,93 @@
     },
     "at": "2026-12-31T17:50:00.126Z",
     "by": "page"
+  },
+  "system/label": {
+    "id": "01170acc4de3",
+    "hash": "3d717f41a9a800bb",
+    "uses": {
+      "system/base.css": "611763a9af2a99a9",
+      "system/sheet.css": "05b2573ccb1a605c",
+      "system/sheet.mjs": "8616aee933815b22"
+    },
+    "at": "2026-12-31T17:51:36.973Z",
+    "by": "page"
+  },
+  "system/pin": {
+    "id": "49e4f0c9cc7b",
+    "hash": "c64c89f5bf5b4693",
+    "uses": {
+      "system/base.css": "611763a9af2a99a9",
+      "system/sheet.css": "05b2573ccb1a605c",
+      "system/sheet.mjs": "8616aee933815b22"
+    },
+    "at": "2026-12-31T17:53:02.572Z",
+    "by": "page"
+  },
+  "system/proposal": {
+    "id": "01c25518a4ab",
+    "hash": "eb569f650eb7cc15",
+    "uses": {
+      "system/base.css": "611763a9af2a99a9",
+      "system/sheet.css": "05b2573ccb1a605c",
+      "system/sheet.mjs": "8616aee933815b22"
+    },
+    "at": "2026-12-31T17:53:14.460Z",
+    "by": "page"
+  },
+  "system/rules": {
+    "id": "40022a6253ed",
+    "hash": "fdbaa81d27eda3a2",
+    "uses": {
+      "system/base.css": "611763a9af2a99a9",
+      "system/sheet.css": "05b2573ccb1a605c",
+      "system/sheet.mjs": "8616aee933815b22"
+    },
+    "at": "2026-12-31T17:53:28.080Z",
+    "by": "page"
+  },
+  "system/shortcuts": {
+    "id": "4d0cd74a761c",
+    "hash": "29913f36b20df34c",
+    "uses": {
+      "system/base.css": "611763a9af2a99a9",
+      "system/sheet.css": "05b2573ccb1a605c",
+      "system/sheet.mjs": "8616aee933815b22"
+    },
+    "at": "2026-12-31T17:53:30.592Z",
+    "by": "page"
+  },
+  "system/sidebar": {
+    "id": "74d6eae259b0",
+    "hash": "ad35955d75f8304f",
+    "uses": {
+      "system/base.css": "611763a9af2a99a9",
+      "system/sheet.css": "05b2573ccb1a605c",
+      "system/sheet.mjs": "8616aee933815b22"
+    },
+    "at": "2026-12-31T17:53:38.642Z",
+    "by": "page"
+  },
+  "system/status": {
+    "id": "5f1303145bca",
+    "hash": "cc76de97553097e7",
+    "uses": {
+      "system/base.css": "611763a9af2a99a9",
+      "system/sheet.css": "05b2573ccb1a605c",
+      "system/sheet.mjs": "8616aee933815b22"
+    },
+    "at": "2026-12-31T17:53:50.595Z",
+    "by": "page"
+  },
+  "system/toolbar": {
+    "id": "d1a31c0710de",
+    "hash": "d042be7a0f064836",
+    "uses": {
+      "system/base.css": "611763a9af2a99a9",
+      "system/sheet.css": "05b2573ccb1a605c",
+      "system/sheet.mjs": "8616aee933815b22"
+    },
+    "at": "2026-12-31T17:54:01.298Z",
+    "by": "page"
   }
 }

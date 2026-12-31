@@ -322,7 +322,7 @@ function placed(f, places, comes) {
 }
 function broke(f, message) {
   failures.set(f.info.key, { src: f.info.src, text: T.scriptError(String(message).slice(0, 300)) });
-  if (f.info.id === proto?.id) toast(failure(f.info), true);
+  if (f.info.id === proto?.id) toast(failure(f.info), true, "error");
   redo(false);
   sidebar();
 }
@@ -344,8 +344,8 @@ addEventListener("message", (e) => {
   else if (live && said.muza === "go" && typeof said.to === "string") {
     const to = destination(said.to.trim().split(/\s+/), proto, siblings(proto.id));
     if (to) visit(to.id);
-    else toast(T.deadLink);
-  } else if (live && said.muza === "deadlink") toast(T.deadLink);
+    else toast(T.deadLink, false, "warn");
+  } else if (live && said.muza === "deadlink") toast(T.deadLink, false, "warn");
   else if (live && said.muza === "step" && mode === "use" && ["click", "fill"].includes(said.kind) && [said.name, said.label].every((v) => typeof v === "string")) {
     const line = (text, most) => text.replace(/[\p{Cc}\s]+/gu, " ").trim().slice(0, most);
     proto.steps = withStep(proto.steps, { kind: said.kind, name: line(said.name, 200), label: line(said.label, 60) });
@@ -587,7 +587,7 @@ function talkAbout(place) {
   if (kind === "principle") return openBox({ kind: "new", whole: true, place, frame: "", about: `principles/${id}`, on: { target: ruleOf(id).target }, name: ruleOf(id).name });
   const group = kind === "option" ? board.rounds[id].options[n] : null;
   const frame = kind === "screen" ? id : group && board.id.startsWith("~") ? group.frames[0] : "";
-  if (kind === "screen" && frames.get(id).info.current) return toast(T.commentOption); // What there is now is commented on its own board.
+  if (kind === "screen" && frames.get(id).info.current) return toast(T.commentOption, false, "warn"); // What there is now is commented on its own board.
   const on = kind === "screen" ? { target: frames.get(id).info.target } : { target: board.id, ...(group ? { round: Number(id), option: Number(n) } : {}) };
   return openBox({ kind: "new", whole: true, place, frame, on, name: group?.name || nameOfWhole({ whole: true, frame }, board) });
 }
@@ -982,7 +982,8 @@ function stopEditing(c) {
   opened = { kind: "thread", id: c.id };
   if (!typed || typed === was) return;
   drafts.set(c.id, joined(drafts.get(c.id), typed));
-  toast((c.replies.at(-1)?.by ?? c.by) === "agent" ? T.answeredFirst : T.textKept, true);
+  const first = (c.replies.at(-1)?.by ?? c.by) === "agent";
+  toast(first ? T.answeredFirst : T.textKept, true, first ? "warn" : "");
 }
 function putBox() {
   if (!opened) return;
@@ -1216,6 +1217,7 @@ async function send(action, body) {
   if (!res.ok) throw Object.assign(new Error(answer.error), { stale: answer.code === "stale", code: answer.code });
   return answer;
 }
+const toneOf = (error) => (error.stale || error.code === "answered" ? "warn" : "error");
 const refused = (error, kept = "") => (error.stale ? T.stale : [T.failed, kept, error.message].filter(Boolean).join(" "));
 // The result of these is only known after the server moves the files: their button waits.
 async function write(action, body, button) {
@@ -1235,7 +1237,7 @@ async function write(action, body, button) {
   } catch (error) {
     quietly();
     if (T.stuckWhy[error.code]) return { stuck: error.code };
-    toast(refused(error));
+    toast(refused(error), false, toneOf(error));
     return null;
   } finally {
     wait("");
@@ -1295,7 +1297,7 @@ function undo(p, error) {
     if (opened?.id === p.on) opened = { kind: "thread", id: p.on, edit: p.body.message };
   } else if (left.text) drafts.set(p.on, joined(left.text, drafts.get(p.on)));
   update();
-  toast(error.code === "answered" ? T.answeredFirst : refused(error, left.text && T.textKept));
+  toast(error.code === "answered" ? T.answeredFirst : refused(error, left.text && T.textKept), false, toneOf(error));
   if (error.code === "answered") quietly();
 }
 function sendText() {
@@ -1334,7 +1336,7 @@ function isUnseen(ids) {
 }
 // The version before stays on the screen while the new one loads: nobody decides about what did not appear yet.
 async function approve(id, seen) {
-  if (isUnseen(ofSet(id).map((f) => f.info.id))) return toast(T.notShown);
+  if (isUnseen(ofSet(id).map((f) => f.info.id))) return toast(T.notShown, false, "warn");
   const { info } = frames.get(id);
   const done = await act("approve", { target: info.target, seen });
   if (done) toast([T.approvedNow(info.name), done.closed && T.resolvedNow(done.closed)].filter(Boolean).join(" "), { undo: info.target, decision: done.id });
@@ -1342,7 +1344,7 @@ async function approve(id, seen) {
 // What was on the screen when the user clicked is what they decide about.
 function askOption(n) {
   const g = groupsOf(board).filter((x) => !x.current)[n];
-  if (isUnseen(g.frames)) return toast(T.notShown);
+  if (isUnseen(g.frames)) return toast(T.notShown, false, "warn");
   const infos = g.frames.map((id) => frames.get(id).info);
   const wish = { proposal: board.id, round: roundOf(board), option: n, seen: Object.fromEntries(infos.map((i) => [i.target, i.seen])) };
   // A change in the Design System says first which screens it reaches.
@@ -1391,7 +1393,7 @@ async function fileBoard() {
 /* ---------- modes ---------- */
 const MODE_NAMES = ["move", "comment", "use"];
 function setMode(next) {
-  if (next === "comment" && isClosed(board)) return toast(whyClosed(board));
+  if (next === "comment" && isClosed(board)) return toast(whyClosed(board), false, "warn");
   mode = next;
   for (const m of MODE_NAMES) stage.classList.toggle(`m-${m}`, m === mode);
   for (const b of document.querySelectorAll(".bar [data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === mode);
@@ -1703,9 +1705,10 @@ function emptyState() {
 }
 let hiding;
 // "undo" is what the notice can take back. It waits longer, and does not leave while the pointer is on it.
-function toast(text, stay = false) {
+function toast(text, stay = false, tone = "") {
   const { undo: target, name = "", decision = "", unsee: change, restore: kept } = stay || {};
   const box = $("#toast");
+  box.className = tone;
   box.innerHTML = `<span>${esc(text)}</span>${target ? `<button data-undo="${esc(target)}" data-name="${esc(name)}" data-decision="${esc(decision || "")}">${T.undo}</button>` : change ? `<button data-unsee="${esc(change)}">${T.undo}</button>` : kept ? `<button data-restore>${T.undo}</button>` : ""}`;
   box.hidden = false;
   clearTimeout(hiding);
@@ -1813,7 +1816,7 @@ function failing(error) {
   if (error === OFFLINE) return;
   console.error(error);
   failed = true;
-  if (ready) return toast(`${T.notUpdated} ${error.message}`, true);
+  if (ready) return toast(`${T.notUpdated} ${error.message}`, true, "error");
   data = null; // The next try starts again.
   if (T === WORDS.en && navigator.language.startsWith("pt")) T = WORDS.pt; // The language of the project is not known yet.
   $("#starting").hidden = true;
@@ -1910,7 +1913,7 @@ function listen() {
       quietly();
     };
     events.onerror = () => {
-      if (!lost) toast(T.lost, true);
+      if (!lost) toast(T.lost, true, "warn");
       lost = true;
       if (events.readyState === EventSource.CLOSED) setTimeout(connect, 2000); // Some browsers give up.
     };
@@ -1981,7 +1984,7 @@ const drop = (e) => {
   stage.classList.remove("drag");
   if (moved || !pick || e.type !== "pointerup") return hover();
   // What was already typed goes along to the new point.
-  if (mode === "comment" && frames.get(frameAt(toWorld(cam, ...spot(e))))?.info.current) return toast(T.commentOption);
+  if (mode === "comment" && frames.get(frameAt(toWorld(cam, ...spot(e))))?.info.current) return toast(T.commentOption, false, "warn");
   if (mode === "comment" && under(spot(e))) return pointed(spot(e)).then((place) => place && mode === "comment" && openBox({ kind: "new", ...place, steps: proto ? [...proto.steps] : [] }));
   if (opened && !(opened.kind === "new" && drafts.get("new"))) openBox(null);
   if (mode !== "comment" && !proto) select(id);
@@ -2062,7 +2065,7 @@ const copy = async (text) => {
     await navigator.clipboard.writeText(text);
     toast(T.copied);
   } catch {
-    toast(`${T.notCopied} ${text}`, true);
+    toast(`${T.notCopied} ${text}`, true, "error");
   }
 };
 function open(target) {

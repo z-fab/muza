@@ -1,6 +1,6 @@
 .side{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
 .project{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 16px;flex:none;border-bottom:1px solid var(--line)}
-.project>svg{width:28px;height:28px;stroke:none;color:var(--system)}
+.project>svg{width:28px;height:28px;stroke:none}
 .project b{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .project .icon+.icon{margin-left:-8px}
 .side nav{overflow:auto;padding:8px 8px 12px;flex:1;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}

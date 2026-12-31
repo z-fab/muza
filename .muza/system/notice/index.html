@@ -15,9 +15,9 @@ import { sheet } from "../sheet.mjs";
 import { empty, outdated, toast } from "./part.mjs";
 
 sheet([
-  ["Avisos", { mk: "notice.undo", stand: true, html: toast("Aprovado: Formulário.", true), say: "Com Desfazer, por 8 segundos" }, { mk: "notice.plain", stand: true, html: toast("Pedido copiado"), say: "Sem ação" }, { mk: "notice.offline", stand: true, html: toast("Sem conexão. Para voltar, rode: muza open"), say: "Fica até a conexão voltar" }, { mk: "notice.version", stand: true, html: outdated(), say: "No alto, até recarregar" }],
+  ["Avisos", { mk: "notice.undo", stand: true, html: toast("Aprovado: Formulário.", true), say: "Com Desfazer, por 8 segundos" }, { mk: "notice.plain", stand: true, html: toast("Pedido copiado"), say: "Sem ação" }, { mk: "notice.offline", stand: true, html: toast("Sem conexão. Para voltar, rode: muza open", false, "warn"), say: "Alerta: fica até a conexão voltar" }, { mk: "notice.error", stand: true, html: toast("O canvas não atualizou.", false, "error"), say: "Erro: fica até dar certo" }, { mk: "notice.version", stand: true, html: outdated(), say: "Alerta, no alto, até recarregar" }],
   ["Vazios", { mk: "notice.empty", stand: true, style: "width:480px;max-width:100%", html: empty({ title: "Este board ainda está vazio", text: "Envie este pedido ao seu agente para criar as primeiras telas.", request: "Desenhe com o Muza as telas do board Cartões." }) }],
-], ["Tudo que o usuário decide ou apaga tem Desfazer no aviso.", "Um vazio traz o pedido pronto para o agente."], ["Para um erro dentro de uma tela: ele fica no nome dela."]);
+], ["Tudo que o usuário decide ou apaga tem Desfazer no aviso.", "Amarelo para o que pede atenção; vermelho só para o que deu errado.", "Um vazio traz o pedido pronto para o agente."], ["Para um erro dentro de uma tela: ele fica no nome dela."]);
 </script>
 </body>
 </html>

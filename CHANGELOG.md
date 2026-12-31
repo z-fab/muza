@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## Unreleased
+
+- **The notices have a tone.** What needs attention is yellow, as when the canvas has no connection, and what went wrong is red, in the light and in the dark theme.
+- The logo beside the name of the project has its own yellow, as in the conversations.
+
 ## 0.16.1 - 2026-12-31
 
 - **The bars at the bottom stay whole beside a panel.** With the notes or the comments open in a narrow window, the bar went out of the window on the left. Now it leaves out words by the room that the panel leaves, and stays in the middle of it.
