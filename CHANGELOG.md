@@ -1,6 +1,6 @@
 # muza plugin changelog
 
-## Unreleased
+## 0.16.0 - 2026-12-31
 
 - **Correct and delete comments.** A pencil is beside what you wrote and the agent did not answer yet. The bin takes a whole conversation away, or only your last answer, with an Undo. The other comments keep their numbers, and a deleted number is not used again.
 - **What was resolved leaves the canvas.** A button beside Comment says how many there are and shows them. Resolving a comment has an Undo.
