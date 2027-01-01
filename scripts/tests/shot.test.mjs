@@ -62,7 +62,7 @@ test("a board, a screen, an element and the Design System, in real size", { skip
   put(repo, "boards/home/mobile.html", page('<div data-mk="tall" style="height:2000px">x</div><i data-mk="box" style="position:absolute;left:10px;top:1500px;width:50px;height:20px"></i>'));
   const out = folder(t);
   const [board, system, element] = await Promise.all([json(repo, "shot", "home", "--out", out), json(repo, "shot", "system", "--out", out), json(repo, "shot", "home/mobile", "--element", "box", "--out", out)]);
-  assert.deepEqual(board.data.shots.map((s) => [s.target, s.width, s.problems]), [["home/desktop", 1280, []], ["home/mobile", 390, []]]);
+  assert.deepEqual(board.data.shots.map((s) => [s.target, s.width, s.problems]), [["home/desktop", 1280, ['Contrast of 2.44:1, and the least is 4.5:1: "Go", in cta.']], ["home/mobile", 390, []]]);
   assert.ok(board.data.shots[1].height >= 2000);
   for (const s of [...board.data.shots, ...system.data.shots, ...element.data.shots]) assert.deepEqual(sizeOf(s), [s.width, s.height], s.target);
   assert.deepEqual(system.data.shots.map((s) => [s.target, s.width]), [["system/tokens", 1080], ["system/tokens", 390], ["system/button", 1080], ["system/button", 390]]);
@@ -275,4 +275,55 @@ test("the loop of a ResizeObserver is told, on opening, after a click and when t
   for (const problems of told("fails")) assert.match(problems.join(), /TypeError.*when the width of the window changes/);
   assert.deepEqual([...told("click"), ...told("right")], [[], [], [], []]);
   for (const s of clicked.data.shots) assert.match(s.problems.join(), /ResizeObserver loop/);
+});
+
+test("a text that is cut and one that is hard to read are told, with the element and the measure", { skip }, async (t) => {
+  const repo = await project(t);
+  const LONG = "A very long name that does not fit";
+  const box = "width:80px;white-space:nowrap;overflow:hidden";
+  const screens = {
+    cut: `<p data-mk="wide" style="${box}">${LONG}</p><div data-mk="tall" style="width:200px;height:30px;overflow:hidden">${"Many words in a low box. ".repeat(6)}</div>
+      <div data-mk="outer" style="width:80px;overflow:hidden"><b data-mk="inner" style="white-space:nowrap">${LONG}</b></div><input data-mk="field" style="width:60px" value="${LONG}">`,
+    whole: `<p style="${box};text-overflow:ellipsis">${LONG}</p><p style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;width:90px">${LONG}</p>
+      <div style="width:80px;overflow-x:auto;white-space:nowrap">${LONG}</div><div style="width:120px;overflow:hidden"><div style="overflow-x:auto;white-space:nowrap">${LONG}</div></div>
+      <span style="position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap">${LONG}</span><span style="position:absolute;clip:rect(0 0 0 0)">${LONG}</span><div style="height:0;overflow:hidden">${LONG}</div>
+      <div style="width:200px;overflow:hidden"><p style="animation:come 900ms both">Comes in</p></div><div style="width:60px;overflow:hidden"><span style="position:absolute;white-space:nowrap">${LONG}</span></div>
+      <p style="line-height:1;overflow:hidden;font-size:40px">Big gy</p><style>@keyframes come{from{transform:translateX(160px)}}</style>`,
+    faint: `<p data-mk="gray" style="color:#999">Gray text</p><p data-mk="half" style="opacity:.4">Half there</p><h1 data-mk="large" style="color:#aaa;font-size:32px">Large</h1>
+      <p data-mk="large.ok" style="color:#888;font-size:32px">Large and right</p><p data-mk="glass" style="background:#000;color:rgb(255 255 255/.3)">On black</p><input data-mk="typed" style="color:#bbb;background:#fff" value="Typed">`,
+    clear: `<p>Black</p><button style="color:transparent">Busy</button><button disabled style="color:#ccc">Off</button><label style="color:#ccc"><input type="checkbox" disabled>Off too</label><input style="color:#ccc" placeholder="Empty">
+      <p style="color:#fff;background:linear-gradient(#000,#333)">On a gradient</p><div style="position:relative"><svg viewBox="0 0 9 9" style="position:absolute;inset:0;width:100%;height:100%"><rect width="9" height="9"/></svg><p style="position:relative;color:#fff">On a drawing</p></div>`,
+    many: Array.from({ length: 8 }, (_, i) => `<p data-mk="m${i}" style="color:rgb(${150 + i * 5} ${150 + i * 5} ${150 + i * 5})">Text ${i}</p>`).join("") + `<div data-mk="list">${'<p style="color:#ddd">Row</p>'.repeat(3)}</div>`,
+    click: '<button data-mk="go">Go</button><p data-mk="late" hidden style="color:#bbb">Later</p><script>document.querySelector("button").onclick = () => { document.querySelector("p").hidden = false; };</script>',
+  };
+  put(repo, "boards/home/board.json", { name: "Home", screens: Object.keys(screens).map((id) => ({ id, name: id })) });
+  for (const [id, body] of Object.entries(screens)) put(repo, `boards/home/${id}.html`, page(`<style>body{background:#fff;color:#000}</style>${body}`));
+  const out = folder(t);
+  const [all, clicked, one] = await Promise.all([json(repo, "shot", "home", "--out", out), json(repo, "shot", "home/click", "--click", "go", "--out", out), json(repo, "shot", "home/faint", "--element", "gray", "--out", out)]);
+  const told = (id) => all.data.shots.filter((s) => s.target === `home/${id}`).map((s) => s.problems);
+  for (const problems of told("cut")) {
+    assert.equal(problems.length, 4, problems.join("\n"));
+    for (const at of [/^Text cut by \d+ px: "A very long .*", in wide\.$/, /^Text cut by \d+ px of its height: .* in tall\.$/, /, in inner\.$/, /, in field\.$/]) assert.ok(problems.some((p) => at.test(p)), `${at}\n${problems.join("\n")}`);
+  }
+  for (const problems of told("faint")) {
+    assert.deepEqual(problems.map((p) => p.match(/in ([\w.]+)\.$/)[1]).sort(), ["glass", "gray", "half", "large", "typed"]);
+    assert.ok(problems.includes('Contrast of 2.84:1, and the least is 4.5:1: "Gray text", in gray.'), problems.join("\n"));
+    assert.ok(problems.some((p) => /least is 3:1: "Large", in large/.test(p)));
+  }
+  assert.deepEqual([...told("whole"), ...told("clear"), ...told("click")], [[], [], [], [], [], []]);
+  for (const problems of told("many")) {
+    assert.equal(problems.length, 6);
+    assert.match(problems[0], /in list\. The same in 2 more there\.$/);
+    assert.equal(problems[5], "And 4 more texts with low contrast.");
+  }
+  for (const s of clicked.data.shots) assert.match(s.problems.join(), /"Later", in late/);
+  for (const s of one.data.shots) assert.deepEqual(s.problems.map((p) => p.slice(-8)), ["in gray."]);
+});
+
+test("the page of the tokens has no low contrast of its own", { skip }, async (t) => {
+  const repo = await project(t);
+  put(repo, "system/tokens.css", ":root{--color-ink:#111;--space-1:4px;--size-text:16px}@media (min-width:600px){:root{--space-1:8px;--size-text:18px}}");
+  const { data } = await json(repo, "shot", "system/tokens", "--out", folder(t));
+  assert.ok(data.shots.length);
+  for (const s of data.shots) assert.deepEqual(s.problems, []);
 });

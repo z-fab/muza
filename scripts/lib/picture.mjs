@@ -1,5 +1,7 @@
 // Takes the picture of one screen with a browser that is already open: "muza shot" gives it to the agent, and the canvas
 // shows it when the screen is far.
+import { tellTexts, textsOf } from "./texts.mjs";
+
 const TALLEST = 16000; // The browser does not draw a picture much taller than this.
 const QUIET = 500; // An app is ready when it asks for nothing during this time,
 const BUSY = 10000; // or after this one, if it never stops asking.
@@ -290,6 +292,8 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     const wide = await run(WIDE);
     if (wide) add(`The content goes ${wide.wide} px past the width of ${frame.width}${wide.where ? `, in ${wide.where}` : ""}.`);
     const box = asks.element ? await find(asks.element) : asks.scroll === undefined ? { x: 0, y: 0, width: frame.width, height } : { ...await run("({ x: scrollX, y: scrollY })"), width: frame.width, height };
+    // In an instant of an animation, a text can be on its way.
+    if (!half && !stopped) for (const line of tellTexts(await run(textsOf(asks.element)))) add(line);
     const measures = asks.element ? await run(looksOf(asks.element)) : null;
     const clip = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.x + box.width) - Math.floor(box.x), height: Math.ceil(box.y + box.height) - Math.floor(box.y), scale: 1 };
     if (!clip.width || !clip.height) throw Object.assign(new Error(`"${asks.element}" has no size.`), { known: true });

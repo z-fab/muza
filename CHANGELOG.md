@@ -1,5 +1,11 @@
 # muza plugin changelog
 
+## 0.18.0 - 2027-01-01
+
+- **`muza shot` tells the texts that are cut and the ones with low contrast**, with the element and the measure: 4.5:1, or 3:1 for large text. It leaves out what is on purpose, such as an ellipsis, what scrolls, a text for screen readers and a control that is off. Over a picture or a gradient it says nothing.
+- At most 5 of each kind under a picture, the worst first. Nothing is blocked: the agent fixes it, or says why it stays.
+- The gray of the page of the tokens is a little darker, to be easier to read.
+
 ## 0.17.2 - 2027-01-01
 
 - **`muza shot` tells the errors that only the canvas did.** The loop of a `ResizeObserver` is not an exception, so it passed without a word. Now it comes under the picture, with what to do. The photos of the canvas tell it too, so a screen says the same from far and from near.

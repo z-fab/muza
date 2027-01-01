@@ -68,7 +68,7 @@ export function specimen({ css, official = null, file, lang, script }) {
 html{background:#fff}body{margin:0;padding:56px 64px 72px;font:13px/1.45 system-ui,sans-serif;color:#1a1a1e;background:#fff}
 h2{margin:56px 0 20px;font-size:20px;font-weight:600;letter-spacing:-.01em}h2:first-child{margin-top:0}
 .token{min-width:0;overflow-wrap:anywhere}.token b{font:500 12px ui-monospace,Menlo,monospace}.token p{margin:3px 0 0;color:#5c5c66}
-.token p span{display:block}code{font:12px ui-monospace,Menlo,monospace}small{color:#77777f;font-size:12px;display:inline-block;min-width:44px}
+.token p span{display:block}code{font:12px ui-monospace,Menlo,monospace}small{color:#6b6b73;font-size:12px;display:inline-block;min-width:44px}
 .palette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px}
 .palette .sample{height:104px;margin-bottom:10px;display:flex;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgb(0 0 0/.1)}.sample i{flex:1;box-shadow:inherit;border-radius:0}
 .scale{display:grid;gap:20px}.scale .token{display:grid;grid-template-columns:260px minmax(0,1fr);gap:32px;align-items:center}
