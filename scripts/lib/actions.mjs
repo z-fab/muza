@@ -306,7 +306,8 @@ export function approve(root, target, { said, seen, page = false }) {
     if (named) return decideOn(root, project, { ...named, said });
     const item = project.items.find((i) => i.target === target) || fail(`There is no "${target}". What there is: ${project.items.map((i) => i.target).join(", ")}.`);
     const holder = listedIn(project, item);
-    if (holder) fail(`${target} is part of the option ${nameOf(holder.p, holder.round, holder.option)} of a proposal. It is the option that the user ${holder.p.rounds[holder.round].options[holder.option].change ? "approves" : "chooses"}.`);
+    // What already took the place of the official one is approved by itself when it changes later.
+    if (holder && (item.official || item.board === holder.p.id)) fail(`${target} is part of the option ${nameOf(holder.p, holder.round, holder.option)} of a proposal. It is the option that the user ${holder.p.rounds[holder.round].options[holder.option].change ? "approves" : "chooses"}.`);
     refuseArchived(project, item.board);
     refuseArchived(project, placeOf(project, item));
     if (page && seen !== look(item)) fail(`${target} changed after the page showed it. Look at it again.`, { code: "stale" });

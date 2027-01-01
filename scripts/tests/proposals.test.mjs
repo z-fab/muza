@@ -185,3 +185,46 @@ test("the stamp of a screen changes with its files, and not with the Design Syst
   assert.equal(after[0], desktop);
   assert.notEqual(after[1], mobile);
 });
+
+test("what took the place of the official one by a proposal is approved again by itself", async (t) => {
+  const repo = await project(t);
+  alternatives(repo);
+  const said = ["--user-said", "ok"];
+  assert.equal((await run(repo, "approve", "fresh/A", ...said)).code, 0);
+  const situation = (target) => load(root(repo)).items.find((i) => i.target === target).situation;
+  const change = () => { for (const id of ["desktop", "mobile"]) put(repo, `boards/home/${id}.html`, page(`<h1 data-mk="title">${id}, later</h1>`)); };
+  change();
+  assert.equal(situation("home/desktop"), "changed");
+  const again = await run(repo, "approve", "home/desktop", ...said);
+  assert.equal(again.code, 0, again.err);
+  assert.equal(situation("home/desktop"), "approved");
+  // On the page too.
+  const frame = (await (await state(t, repo))()).boards.flatMap((b) => b.frames).find((f) => f.target === "home/mobile");
+  approve(root(repo), "home/mobile", { page: true, seen: frame.seen });
+  assert.equal(situation("home/mobile"), "approved");
+  // Undoing takes back only this approval, and the one of the proposal is there again.
+  for (const target of ["home/mobile", "home/desktop"]) undo(root(repo), target, { page: true });
+  assert.equal(situation("home/desktop"), "changed");
+  assert.equal(readJson(repo, "choices.json").fresh.option, 0);
+  assert.equal(readJson(repo, "approvals.json")["home/desktop"].choice, "fresh");
+  // With the archive too, which is only about the proposal.
+  assert.equal((await run(repo, "approve", "fresh", "--archive", ...said)).code, 0);
+  assert.equal((await run(repo, "approve", "home/desktop", ...said)).code, 0);
+});
+test("one that gains the second theme after a proposal is approved again", async (t) => {
+  const repo = await project(t);
+  alternatives(repo);
+  await run(repo, "approve", "fresh/A", "--user-said", "ok");
+  put(repo, "config.json", { ...readJson(repo, "config.json"), themes: ["light", "dark"] });
+  const r = await run(repo, "approve", "home/mobile", "--user-said", "ok");
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(readJson(repo, "approvals.json")["home/mobile"].themes, ["light", "dark"]);
+});
+test("an alternative that waits for the user, or a screen of the proposal, is not approved by itself", async (t) => {
+  const repo = await project(t);
+  trip(repo, ROUNDS);
+  alternatives(repo);
+  for (const target of ["home/desktop-b", "trip/c"]) assert.match((await run(repo, "approve", target, "--user-said", "ok")).err, /is part of the option/);
+  await run(repo, "approve", "trip/A", "--user-said", "ok");
+  assert.match((await run(repo, "approve", "trip/c", "--user-said", "ok")).err, /is part of the option/);
+});

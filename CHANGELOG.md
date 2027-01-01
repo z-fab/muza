@@ -1,5 +1,9 @@
 # muza plugin changelog
 
+## 0.17.1 - 2027-01-01
+
+- **What a proposal put in place can be approved again.** A screen or a component that took the place of the old one by a proposal, and changed later or gained a theme, was refused: Muza sent you to the proposal, which was already decided. Now it is approved by itself, and undoing it goes back to the approval of the proposal. An alternative that waits for your choice is still approved only in its proposal.
+
 ## 0.17.0 - 2026-12-31
 
 - **Light and dark.** A project says its themes when it starts, as it does with the widths: `muza init --themes light,dark`. On the canvas, a button beside each width, or the D key, changes the theme of all the screens in the same place and zoom. The prototype has it in its bar. Each component shows the two, side by side. The theme of the canvas is another thing, and stays as it is.
