@@ -77,6 +77,10 @@ export async function shot(root, target, { click = [], hover, focus, element, ou
     const frames = found.flatMap((frame) => instants.map((ms) => ({ frame, ms: ms === undefined ? undefined : Number(ms) })));
     browser = await launch(findBrowser());
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+    const othersOf = (frame) => {
+      const others = all.filter((f) => alike(f, frame) && f.width !== frame.width).map((f) => f.width);
+      return others.length ? others : [frame.width - 40];
+    };
     const isDark = (frame) => dark || (both && frame.theme === "dark");
     const state = [...click.map((n) => `click-${n}`), hover && `hover-${hover}`, focus && `focus-${focus}`, scroll !== undefined && `scroll-${scroll}`, still && "reduced-motion", element].filter(Boolean);
     const slug = (text) => text.replace(/[^\w.-]+/g, "-").slice(0, 120);
@@ -87,7 +91,7 @@ export async function shot(root, target, { click = [], hover, focus, element, ou
       for (const [i, { frame, ms }] of queue) {
         const name = path.join(folder, `${slug([frame.target, ...(width || app || frame.ports > 1 ? [frame.width] : []), ...(isDark(frame) ? ["dark"] : []), ...state].join("--"))}${ms === undefined ? "" : `--at-${ms}`}.png`);
         const late = new Promise((resolve) => { setTimeout(resolve, PATIENCE, { target: frame.target, file: null, problems: [`No picture: it took more than ${PATIENCE / 1000} seconds.`] }).unref(); });
-        const taken = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element, scroll, at: ms, dark: frame.theme ? frame.theme === "dark" : dark, still }, after: app ? null : after, keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
+        const taken = await Promise.race([take(browser, frame, { url: server?.url || app.src, files: data.files, asks: { click, hover, focus, element, scroll, at: ms, dark: frame.theme ? frame.theme === "dark" : dark, still }, after: app ? null : after, widths: app || element ? [] : othersOf(frame), keep: (data) => { fs.writeFileSync(name, data); return name; } }), late]);
         shots[i] = Object.assign(taken, frame.port && frame.ports > 1 ? { port: frame.port } : {}, both && frame.theme ? { theme: frame.theme } : {}); // The same object: how it moves is said later.
       }
     };

@@ -1,5 +1,10 @@
 # muza plugin changelog
 
+## 0.17.2 - 2027-01-01
+
+- **`muza shot` tells the errors that only the canvas did.** The loop of a `ResizeObserver` is not an exception, so it passed without a word. Now it comes under the picture, with what to do. The photos of the canvas tell it too, so a screen says the same from far and from near.
+- After the picture, `muza shot` changes the width with the screen open, and says what breaks there.
+
 ## 0.17.1 - 2027-01-01
 
 - **What a proposal put in place can be approved again.** A screen or a component that took the place of the old one by a proposal, and changed later or gained a theme, was refused: Muza sent you to the proposal, which was already decided. Now it is approved by itself, and undoing it goes back to the approval of the proposal. An alternative that waits for your choice is still approved only in its proposal.

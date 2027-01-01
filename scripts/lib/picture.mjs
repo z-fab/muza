@@ -41,6 +41,9 @@ const focusOn = (name) => `(() => {
 })()`;
 // On the canvas frame.js tells the page where the elements are. Here the screen is the page, and hears itself.
 const PLACES = `addEventListener("message", (e) => { if (e.source === window && e.data?.muza === "places") window.__muza = e.data.list; });`;
+// Some errors are no exception, as the loop of a ResizeObserver: the browser only tells the page, as it does on the canvas.
+const HEARS = `addEventListener("error", (e) => { if (e.message && !e.error) window.__muzaHeard?.(String(e.message)); }, true);`;
+const LOOP = " An observer changed the size of what it watches. Watch another element, or make the change in requestAnimationFrame.";
 // Only in "muza shot": it knows if something moves, and stops the screen in an instant.
 const CLOCK = `(() => {
   const next = window.requestAnimationFrame.bind(window);
@@ -151,9 +154,11 @@ const WIDE = `(() => {
 
 // "keep" gets the picture. "half" makes it half the size, and with it comes where the elements are.
 // "after" gets what is left to do when no other screen is running: seeing if this one moves well.
-export async function take(browser, frame, { url, files, asks = { click: [] }, keep, half = false, after = null }) {
+export async function take(browser, frame, { url, files, asks = { click: [] }, keep, half = false, after = null, widths = [] }) {
   const problems = [];
   const add = (text) => { if (!problems.includes(text)) problems.push(text); };
+  let turning = false; // While the width changes, after the picture.
+  const broke = (text, how = "") => { if (!problems.some((p) => p.startsWith(text))) add(`${text}${turning ? " It happens when the width of the window changes." : ""}${how}`); };
   const clean = (text) => String(text).replaceAll(`${new URL(url).origin}${files}`, "").replace(/(^|\s)(?:light|dark)\/(?=boards\/|system\/)/g, "$1").replaceAll(/[?&](?:of|h|v)=[\w-]*/g, "").split("\n")[0].slice(0, 300);
   if (!frame.src) return { target: frame.target, file: null, problems: [frame.problems[0] || "Its file does not exist."] };
   const own = `${new URL(url).origin}${files}`;
@@ -178,7 +183,8 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     } else if (method === "Page.loadEventFired") opened();
     // A screen that tried to leave while it was being read never says that it loaded, only that it stopped.
     else if (method === "Page.frameStoppedLoading" && !frame.app && p.frameId === main) setTimeout(opened, 1000).unref();
-    else if (method === "Runtime.exceptionThrown") add(`Error in a script: ${clean(p.exceptionDetails.exception?.description || p.exceptionDetails.text)}`);
+    else if (method === "Runtime.exceptionThrown") broke(`Error in a script: ${clean(p.exceptionDetails.exception?.description || p.exceptionDetails.text)}`);
+    else if (method === "Runtime.bindingCalled" && p.name === "__muzaHeard") broke(`Error in a script: ${clean(p.payload)}`, !half && /^ResizeObserver loop/.test(p.payload) ? LOOP : "");
     else if (method === "Runtime.consoleAPICalled" && p.type === "error") add(`Error in the console: ${clean(p.args.map((a) => a.value ?? a.description ?? "").join(" "))}`);
     else if (method === "Log.entryAdded" && p.entry.level === "error" && !/favicon\.ico/.test(p.entry.url || "")) add(p.entry.source === "network" ? `Did not load: ${clean(p.entry.url)}` : clean(p.entry.text));
   });
@@ -188,7 +194,7 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     return result.value;
   };
   let height = frame.view;
-  const size = (h) => page.send("Emulation.setDeviceMetricsOverride", { width: frame.width, height: h, deviceScaleFactor: 1, mobile: false });
+  const size = (h, width = frame.width) => page.send("Emulation.setDeviceMetricsOverride", { width, height: h, deviceScaleFactor: 1, mobile: false });
   // As on the canvas: the window grows until the whole screen is in it.
   const grow = async () => {
     for (let i = 0; i < 3 && !frame.fixed && asks.scroll === undefined; i += 1) {
@@ -209,6 +215,8 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     for (const domain of ["Page", "Runtime", "Log"]) await page.send(`${domain}.enable`);
     await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await size(height);
+    await page.send("Runtime.addBinding", { name: "__muzaHeard" });
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: HEARS });
     if (after || stopped) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
     const features = [...(!half ? [{ name: "prefers-color-scheme", value: asks.dark ? "dark" : "light" }] : []), ...(asks.still ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [])];
     if (features.length) await page.send("Emulation.setEmulatedMedia", { features });
@@ -291,6 +299,16 @@ export async function take(browser, frame, { url, files, asks = { click: [] }, k
     if (!frame.app && !(await run("location.href")).startsWith(own)) throw Object.assign(new Error("The screen left its own page."), { known: true });
     const file = keep(Buffer.from(data, "base64"));
     const shot = { target: frame.target, file, width: clip.width, height: clip.height, ...(stopped ? { at: instant } : {}), ...(measures ? { measures } : {}), problems };
+    // A picture starts the screen again in each width. Here the width changes with the screen open, as when a person does it.
+    if (widths.length && !stopped) {
+      turning = true;
+      for (const w of [...widths, frame.width]) {
+        await size(height, w);
+        await run(PAINTED);
+      }
+      await run(SETTLED);
+      turning = false;
+    }
     // Stopped, it does not take the time of the others while it waits for its turn.
     if (after && !stopped && !asks.element && await run("window.__muzaShot.moves()")) {
       await run("window.__muzaShot.hold()");

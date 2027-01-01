@@ -249,3 +249,30 @@ test("what a proposal approved gives one picture for each width, and the window 
   assert.equal(one.length, 1);
   assert.equal(sizeOf(one[0])[1], 1024);
 });
+
+test("the loop of a ResizeObserver is told, on opening, after a click and when the width changes", { skip }, async (t) => {
+  const repo = await project(t);
+  const body = (script) => page(`<div id="k" data-mk="k" style="width:50%;height:40px"></div><button data-mk="go">Go</button><script>const go = document.querySelector("button");${script}</script>`);
+  const grows = 'let n = 40; const watch = () => new ResizeObserver(() => { if (n < 60) k.style.height = (n += 5) + "px"; }).observe(k);';
+  const screens = {
+    open: `${grows} watch();`,
+    click: `${grows} go.onclick = watch;`,
+    width: 'let w = 0; new ResizeObserver(([e]) => { const x = e.contentRect.width; if (w && w !== x) k.style.height = x / 7 + "px"; w = x; }).observe(k);',
+    fails: 'addEventListener("resize", () => null.x);',
+    right: 'new ResizeObserver(() => requestAnimationFrame(() => { k.style.height = k.offsetWidth / 7 + "px"; })).observe(k);',
+  };
+  put(repo, "boards/home/board.json", { name: "Home", screens: Object.keys(screens).map((id) => ({ id, name: id })) });
+  for (const [id, script] of Object.entries(screens)) put(repo, `boards/home/${id}.html`, body(script));
+  const out = folder(t);
+  const [all, clicked] = await Promise.all([json(repo, "shot", "home", "--out", out), json(repo, "shot", "home/click", "--click", "go", "--out", out)]);
+  const told = (id) => all.data.shots.filter((s) => s.target === `home/${id}`).map((s) => s.problems);
+  for (const problems of told("open")) {
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /^Error in a script: ResizeObserver loop .*Watch another element/);
+    assert.doesNotMatch(problems[0], /width of the window/);
+  }
+  for (const problems of told("width")) assert.match(problems.join(), /ResizeObserver loop .*when the width of the window changes/);
+  for (const problems of told("fails")) assert.match(problems.join(), /TypeError.*when the width of the window changes/);
+  assert.deepEqual([...told("click"), ...told("right")], [[], [], [], []]);
+  for (const s of clicked.data.shots) assert.match(s.problems.join(), /ResizeObserver loop/);
+});

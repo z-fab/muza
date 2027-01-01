@@ -73,7 +73,7 @@ With more than a few boards, arrange them in groups by theme: the parts of the p
 - The pointer goes to the middle of the element, and the focus to the first thing in it that can have it. Give a `data-mk` to the link or the button itself, not only to the group.
 - In a project with two themes there is a picture of each. `--dark` is only the dark one. In a page of the app, or a project that does not say its themes, `--dark` is the preference of the system of who uses it, and so is `--reduced-motion`.
 - `muza shot http://localhost:3000/orders --width 390` is a page of the app, in the same window that a screen of that width has. It is for comparing the app with the design. It has no names nor states, and does not log in.
-- Under each picture come the errors of scripts, the files that did not load, what goes past the width and what moves slowly. Fix them.
+- Under each picture come the errors of scripts, also the ones that only happen when the width changes, the files that did not load, what goes past the width and what moves slowly. Fix them. An error that comes with an action shows only with that action: use `--click` on each control that changes the screen, such as tabs and switches.
 - **Delete each picture as soon as you have looked at it.** Only when the user wants to keep one, give a folder of theirs in `--out`.
 - **No browser in the computer?** Ask the user if you can install one. With their yes, install it and go on; without it, say that you did not look at the screens.
 - It uses Chrome or one of its family. What only happens in Safari does not show.
